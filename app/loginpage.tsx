@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
+  Animated,
   Image,
   ImageBackground,
   Text,
@@ -10,8 +11,52 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default () => {
-  const [textInput1, onChangeTextInput1] = useState("");
-  const [password, onChangePassword] = useState("");
+  const [activeTab, setActiveTab] = useState<"login" | "signup">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const animOpacity = useRef(new Animated.Value(1)).current;
+  const animTranslateX = useRef(new Animated.Value(0)).current;
+  const eyeScale = useRef(new Animated.Value(1)).current;
+  const eyeConfirmScale = useRef(new Animated.Value(1)).current;
+
+  const isLogin = activeTab === "login";
+
+  const togglePassword = () => {
+    setShowPassword((prev) => !prev);
+    Animated.sequence([
+      Animated.spring(eyeScale, { toValue: 0.7, useNativeDriver: true, speed: 50 }),
+      Animated.spring(eyeScale, { toValue: 1, useNativeDriver: true, speed: 20, bounciness: 14 }),
+    ]).start();
+  };
+
+  const toggleConfirmPassword = () => {
+    setShowConfirmPassword((prev) => !prev);
+    Animated.sequence([
+      Animated.spring(eyeConfirmScale, { toValue: 0.7, useNativeDriver: true, speed: 50 }),
+      Animated.spring(eyeConfirmScale, { toValue: 1, useNativeDriver: true, speed: 20, bounciness: 14 }),
+    ]).start();
+  };
+
+  const switchTab = (tab: "login" | "signup") => {
+    if (tab === activeTab) return;
+    const outDir = tab === "signup" ? -40 : 40;
+
+    Animated.parallel([
+      Animated.timing(animOpacity, { toValue: 0, duration: 120, useNativeDriver: true }),
+      Animated.timing(animTranslateX, { toValue: outDir, duration: 120, useNativeDriver: true }),
+    ]).start(() => {
+      setActiveTab(tab);
+      animTranslateX.setValue(-outDir);
+      Animated.parallel([
+        Animated.timing(animOpacity, { toValue: 1, duration: 160, useNativeDriver: true }),
+        Animated.timing(animTranslateX, { toValue: 0, duration: 160, useNativeDriver: true }),
+      ]).start();
+    });
+  };
 
   return (
     <SafeAreaView
@@ -19,6 +64,7 @@ export default () => {
       edges={["top", "left", "right"]}
     >
       <View style={{ flex: 1 }}>
+
         {/* Header */}
         <View style={{ flex: 0.32 }}>
           <ImageBackground
@@ -33,32 +79,36 @@ export default () => {
               paddingHorizontal: 24,
             }}
           >
-            <Text
-              style={{
-                color: "#FFFFFF",
-                fontSize: 24,
-                marginBottom: 6,
-                textAlign: "center",
-              }}
-            >
+            {/* "ResQMe" stays still */}
+            <Text style={{ color: "#FFFFFF", fontSize: 24, marginBottom: 6, textAlign: "center" }}>
               {"ResQMe"}
             </Text>
-            <Text
+
+            {/* Animated: title + subtitle */}
+            <Animated.View
               style={{
-                color: "#FFFFFF",
-                fontSize: 40,
-                fontWeight: "bold",
-                marginBottom: 6,
-                textAlign: "center",
+                alignItems: "center",
+                opacity: animOpacity,
+                transform: [{ translateX: animTranslateX }],
               }}
             >
-              {"Welcome Back"}
-            </Text>
-            <Text
-              style={{ color: "#FFFFFF", fontSize: 13, textAlign: "justify" }}
-            >
-              {"Sign in to continue using our services."}
-            </Text>
+              <Text
+                style={{
+                  color: "#FFFFFF",
+                  fontSize: 28,
+                  fontWeight: "bold",
+                  marginBottom: 6,
+                  textAlign: "center",
+                }}
+              >
+                {isLogin ? "Welcome Back" : "Create Account"}
+              </Text>
+              <Text style={{ color: "#FFFFFF", fontSize: 13, textAlign: "center" }}>
+                {isLogin
+                  ? "Sign in to continue using our services."
+                  : "Join us today and start using our services."}
+              </Text>
+            </Animated.View>
           </ImageBackground>
         </View>
 
@@ -72,10 +122,9 @@ export default () => {
             paddingTop: 15,
             paddingBottom: 35,
             paddingHorizontal: 20,
-            justifyContent: "space-between",
           }}
         >
-          {/* Log In / Sign Up toggle */}
+          {/* Toggle pill — always visible, no animation */}
           <View
             style={{
               flexDirection: "row",
@@ -83,255 +132,322 @@ export default () => {
               backgroundColor: "#ECECEC",
               borderRadius: 48,
               padding: 5,
+              marginBottom: 4,
             }}
           >
             <TouchableOpacity
-              style={{
-                flex: 1,
-                alignItems: "center",
-                backgroundColor: "#FFFFFF",
-                borderRadius: 48,
-                paddingVertical: 10,
-              }}
-              onPress={() => alert("Pressed!")}
+              style={[
+                { flex: 1, alignItems: "center", borderRadius: 48, paddingVertical: 10 },
+                isLogin && { backgroundColor: "#FFFFFF" },
+              ]}
+              onPress={() => switchTab("login")}
             >
               <Text
-                style={{ color: "#020202", fontSize: 15, fontWeight: "bold" }}
+                style={{
+                  color: "#020202",
+                  fontSize: 15,
+                  fontWeight: isLogin ? "bold" : "normal",
+                }}
               >
                 {"Log In"}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={{ flex: 1, alignItems: "center", paddingVertical: 10 }}
-              onPress={() => alert("Pressed!")}
+              style={[
+                { flex: 1, alignItems: "center", borderRadius: 48, paddingVertical: 10 },
+                !isLogin && { backgroundColor: "#FFFFFF" },
+              ]}
+              onPress={() => switchTab("signup")}
             >
-              <Text style={{ color: "#020202", fontSize: 15 }}>
+              <Text
+                style={{
+                  color: "#020202",
+                  fontSize: 15,
+                  fontWeight: !isLogin ? "bold" : "normal",
+                }}
+              >
                 {"Sign Up"}
               </Text>
             </TouchableOpacity>
           </View>
 
-          {/* Email field */}
-          <View>
-            <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>
-              {"Email  "}
-              <Text style={{ color: "#FF0000", fontSize: 11 }}>
-                {"*johndoe@gmail.com"}
-              </Text>
-            </Text>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                borderColor: "#C4C1C1",
-                borderRadius: 12,
-                borderWidth: 1,
-                paddingHorizontal: 12,
-                paddingVertical: 15,
-              }}
-            >
-              <Image
-                source={{
-                  uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/dedzc8z9_expires_30_days.png",
-                }}
-                resizeMode="stretch"
-                style={{ width: 22, height: 18, marginRight: 10 }}
-              />
-              <TextInput
-                placeholder="Enter your email..."
-                placeholderTextColor="#C4C1C1"
-                value={textInput1}
-                onChangeText={onChangeTextInput1}
-                style={{ flex: 1, color: "#020202", fontSize: 14 }}
-              />
-            </View>
-          </View>
-
-          {/* Password field */}
-          <View>
-            <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>
-              {"Password"}
-            </Text>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                borderColor: "#C4C1C1",
-                borderRadius: 12,
-                borderWidth: 1,
-                paddingHorizontal: 12,
-                paddingVertical: 15,
-              }}
-            >
-              <Image
-                source={{
-                  uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/3n31bb6c_expires_30_days.png",
-                }}
-                resizeMode="stretch"
-                style={{ width: 18, height: 20, marginRight: 10 }}
-              />
-              <TextInput
-                placeholder="Enter your password..."
-                placeholderTextColor="#C4C1C1"
-                value={password}
-                onChangeText={onChangePassword}
-                secureTextEntry
-                style={{ flex: 1, color: "#020202", fontSize: 14 }}
-              />
-              <Image
-                source={{
-                  uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/fvytdokk_expires_30_days.png",
-                }}
-                resizeMode="stretch"
-                style={{ width: 22, height: 18 }}
-              />
-            </View>
-          </View>
-
-          {/* Remember me / Forgot password */}
-          <View
+          {/* Animated form content */}
+          <Animated.View
             style={{
-              flexDirection: "row",
+              flex: 1,
               justifyContent: "space-between",
-              alignItems: "center",
+              paddingTop: 16,
+              opacity: animOpacity,
+              transform: [{ translateX: animTranslateX }],
             }}
           >
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
+            {/* Email field */}
+            <View>
+              <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>
+                {"Email  "}
+                <Text style={{ color: "#FF0000", fontSize: 11 }}>{"*johndoe@gmail.com"}</Text>
+              </Text>
               <View
                 style={{
-                  width: 18,
-                  height: 18,
-                  borderColor: "#000000",
-                  borderRadius: 4,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  borderColor: "#C4C1C1",
+                  borderRadius: 12,
                   borderWidth: 1,
-                  marginRight: 6,
+                  paddingHorizontal: 12,
+                  paddingVertical: 15,
                 }}
-              />
-              <Text style={{ color: "#020202", fontSize: 13 }}>
-                {"Remember me"}
-              </Text>
+              >
+                <Image
+                  source={{
+                    uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/dedzc8z9_expires_30_days.png",
+                  }}
+                  resizeMode="stretch"
+                  style={{ width: 22, height: 18, marginRight: 10 }}
+                />
+                <TextInput
+                  placeholder="Enter your email..."
+                  placeholderTextColor="#C4C1C1"
+                  value={email}
+                  onChangeText={setEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  style={{ flex: 1, color: "#020202", fontSize: 14 }}
+                />
+              </View>
             </View>
-            <Text style={{ color: "#DE2A2A", fontSize: 13 }}>
-              {"Forgot Password?"}
-            </Text>
-          </View>
 
-          {/* Login / Guest buttons */}
-          <View>
-            <TouchableOpacity
-              style={{
-                alignItems: "center",
-                backgroundColor: "#DE2A2A",
-                borderRadius: 48,
-                paddingVertical: 12,
-                marginBottom: 8,
-              }}
-              onPress={() => alert("Pressed!")}
-            >
-              <Text
-                style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "bold" }}
-              >
-                {"Click to Login"}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={{
-                alignItems: "center",
-                borderColor: "#DE2A2A",
-                borderRadius: 48,
-                borderWidth: 1,
-                paddingVertical: 12,
-              }}
-              onPress={() => alert("Pressed!")}
-            >
-              <Text
-                style={{ color: "#000000", fontSize: 15, fontWeight: "bold" }}
-              >
-                {"Fast SOS"}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Or continue with */}
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <View
-              style={{
-                flex: 1,
-                height: 1,
-                backgroundColor: "#C4C4C4",
-                marginRight: 8,
-              }}
-            />
-            <Text style={{ color: "#000000", fontSize: 13 }}>
-              {"Or continue with"}
-            </Text>
-            <View
-              style={{
-                flex: 1,
-                height: 1,
-                backgroundColor: "#C4C4C4",
-                marginLeft: 8,
-              }}
-            />
-          </View>
-
-          {/* Social buttons */}
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <TouchableOpacity
-              style={{
-                flex: 1,
-                flexDirection: "row",
-                justifyContent: "center",
-                alignItems: "center",
-                backgroundColor: "#ECECEC",
-                borderRadius: 48,
-                paddingVertical: 10,
-              }}
-              onPress={() => alert("Pressed!")}
-            >
-              <Image
-                source={{
-                  uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/5a2m2w4h_expires_30_days.png",
+            {/* Password field */}
+            <View>
+              <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>{"Password"}</Text>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  borderColor: "#C4C1C1",
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  paddingHorizontal: 12,
+                  paddingVertical: 15,
                 }}
-                resizeMode="stretch"
-                style={{ width: 22, height: 22, marginRight: 8 }}
-              />
-              <Text style={{ color: "#000000", fontSize: 13 }}>{"Google"}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={{
-                flex: 1,
-                flexDirection: "row",
-                justifyContent: "center",
-                alignItems: "center",
-                backgroundColor: "#ECECEC",
-                borderRadius: 48,
-                paddingVertical: 10,
-              }}
-              onPress={() => alert("Pressed!")}
-            >
-              <Image
-                source={{
-                  uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/a5jy4091_expires_30_days.png",
-                }}
-                resizeMode="stretch"
-                style={{ width: 22, height: 22, marginRight: 8 }}
-              />
-              <Text style={{ color: "#000000", fontSize: 13 }}>
-                {"Facebook"}
-              </Text>
-            </TouchableOpacity>
-          </View>
+              >
+                <Image
+                  source={{
+                    uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/3n31bb6c_expires_30_days.png",
+                  }}
+                  resizeMode="stretch"
+                  style={{ width: 18, height: 20, marginRight: 10 }}
+                />
+                <TextInput
+                  placeholder="Enter your password..."
+                  placeholderTextColor="#C4C1C1"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                  style={{ flex: 1, color: "#020202", fontSize: 14 }}
+                />
+                <TouchableOpacity onPress={togglePassword} activeOpacity={1}>
+                  <Animated.Image
+                    source={{
+                      uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/fvytdokk_expires_30_days.png",
+                    }}
+                    resizeMode="stretch"
+                    style={{
+                      width: 22,
+                      height: 18,
+                      opacity: showPassword ? 1 : 0.35,
+                      transform: [{ scale: eyeScale }],
+                    }}
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
 
-          {/* Sign up link */}
-          <View style={{ alignItems: "center" }}>
-            <Text style={{ color: "#000000", fontSize: 13 }}>
-              {"Don't have an account? "}
-              <Text style={{ color: "#DE2A2A", fontWeight: "bold" }}>
-                {"Create an account"}
-              </Text>
-            </Text>
-          </View>
+            {/* Confirm Password — Sign Up only */}
+            {!isLogin ? (
+              <View>
+                <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>
+                  {"Confirm Password"}
+                </Text>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    borderColor: "#C4C1C1",
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    paddingHorizontal: 12,
+                    paddingVertical: 15,
+                  }}
+                >
+                  <Image
+                    source={{
+                      uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/3n31bb6c_expires_30_days.png",
+                    }}
+                    resizeMode="stretch"
+                    style={{ width: 18, height: 20, marginRight: 10 }}
+                  />
+                  <TextInput
+                    placeholder="Confirm your password..."
+                    placeholderTextColor="#C4C1C1"
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    secureTextEntry={!showConfirmPassword}
+                    style={{ flex: 1, color: "#020202", fontSize: 14 }}
+                  />
+                  <TouchableOpacity onPress={toggleConfirmPassword} activeOpacity={1}>
+                    <Animated.Image
+                      source={{
+                        uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/fvytdokk_expires_30_days.png",
+                      }}
+                      resizeMode="stretch"
+                      style={{
+                        width: 22,
+                        height: 18,
+                        opacity: showConfirmPassword ? 1 : 0.35,
+                        transform: [{ scale: eyeConfirmScale }],
+                      }}
+                    />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              /* Remember me / Forgot password — Log In only */
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center" }}>
+                  <View
+                    style={{
+                      width: 18,
+                      height: 18,
+                      borderColor: "#000000",
+                      borderRadius: 4,
+                      borderWidth: 1,
+                      marginRight: 6,
+                    }}
+                  />
+                  <Text style={{ color: "#020202", fontSize: 13 }}>{"Remember me"}</Text>
+                </View>
+                <Text style={{ color: "#DE2A2A", fontSize: 13 }}>{"Forgot Password?"}</Text>
+              </View>
+            )}
+
+            {/* Primary action button */}
+            <View>
+              <TouchableOpacity
+                style={{
+                  alignItems: "center",
+                  backgroundColor: "#DE2A2A",
+                  borderRadius: 48,
+                  paddingVertical: 12,
+                  marginBottom: isLogin ? 8 : 0,
+                }}
+                onPress={() => alert("Pressed!")}
+              >
+                <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "bold" }}>
+                  {isLogin ? "Click to Login" : "Click to Register"}
+                </Text>
+              </TouchableOpacity>
+
+              {isLogin && (
+                <TouchableOpacity
+                  style={{
+                    alignItems: "center",
+                    borderColor: "#DE2A2A",
+                    borderRadius: 48,
+                    borderWidth: 1,
+                    paddingVertical: 12,
+                  }}
+                  onPress={() => alert("Pressed!")}
+                >
+                  <Text style={{ color: "#000000", fontSize: 15, fontWeight: "bold" }}>
+                    {"Fast SOS"}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* Or continue with */}
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <View style={{ flex: 1, height: 1, backgroundColor: "#C4C4C4", marginRight: 8 }} />
+              <Text style={{ color: "#000000", fontSize: 13 }}>{"Or continue with"}</Text>
+              <View style={{ flex: 1, height: 1, backgroundColor: "#C4C4C4", marginLeft: 8 }} />
+            </View>
+
+            {/* Social buttons */}
+            <View style={isLogin ? { flexDirection: "row", gap: 10 } : { gap: 10 }}>
+              <TouchableOpacity
+                style={[
+                  {
+                    flexDirection: "row",
+                    justifyContent: "center",
+                    alignItems: "center",
+                    backgroundColor: "#ECECEC",
+                    borderRadius: 48,
+                    paddingVertical: 10,
+                  },
+                  isLogin && { flex: 1 },
+                ]}
+                onPress={() => alert("Pressed!")}
+              >
+                <Image
+                  source={{
+                    uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/5a2m2w4h_expires_30_days.png",
+                  }}
+                  resizeMode="stretch"
+                  style={{ width: 22, height: 22, marginRight: 8 }}
+                />
+                <Text style={{ color: "#000000", fontSize: 13 }}>
+                  {isLogin ? "Google" : "Login with Google"}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  {
+                    flexDirection: "row",
+                    justifyContent: "center",
+                    alignItems: "center",
+                    backgroundColor: "#ECECEC",
+                    borderRadius: 48,
+                    paddingVertical: 10,
+                  },
+                  isLogin && { flex: 1 },
+                ]}
+                onPress={() => alert("Pressed!")}
+              >
+                <Image
+                  source={{
+                    uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/a5jy4091_expires_30_days.png",
+                  }}
+                  resizeMode="stretch"
+                  style={{ width: 22, height: 22, marginRight: 8 }}
+                />
+                <Text style={{ color: "#000000", fontSize: 13 }}>
+                  {isLogin ? "Facebook" : "Login with Facebook"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Don't have an account — Log In only */}
+            {isLogin ? (
+              <View style={{ alignItems: "center" }}>
+                <Text style={{ color: "#000000", fontSize: 13 }}>
+                  {"Don't have an account? "}
+                  <Text style={{ color: "#DE2A2A", fontWeight: "bold" }}>
+                    {"Create an account"}
+                  </Text>
+                </Text>
+              </View>
+            ) : (
+              <View />
+            )}
+
+          </Animated.View>
         </View>
       </View>
     </SafeAreaView>
