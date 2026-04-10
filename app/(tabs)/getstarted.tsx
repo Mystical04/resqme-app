@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import React from "react";
 import {
   Image,
@@ -123,7 +124,7 @@ export default () => {
               paddingVertical: 22,
               alignItems: "center",
             }}
-            onPress={() => alert("Will move to login page")}
+            onPress={() => router.push("/loginpage")}
           >
             <Text
               style={{ color: "#FFFFFF", fontSize: 20, fontWeight: "bold" }}
