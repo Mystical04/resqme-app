@@ -1,50 +1,38 @@
-# Welcome to your Expo app 👋
+📌 Project Overview
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+ResQMe is an automated, community-driven mobile application designed to minimize response times during life-threatening emergencies. This project shifts the paradigm from traditional centralized dispatching to a localized model, leveraging willing bystanders—such as off-duty doctors or trained students—who are already in the immediate vicinity of an incident.
 
-## Get started
+⚠️ The Problem
 
-1. Install dependencies
+The current emergency response landscape faces several critical limitations:
 
-   ```bash
-   npm install
-   ```
+Logistical Delays: Traditional centralized systems (like 999) are subject to delays caused by traffic, geography, and ambulance availability, which can negatively impact the "Golden Hour".
 
-2. Start the app
+Victim Incapacitation: Standard methods force a victim to be conscious and capable of manually dialing for help.
 
-   ```bash
-   npx expo start
-   ```
+Information Gaps: Bystanders in the immediate area are often completely unaware that a life-threatening emergency is occurring right next to them.
 
-In the output, you'll find options to open the app in a
+✨ Key Features
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+ResQMe addresses these issues through a suite of integrated technologies:
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+SOS Alerting System: Instantly broadcasts emergency notifications to other registered users in the area.
 
-## Get a fresh project
+Automated Fall Detection: Utilizes hardware sensor integration to detect sudden impacts and summon aid even if the victim is unconscious.
 
-When you're ready, run:
+Live Map Tracking: A real-time tracking system that guides responders to the victim's precise coordinates.
 
-```bash
-npm run reset-project
-```
+Expert-Validated Guidelines: Includes first aid procedures and urgency levels developed in consultation with Subject Matter Experts from Pusat Kesihatan Universiti (PKU) and Pejabat Keselamatan UTHM.
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Digital Medical ID: Provides responders with vital information (Blood Type, Allergies) to ensure safe and effective immediate care.
 
-## Learn more
+🛠️ Technology Stack
 
-To learn more about developing your project with Expo, look at the following resources:
+Frontend: React Native (Cross-platform iOS/Android)
+Backend: Convex (Real-time database & Auth)
+Location Services: Google Maps API & LBS Integration
+Sensors: Device Accelerometer for Fall Detection logic
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+🏫 Setting
 
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+The primary case study and simulation environment for this project is the Universiti Tun Hussein Onn Malaysia (UTHM) campus. This localized setting allows for optimized testing of community response times within a high-density area
