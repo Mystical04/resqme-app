@@ -1,0 +1,52 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Overview
+
+ResQMe is a community-driven emergency response mobile app built with React Native (Expo). It broadcasts SOS alerts to nearby registered bystanders, includes automated fall detection via device accelerometer, live map tracking to guide responders, a Digital Medical ID, and expert-validated first aid guidelines. The primary case study environment is the UTHM campus.
+
+Planned backend: Convex (real-time database + auth). Location: Google Maps API + LBS. Sensors: device accelerometer for fall detection.
+
+## Commands
+
+```bash
+npx expo start          # Start dev server (scan QR with Expo Go)
+npx expo start --android
+npx expo start --ios
+npx expo start --web
+npm run lint            # ESLint via expo lint
+```
+
+There is no test runner configured yet. `npm run reset-project` resets the project scaffold via `scripts/reset-project.js`.
+
+## Architecture
+
+### Routing (Expo Router — file-based)
+
+- `app/_layout.tsx` — Root Stack navigator; wraps the app in `@react-navigation/native` `ThemeProvider` (auto light/dark). The anchor route is `(tabs)`.
+- `app/(tabs)/_layout.tsx` — Bottom tab navigator. New screens go here as new files; register them as `<Tabs.Screen>` entries.
+- `app/modal.tsx` — Example modal pushed from the root stack.
+
+### Theming
+
+- `constants/theme.ts` exports `Colors` (light/dark palettes) and `Fonts` (platform-specific font stacks).
+- `hooks/use-color-scheme.ts` / `hooks/use-color-scheme.web.ts` — platform-split hook for reading the active color scheme.
+- `hooks/use-theme-color.ts` — resolves a color name from `Colors` for the active theme; accepts optional per-instance light/dark overrides.
+- `components/themed-text.tsx` and `components/themed-view.tsx` consume `useThemeColor`. Always use these (or the same pattern) for new themed UI.
+
+### Platform-split files
+
+Expo resolves `.ios.tsx` before `.tsx` on iOS and `.web.ts` before `.ts` on web. Used in:
+- `components/ui/icon-symbol.ios.tsx` (SF Symbols on iOS) vs `icon-symbol.tsx` (cross-platform fallback)
+- `hooks/use-color-scheme.web.ts` vs `use-color-scheme.ts`
+
+### Path alias
+
+`@/` resolves to the repo root (`tsconfig.json` paths). Use `@/components/...`, `@/hooks/...`, `@/constants/...` for all internal imports.
+
+### Key config
+
+- `app.json`: portrait-only, new architecture enabled (`newArchEnabled: true`), typed routes and React Compiler experiments enabled.
+- `eslint.config.js`: flat config extending `eslint-config-expo`.
+- TypeScript strict mode is on.
