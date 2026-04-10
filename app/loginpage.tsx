@@ -14,9 +14,11 @@ export default () => {
   const [password, onChangePassword] = useState("");
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#DE2A2A" }} edges={["top", "left", "right"]}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: "#DE2A2A" }}
+      edges={["top", "left", "right"]}
+    >
       <View style={{ flex: 1 }}>
-
         {/* Header */}
         <View style={{ flex: 0.32 }}>
           <ImageBackground
@@ -24,15 +26,37 @@ export default () => {
               uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/pvg9om72_expires_30_days.png",
             }}
             resizeMode="stretch"
-            style={{ flex: 1, justifyContent: "center", paddingHorizontal: 24 }}
+            style={{
+              flex: 1,
+              justifyContent: "center",
+              alignItems: "center",
+              paddingHorizontal: 24,
+            }}
           >
-            <Text style={{ color: "#FFFFFF", fontSize: 18, marginBottom: 6 }}>
+            <Text
+              style={{
+                color: "#FFFFFF",
+                fontSize: 24,
+                marginBottom: 6,
+                textAlign: "center",
+              }}
+            >
               {"ResQMe"}
             </Text>
-            <Text style={{ color: "#FFFFFF", fontSize: 28, fontWeight: "bold", marginBottom: 6 }}>
+            <Text
+              style={{
+                color: "#FFFFFF",
+                fontSize: 40,
+                fontWeight: "bold",
+                marginBottom: 6,
+                textAlign: "center",
+              }}
+            >
               {"Welcome Back"}
             </Text>
-            <Text style={{ color: "#FFFFFF", fontSize: 13 }}>
+            <Text
+              style={{ color: "#FFFFFF", fontSize: 13, textAlign: "justify" }}
+            >
               {"Sign in to continue using our services."}
             </Text>
           </ImageBackground>
@@ -45,8 +69,8 @@ export default () => {
             backgroundColor: "#FFFFFF",
             borderTopLeftRadius: 32,
             borderTopRightRadius: 32,
-            paddingTop: 20,
-            paddingBottom: 16,
+            paddingTop: 15,
+            paddingBottom: 35,
             paddingHorizontal: 20,
             justifyContent: "space-between",
           }}
@@ -71,7 +95,9 @@ export default () => {
               }}
               onPress={() => alert("Pressed!")}
             >
-              <Text style={{ color: "#020202", fontSize: 15, fontWeight: "bold" }}>
+              <Text
+                style={{ color: "#020202", fontSize: 15, fontWeight: "bold" }}
+              >
                 {"Log In"}
               </Text>
             </TouchableOpacity>
@@ -79,7 +105,9 @@ export default () => {
               style={{ flex: 1, alignItems: "center", paddingVertical: 10 }}
               onPress={() => alert("Pressed!")}
             >
-              <Text style={{ color: "#020202", fontSize: 15 }}>{"Sign Up"}</Text>
+              <Text style={{ color: "#020202", fontSize: 15 }}>
+                {"Sign Up"}
+              </Text>
             </TouchableOpacity>
           </View>
 
@@ -99,7 +127,7 @@ export default () => {
                 borderRadius: 12,
                 borderWidth: 1,
                 paddingHorizontal: 12,
-                paddingVertical: 8,
+                paddingVertical: 15,
               }}
             >
               <Image
@@ -110,7 +138,8 @@ export default () => {
                 style={{ width: 22, height: 18, marginRight: 10 }}
               />
               <TextInput
-                placeholder="Enter your email"
+                placeholder="Enter your email..."
+                placeholderTextColor="#C4C1C1"
                 value={textInput1}
                 onChangeText={onChangeTextInput1}
                 style={{ flex: 1, color: "#020202", fontSize: 14 }}
@@ -131,7 +160,7 @@ export default () => {
                 borderRadius: 12,
                 borderWidth: 1,
                 paddingHorizontal: 12,
-                paddingVertical: 8,
+                paddingVertical: 15,
               }}
             >
               <Image
@@ -142,7 +171,8 @@ export default () => {
                 style={{ width: 18, height: 20, marginRight: 10 }}
               />
               <TextInput
-                placeholder="Enter your password"
+                placeholder="Enter your password..."
+                placeholderTextColor="#C4C1C1"
                 value={password}
                 onChangeText={onChangePassword}
                 secureTextEntry
@@ -198,7 +228,9 @@ export default () => {
               }}
               onPress={() => alert("Pressed!")}
             >
-              <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "bold" }}>
+              <Text
+                style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "bold" }}
+              >
                 {"Click to Login"}
               </Text>
             </TouchableOpacity>
@@ -212,19 +244,35 @@ export default () => {
               }}
               onPress={() => alert("Pressed!")}
             >
-              <Text style={{ color: "#000000", fontSize: 15, fontWeight: "bold" }}>
-                {"Guest Login"}
+              <Text
+                style={{ color: "#000000", fontSize: 15, fontWeight: "bold" }}
+              >
+                {"Fast SOS"}
               </Text>
             </TouchableOpacity>
           </View>
 
           {/* Or continue with */}
           <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <View style={{ flex: 1, height: 1, backgroundColor: "#C4C4C4", marginRight: 8 }} />
+            <View
+              style={{
+                flex: 1,
+                height: 1,
+                backgroundColor: "#C4C4C4",
+                marginRight: 8,
+              }}
+            />
             <Text style={{ color: "#000000", fontSize: 13 }}>
               {"Or continue with"}
             </Text>
-            <View style={{ flex: 1, height: 1, backgroundColor: "#C4C4C4", marginLeft: 8 }} />
+            <View
+              style={{
+                flex: 1,
+                height: 1,
+                backgroundColor: "#C4C4C4",
+                marginLeft: 8,
+              }}
+            />
           </View>
 
           {/* Social buttons */}
@@ -269,7 +317,9 @@ export default () => {
                 resizeMode="stretch"
                 style={{ width: 22, height: 22, marginRight: 8 }}
               />
-              <Text style={{ color: "#000000", fontSize: 13 }}>{"Facebook"}</Text>
+              <Text style={{ color: "#000000", fontSize: 13 }}>
+                {"Facebook"}
+              </Text>
             </TouchableOpacity>
           </View>
 
@@ -282,7 +332,6 @@ export default () => {
               </Text>
             </Text>
           </View>
-
         </View>
       </View>
     </SafeAreaView>

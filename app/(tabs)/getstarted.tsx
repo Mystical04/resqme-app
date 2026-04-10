@@ -57,7 +57,7 @@ export default () => {
             source={{
               uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/2patv8z7_expires_30_days.png",
             }}
-            resizeMode="stretch"
+            resizeMode="none"
             style={{
               flex: 1,
               justifyContent: "space-between",
