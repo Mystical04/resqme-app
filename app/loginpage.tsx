@@ -13,6 +13,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 const ambulance = require("@/assets/images/Ambulances.png");
 const emailIcon = require("@/assets/images/email1.png");
 const lockIcon = require("@/assets/images/Lock1.png");
+const eyeIcon = require("@/assets/images/eyePassword.png");
+const googleIcon = require("@/assets/images/devicon_google.png");
+const facebookIcon = require("@/assets/images/devicon_facebook.png");
 
 export default () => {
   const [activeTab, setActiveTab] = useState<"login" | "signup">("login");
@@ -32,16 +35,34 @@ export default () => {
   const togglePassword = () => {
     setShowPassword((prev) => !prev);
     Animated.sequence([
-      Animated.spring(eyeScale, { toValue: 0.7, useNativeDriver: true, speed: 50 }),
-      Animated.spring(eyeScale, { toValue: 1, useNativeDriver: true, speed: 20, bounciness: 14 }),
+      Animated.spring(eyeScale, {
+        toValue: 0.7,
+        useNativeDriver: true,
+        speed: 50,
+      }),
+      Animated.spring(eyeScale, {
+        toValue: 1,
+        useNativeDriver: true,
+        speed: 20,
+        bounciness: 14,
+      }),
     ]).start();
   };
 
   const toggleConfirmPassword = () => {
     setShowConfirmPassword((prev) => !prev);
     Animated.sequence([
-      Animated.spring(eyeConfirmScale, { toValue: 0.7, useNativeDriver: true, speed: 50 }),
-      Animated.spring(eyeConfirmScale, { toValue: 1, useNativeDriver: true, speed: 20, bounciness: 14 }),
+      Animated.spring(eyeConfirmScale, {
+        toValue: 0.7,
+        useNativeDriver: true,
+        speed: 50,
+      }),
+      Animated.spring(eyeConfirmScale, {
+        toValue: 1,
+        useNativeDriver: true,
+        speed: 20,
+        bounciness: 14,
+      }),
     ]).start();
   };
 
@@ -50,14 +71,30 @@ export default () => {
     const outDir = tab === "signup" ? -40 : 40;
 
     Animated.parallel([
-      Animated.timing(animOpacity, { toValue: 0, duration: 120, useNativeDriver: true }),
-      Animated.timing(animTranslateX, { toValue: outDir, duration: 120, useNativeDriver: true }),
+      Animated.timing(animOpacity, {
+        toValue: 0,
+        duration: 120,
+        useNativeDriver: true,
+      }),
+      Animated.timing(animTranslateX, {
+        toValue: outDir,
+        duration: 120,
+        useNativeDriver: true,
+      }),
     ]).start(() => {
       setActiveTab(tab);
       animTranslateX.setValue(-outDir);
       Animated.parallel([
-        Animated.timing(animOpacity, { toValue: 1, duration: 160, useNativeDriver: true }),
-        Animated.timing(animTranslateX, { toValue: 0, duration: 160, useNativeDriver: true }),
+        Animated.timing(animOpacity, {
+          toValue: 1,
+          duration: 160,
+          useNativeDriver: true,
+        }),
+        Animated.timing(animTranslateX, {
+          toValue: 0,
+          duration: 160,
+          useNativeDriver: true,
+        }),
       ]).start();
     });
   };
@@ -68,7 +105,6 @@ export default () => {
       edges={["top", "left", "right"]}
     >
       <View style={{ flex: 1 }}>
-
         {/* Header */}
         <View style={{ flex: 0.32 }}>
           <ImageBackground
@@ -82,7 +118,14 @@ export default () => {
             }}
           >
             {/* "ResQMe" stays still */}
-            <Text style={{ color: "#FFFFFF", fontSize: 24, marginBottom: 6, textAlign: "center" }}>
+            <Text
+              style={{
+                color: "#FFFFFF",
+                fontSize: 24,
+                marginBottom: 6,
+                textAlign: "center",
+              }}
+            >
               {"ResQMe"}
             </Text>
 
@@ -105,7 +148,9 @@ export default () => {
               >
                 {isLogin ? "Welcome Back" : "Create Account"}
               </Text>
-              <Text style={{ color: "#FFFFFF", fontSize: 13, textAlign: "center" }}>
+              <Text
+                style={{ color: "#FFFFFF", fontSize: 13, textAlign: "center" }}
+              >
                 {isLogin
                   ? "Sign in to continue using our services."
                   : "Join us today and start using our services."}
@@ -139,7 +184,12 @@ export default () => {
           >
             <TouchableOpacity
               style={[
-                { flex: 1, alignItems: "center", borderRadius: 48, paddingVertical: 10 },
+                {
+                  flex: 1,
+                  alignItems: "center",
+                  borderRadius: 48,
+                  paddingVertical: 10,
+                },
                 isLogin && { backgroundColor: "#FFFFFF" },
               ]}
               onPress={() => switchTab("login")}
@@ -156,7 +206,12 @@ export default () => {
             </TouchableOpacity>
             <TouchableOpacity
               style={[
-                { flex: 1, alignItems: "center", borderRadius: 48, paddingVertical: 10 },
+                {
+                  flex: 1,
+                  alignItems: "center",
+                  borderRadius: 48,
+                  paddingVertical: 10,
+                },
                 !isLogin && { backgroundColor: "#FFFFFF" },
               ]}
               onPress={() => switchTab("signup")}
@@ -187,7 +242,9 @@ export default () => {
             <View>
               <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>
                 {"Email  "}
-                <Text style={{ color: "#FF0000", fontSize: 11 }}>{"*johndoe@gmail.com"}</Text>
+                <Text style={{ color: "#FF0000", fontSize: 11 }}>
+                  {"*johndoe@gmail.com"}
+                </Text>
               </Text>
               <View
                 style={{
@@ -219,7 +276,9 @@ export default () => {
 
             {/* Password field */}
             <View>
-              <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>{"Password"}</Text>
+              <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>
+                {"Password"}
+              </Text>
               <View
                 style={{
                   flexDirection: "row",
@@ -246,9 +305,7 @@ export default () => {
                 />
                 <TouchableOpacity onPress={togglePassword} activeOpacity={1}>
                   <Animated.Image
-                    source={{
-                      uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/fvytdokk_expires_30_days.png",
-                    }}
+                    source={eyeIcon}
                     resizeMode="stretch"
                     style={{
                       width: 22,
@@ -264,7 +321,9 @@ export default () => {
             {/* Confirm Password — Sign Up only */}
             {!isLogin ? (
               <View>
-                <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>
+                <Text
+                  style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}
+                >
                   {"Confirm Password"}
                 </Text>
                 <View
@@ -279,9 +338,7 @@ export default () => {
                   }}
                 >
                   <Image
-                    source={{
-                      uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/3n31bb6c_expires_30_days.png",
-                    }}
+                    source={lockIcon}
                     resizeMode="stretch"
                     style={{ width: 18, height: 20, marginRight: 10 }}
                   />
@@ -293,11 +350,12 @@ export default () => {
                     secureTextEntry={!showConfirmPassword}
                     style={{ flex: 1, color: "#020202", fontSize: 14 }}
                   />
-                  <TouchableOpacity onPress={toggleConfirmPassword} activeOpacity={1}>
+                  <TouchableOpacity
+                    onPress={toggleConfirmPassword}
+                    activeOpacity={1}
+                  >
                     <Animated.Image
-                      source={{
-                        uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/fvytdokk_expires_30_days.png",
-                      }}
+                      source={eyeIcon}
                       resizeMode="stretch"
                       style={{
                         width: 22,
@@ -329,9 +387,13 @@ export default () => {
                       marginRight: 6,
                     }}
                   />
-                  <Text style={{ color: "#020202", fontSize: 13 }}>{"Remember me"}</Text>
+                  <Text style={{ color: "#020202", fontSize: 13 }}>
+                    {"Remember me"}
+                  </Text>
                 </View>
-                <Text style={{ color: "#DE2A2A", fontSize: 13 }}>{"Forgot Password?"}</Text>
+                <Text style={{ color: "#DE2A2A", fontSize: 13 }}>
+                  {"Forgot Password?"}
+                </Text>
               </View>
             )}
 
@@ -347,7 +409,9 @@ export default () => {
                 }}
                 onPress={() => alert("Pressed!")}
               >
-                <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "bold" }}>
+                <Text
+                  style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "bold" }}
+                >
                   {isLogin ? "Click to Login" : "Click to Register"}
                 </Text>
               </TouchableOpacity>
@@ -363,7 +427,13 @@ export default () => {
                   }}
                   onPress={() => alert("Pressed!")}
                 >
-                  <Text style={{ color: "#000000", fontSize: 15, fontWeight: "bold" }}>
+                  <Text
+                    style={{
+                      color: "#000000",
+                      fontSize: 15,
+                      fontWeight: "bold",
+                    }}
+                  >
                     {"Fast SOS"}
                   </Text>
                 </TouchableOpacity>
@@ -372,13 +442,31 @@ export default () => {
 
             {/* Or continue with */}
             <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <View style={{ flex: 1, height: 1, backgroundColor: "#C4C4C4", marginRight: 8 }} />
-              <Text style={{ color: "#000000", fontSize: 13 }}>{"Or continue with"}</Text>
-              <View style={{ flex: 1, height: 1, backgroundColor: "#C4C4C4", marginLeft: 8 }} />
+              <View
+                style={{
+                  flex: 1,
+                  height: 1,
+                  backgroundColor: "#C4C4C4",
+                  marginRight: 8,
+                }}
+              />
+              <Text style={{ color: "#000000", fontSize: 13 }}>
+                {"Or continue with"}
+              </Text>
+              <View
+                style={{
+                  flex: 1,
+                  height: 1,
+                  backgroundColor: "#C4C4C4",
+                  marginLeft: 8,
+                }}
+              />
             </View>
 
             {/* Social buttons */}
-            <View style={isLogin ? { flexDirection: "row", gap: 10 } : { gap: 10 }}>
+            <View
+              style={isLogin ? { flexDirection: "row", gap: 10 } : { gap: 10 }}
+            >
               <TouchableOpacity
                 style={[
                   {
@@ -394,9 +482,7 @@ export default () => {
                 onPress={() => alert("Pressed!")}
               >
                 <Image
-                  source={{
-                    uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/5a2m2w4h_expires_30_days.png",
-                  }}
+                  source={googleIcon}
                   resizeMode="stretch"
                   style={{ width: 22, height: 22, marginRight: 8 }}
                 />
@@ -419,9 +505,7 @@ export default () => {
                 onPress={() => alert("Pressed!")}
               >
                 <Image
-                  source={{
-                    uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/a5jy4091_expires_30_days.png",
-                  }}
+                  source={facebookIcon}
                   resizeMode="stretch"
                   style={{ width: 22, height: 22, marginRight: 8 }}
                 />
@@ -444,7 +528,6 @@ export default () => {
             ) : (
               <View />
             )}
-
           </Animated.View>
         </View>
       </View>
