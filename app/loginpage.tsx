@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
   Animated,
@@ -19,8 +20,10 @@ const facebookIcon = require("@/assets/images/devicon_facebook.png");
 
 export default () => {
   const [activeTab, setActiveTab] = useState<"login" | "signup">("login");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [signupEmail, setSignupEmail] = useState("");
+  const [signupPassword, setSignupPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -265,8 +268,8 @@ export default () => {
                 <TextInput
                   placeholder="Enter your email..."
                   placeholderTextColor="#C4C1C1"
-                  value={email}
-                  onChangeText={setEmail}
+                  value={isLogin ? loginEmail : signupEmail}
+                  onChangeText={isLogin ? setLoginEmail : setSignupEmail}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   style={{ flex: 1, color: "#020202", fontSize: 14 }}
@@ -298,8 +301,8 @@ export default () => {
                 <TextInput
                   placeholder="Enter your password..."
                   placeholderTextColor="#C4C1C1"
-                  value={password}
-                  onChangeText={setPassword}
+                  value={isLogin ? loginPassword : signupPassword}
+                  onChangeText={isLogin ? setLoginPassword : setSignupPassword}
                   secureTextEntry={!showPassword}
                   style={{ flex: 1, color: "#020202", fontSize: 14 }}
                 />
@@ -391,9 +394,11 @@ export default () => {
                     {"Remember me"}
                   </Text>
                 </View>
-                <Text style={{ color: "#DE2A2A", fontSize: 13 }}>
-                  {"Forgot Password?"}
-                </Text>
+                <TouchableOpacity onPress={() => router.push("/forgotpassword")}>
+                  <Text style={{ color: "#DE2A2A", fontSize: 13 }}>
+                    {"Forgot Password?"}
+                  </Text>
+                </TouchableOpacity>
               </View>
             )}
 
@@ -520,7 +525,10 @@ export default () => {
               <View style={{ alignItems: "center" }}>
                 <Text style={{ color: "#000000", fontSize: 13 }}>
                   {"Don't have an account? "}
-                  <Text style={{ color: "#DE2A2A", fontWeight: "bold" }}>
+                  <Text
+                    style={{ color: "#DE2A2A", fontWeight: "bold" }}
+                    onPress={() => switchTab("signup")}
+                  >
                     {"Create an account"}
                   </Text>
                 </Text>
