@@ -3,18 +3,25 @@ import React from "react";
 import {
   Image,
   ImageBackground,
+  ImageSourcePropType,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+const ambulanceOpacity = require("@/assets/images/AmbulancesOpacity.png");
+const ambulanceOpacity2 = require("@/assets/images/AmbulancesOpacity2.png");
+const bellIcon = require("@/assets/images/bell1.png");
+const peopleIcon = require("@/assets/images/people1.png");
+const medkitIcon = require("@/assets/images/medkit1.png");
+
 const FeatureRow = ({
-  iconUri,
+  icon,
   title,
   description,
 }: {
-  iconUri: string;
+  icon: ImageSourcePropType;
   title: string;
   description: string;
 }) => (
@@ -27,7 +34,7 @@ const FeatureRow = ({
     }}
   >
     <Image
-      source={{ uri: iconUri }}
+      source={icon}
       resizeMode="stretch"
       style={{ width: 50, height: 44, marginRight: 16 }}
     />
@@ -54,14 +61,12 @@ export default () => {
         {/* Top section */}
         <View style={{ flex: 1 }}>
           <ImageBackground
-            source={{
-              uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/2patv8z7_expires_30_days.png",
-            }}
-            resizeMode="none"
+            source={ambulanceOpacity}
+            resizeMode="stretch"
             style={{
               flex: 1,
               justifyContent: "space-between",
-              paddingVertical: 24,
+              paddingVertical: 23,
             }}
           >
             <View style={{ alignItems: "center" }}>
@@ -81,7 +86,7 @@ export default () => {
               </Text>
             </View>
             <FeatureRow
-              iconUri="https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/xsq0uk9s_expires_30_days.png"
+              icon={bellIcon}
               title="Instant Alert"
               description="Real-time emergency broadcast"
             />
@@ -91,7 +96,7 @@ export default () => {
         {/* Local Responders - between sections */}
         <View style={{ paddingVertical: 16 }}>
           <FeatureRow
-            iconUri="https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/rezpjcmr_expires_30_days.png"
+            icon={peopleIcon}
             title="Local Responders"
             description="Real-time emergency broadcast"
           />
@@ -100,14 +105,12 @@ export default () => {
         {/* Bottom section */}
         <View style={{ flex: 1 }}>
           <ImageBackground
-            source={{
-              uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/h9hl2gpw_expires_30_days.png",
-            }}
+            source={ambulanceOpacity2}
             resizeMode="stretch"
             style={{ flex: 1, paddingTop: 24 }}
           >
             <FeatureRow
-              iconUri="https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/zu5axn7q_expires_30_days.png"
+              icon={medkitIcon}
               title="First-aid Guidelines"
               description="Step-by-step emergency care"
             />
