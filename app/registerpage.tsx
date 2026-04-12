@@ -234,7 +234,7 @@ export default () => {
               borderRadius: 48,
               paddingVertical: 16,
             }}
-            onPress={() => alert("Pressed!")}
+            onPress={() => router.push("/authenticationpage")}
           >
             <Text
               style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "bold" }}
