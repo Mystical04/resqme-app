@@ -412,7 +412,10 @@ export default () => {
                   paddingVertical: 12,
                   marginBottom: isLogin ? 8 : 0,
                 }}
-                onPress={() => alert("Pressed!")}
+                onPress={() => {
+                  if (!isLogin) router.push("/authenticationpage");
+                  else alert("Pressed!");
+                }}
               >
                 <Text
                   style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "bold" }}
