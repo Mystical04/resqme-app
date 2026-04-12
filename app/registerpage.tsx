@@ -10,6 +10,10 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+const ambulance = require("@/assets/images/Ambulances.png");
+const emailIcon = require("@/assets/images/email1.png");
+const lockIcon = require("@/assets/images/Lock1.png");
+
 export default () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -24,9 +28,7 @@ export default () => {
         {/* Header */}
         <View style={{ flex: 0.28 }}>
           <ImageBackground
-            source={{
-              uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/pvg9om72_expires_30_days.png",
-            }}
+            source={ambulance}
             resizeMode="stretch"
             style={{
               flex: 1,
@@ -131,9 +133,7 @@ export default () => {
               }}
             >
               <Image
-                source={{
-                  uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/dedzc8z9_expires_30_days.png",
-                }}
+                source={emailIcon}
                 resizeMode="stretch"
                 style={{ width: 22, height: 18, marginRight: 10 }}
               />
@@ -166,9 +166,7 @@ export default () => {
               }}
             >
               <Image
-                source={{
-                  uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/3n31bb6c_expires_30_days.png",
-                }}
+                source={lockIcon}
                 resizeMode="stretch"
                 style={{ width: 18, height: 20, marginRight: 10 }}
               />
@@ -181,9 +179,7 @@ export default () => {
                 style={{ flex: 1, color: "#020202", fontSize: 14 }}
               />
               <Image
-                source={{
-                  uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/fvytdokk_expires_30_days.png",
-                }}
+                source={lockIcon}
                 resizeMode="stretch"
                 style={{ width: 22, height: 18 }}
               />
