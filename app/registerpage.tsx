@@ -13,6 +13,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 const ambulance = require("@/assets/images/Ambulances.png");
 const emailIcon = require("@/assets/images/email1.png");
 const lockIcon = require("@/assets/images/Lock1.png");
+const eyeIcon = require("@/assets/images/eyePassword.png");
+const googleIcon = require("@/assets/images/devicon_google.png");
+const facebookIcon = require("@/assets/images/devicon_facebook.png");
 
 export default () => {
   const [email, setEmail] = useState("");
@@ -203,9 +206,7 @@ export default () => {
               }}
             >
               <Image
-                source={{
-                  uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/3n31bb6c_expires_30_days.png",
-                }}
+                source={lockIcon}
                 resizeMode="stretch"
                 style={{ width: 18, height: 20, marginRight: 10 }}
               />
@@ -218,9 +219,7 @@ export default () => {
                 style={{ flex: 1, color: "#020202", fontSize: 14 }}
               />
               <Image
-                source={{
-                  uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/fvytdokk_expires_30_days.png",
-                }}
+                source={lockIcon}
                 resizeMode="stretch"
                 style={{ width: 22, height: 18 }}
               />
@@ -280,9 +279,7 @@ export default () => {
             onPress={() => alert("Pressed!")}
           >
             <Image
-              source={{
-                uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/5a2m2w4h_expires_30_days.png",
-              }}
+              source={googleIcon}
               resizeMode="stretch"
               style={{ width: 22, height: 22, marginRight: 8 }}
             />
@@ -304,9 +301,7 @@ export default () => {
             onPress={() => alert("Pressed!")}
           >
             <Image
-              source={{
-                uri: "https://storage.googleapis.com/tagjs-prod.appspot.com/v1/O1ZSNPxzU8/a5jy4091_expires_30_days.png",
-              }}
+              source={facebookIcon}
               resizeMode="stretch"
               style={{ width: 22, height: 22, marginRight: 8 }}
             />
