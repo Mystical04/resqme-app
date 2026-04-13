@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Image,
   ImageBackground,
@@ -17,11 +17,21 @@ const backIcon = require("@/assets/images/backbutton_icon.png");
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    if (!submitted) return;
+    const timer = setTimeout(() => router.replace("/resetpassword"), 2000);
+    return () => clearTimeout(timer);
+  }, [submitted]);
 
   const handleSubmit = () => {
-    if (email.trim()) {
-      setSubmitted(true);
+    if (!email.trim()) {
+      setError(true);
+      return;
     }
+    setError(false);
+    setSubmitted(true);
   };
 
   return (
@@ -124,7 +134,21 @@ export default function ForgotPasswordPage() {
           )}
 
           {/* Spacer when no success message */}
-          {!submitted && <View style={{ height: 48 }} />}
+          {!submitted && !error && <View style={{ height: 48 }} />}
+
+          {/* Error message */}
+          {error && (
+            <Text
+              style={{
+                color: "#DE2A2A",
+                fontSize: 14,
+                textAlign: "center",
+                marginBottom: 12,
+              }}
+            >
+              {"Please enter your email address."}
+            </Text>
+          )}
 
           {/* Email label */}
           <Text style={{ color: "#030202", fontSize: 20, marginBottom: 8 }}>
