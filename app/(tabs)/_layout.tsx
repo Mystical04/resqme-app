@@ -16,10 +16,19 @@ export default function TabLayout() {
         tabBarButton: HapticTab,
       }}>
       <Tabs.Screen
-        name="getstarted"
+        name="index"
         options={{
           title: 'Home',
           tabBarStyle: { display: 'none' },
+        }}
+      />
+      {/* getstarted.tsx still exists as a file so Expo Router would auto-add it
+          as a tab. Declaring it here with tabBarButton: () => null hides it
+          from the tab bar completely while keeping the route accessible. */}
+      <Tabs.Screen
+        name="getstarted"
+        options={{
+          tabBarButton: () => null,
         }}
       />
     </Tabs>
