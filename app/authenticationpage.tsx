@@ -30,7 +30,7 @@ export default function AuthenticationPage() {
   // Clerk sign-up hook — the pending signUp object is preserved in Clerk's
   // session state from the moment signUp.create() was called in loginpage.tsx,
   // so this hook resumes the same sign-up attempt automatically.
-  const { signUp, isLoaded } = useSignUp();
+  const { signUp, setActive, isLoaded } = useSignUp();
 
   // ── Countdown timer ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -100,11 +100,8 @@ export default function AuthenticationPage() {
       const result = await signUp.attemptEmailAddressVerification({ code: fullCode });
 
       if (result.status === "complete") {
-        // Account is created and verified. Send the user to the login page so
-        // they sign in explicitly. setActive() in loginpage.tsx will then make
-        // isSignedIn true, which triggers upsertUser in _layout.tsx to create
-        // the Convex record.
-        router.replace("/loginpage");
+        await setActive({ session: result.createdSessionId });
+        router.replace("/(tabs)");
       } else {
         // Clerk may require additional verification steps in some configurations.
         setError("Verification incomplete. Please try again.");
