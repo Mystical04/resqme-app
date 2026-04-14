@@ -58,7 +58,11 @@ function InitialLayout({ hasSeenOnboarding }: { hasSeenOnboarding: boolean | nul
     if (isSignedIn && !inTabsGroup) {
       router.replace('/(tabs)');
     } else if (!isSignedIn && inTabsGroup) {
-      router.replace(hasSeenOnboarding ? '/loginpage' : '/getstarted');
+      // If the user was already inside the app (tabs), they've seen onboarding —
+      // always send them to the login page, not getstarted.
+      router.replace('/loginpage');
+    } else if (!isSignedIn && !inTabsGroup && hasSeenOnboarding === false) {
+      router.replace('/getstarted');
     }
   }, [isSignedIn, isLoaded, segments, hasSeenOnboarding]);
 
