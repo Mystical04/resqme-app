@@ -1,6 +1,8 @@
+import { useSignIn, useSignUp } from "@clerk/clerk-expo";
 import { router } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Animated,
   Image,
   ImageBackground,
@@ -11,149 +13,177 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const ambulance = require("@/assets/images/Ambulances.png");
-const emailIcon = require("@/assets/images/email1.png");
-const lockIcon = require("@/assets/images/Lock1.png");
-const eyeIcon = require("@/assets/images/eyePassword.png");
-const googleIcon = require("@/assets/images/devicon_google.png");
-const facebookIcon = require("@/assets/images/devicon_facebook.png");
+import ambulance    from "@/assets/images/Ambulances.png";
+import emailIcon    from "@/assets/images/email1.png";
+import lockIcon     from "@/assets/images/Lock1.png";
+import eyeIcon      from "@/assets/images/eyePassword.png";
+import googleIcon   from "@/assets/images/devicon_google.png";
+import facebookIcon from "@/assets/images/devicon_facebook.png";
 
-export default () => {
+export default function LoginPage() {
   const [activeTab, setActiveTab] = useState<"login" | "signup">("login");
-  const [loginEmail, setLoginEmail] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
-  const [signupEmail, setSignupEmail] = useState("");
-  const [signupPassword, setSignupPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const animOpacity = useRef(new Animated.Value(1)).current;
+  // --- Login state ---
+  const [loginEmail,    setLoginEmail]    = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+
+  // --- Sign-up state ---
+  const [signupEmail,       setSignupEmail]       = useState("");
+  const [signupPassword,    setSignupPassword]    = useState("");
+  const [confirmPassword,   setConfirmPassword]   = useState("");
+
+  // --- UI state ---
+  const [showPassword,        setShowPassword]        = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error,   setError]   = useState("");
+
+  // --- Clerk hooks ---
+  // Both hooks are always called (rule of hooks) even though only one is
+  // used at a time depending on the active tab.
+  const { signIn, setActive: setSignInActive, isLoaded: signInLoaded } = useSignIn();
+  const { signUp, isLoaded: signUpLoaded } = useSignUp();
+
+  // --- Animation refs ---
+  const animOpacity    = useRef(new Animated.Value(1)).current;
   const animTranslateX = useRef(new Animated.Value(0)).current;
-  const eyeScale = useRef(new Animated.Value(1)).current;
+  const eyeScale       = useRef(new Animated.Value(1)).current;
   const eyeConfirmScale = useRef(new Animated.Value(1)).current;
 
   const isLogin = activeTab === "login";
 
-  const togglePassword = () => {
-    setShowPassword((prev) => !prev);
-    Animated.sequence([
-      Animated.spring(eyeScale, {
-        toValue: 0.7,
-        useNativeDriver: true,
-        speed: 50,
-      }),
-      Animated.spring(eyeScale, {
-        toValue: 1,
-        useNativeDriver: true,
-        speed: 20,
-        bounciness: 14,
-      }),
-    ]).start();
-  };
-
-  const toggleConfirmPassword = () => {
-    setShowConfirmPassword((prev) => !prev);
-    Animated.sequence([
-      Animated.spring(eyeConfirmScale, {
-        toValue: 0.7,
-        useNativeDriver: true,
-        speed: 50,
-      }),
-      Animated.spring(eyeConfirmScale, {
-        toValue: 1,
-        useNativeDriver: true,
-        speed: 20,
-        bounciness: 14,
-      }),
-    ]).start();
-  };
-
+  // ─── Tab switch animation ──────────────────────────────────────────────────
   const switchTab = (tab: "login" | "signup") => {
     if (tab === activeTab) return;
+    setError("");
     const outDir = tab === "signup" ? -40 : 40;
 
     Animated.parallel([
-      Animated.timing(animOpacity, {
-        toValue: 0,
-        duration: 120,
-        useNativeDriver: true,
-      }),
-      Animated.timing(animTranslateX, {
-        toValue: outDir,
-        duration: 120,
-        useNativeDriver: true,
-      }),
+      Animated.timing(animOpacity,    { toValue: 0, duration: 120, useNativeDriver: true }),
+      Animated.timing(animTranslateX, { toValue: outDir, duration: 120, useNativeDriver: true }),
     ]).start(() => {
       setActiveTab(tab);
       animTranslateX.setValue(-outDir);
       Animated.parallel([
-        Animated.timing(animOpacity, {
-          toValue: 1,
-          duration: 160,
-          useNativeDriver: true,
-        }),
-        Animated.timing(animTranslateX, {
-          toValue: 0,
-          duration: 160,
-          useNativeDriver: true,
-        }),
+        Animated.timing(animOpacity,    { toValue: 1, duration: 160, useNativeDriver: true }),
+        Animated.timing(animTranslateX, { toValue: 0, duration: 160, useNativeDriver: true }),
       ]).start();
     });
   };
 
+  const togglePassword = () => {
+    setShowPassword((p) => !p);
+    Animated.sequence([
+      Animated.spring(eyeScale, { toValue: 0.7, useNativeDriver: true, speed: 50 }),
+      Animated.spring(eyeScale, { toValue: 1,   useNativeDriver: true, speed: 20, bounciness: 14 }),
+    ]).start();
+  };
+
+  const toggleConfirmPassword = () => {
+    setShowConfirmPassword((p) => !p);
+    Animated.sequence([
+      Animated.spring(eyeConfirmScale, { toValue: 0.7, useNativeDriver: true, speed: 50 }),
+      Animated.spring(eyeConfirmScale, { toValue: 1,   useNativeDriver: true, speed: 20, bounciness: 14 }),
+    ]).start();
+  };
+
+  // ─── Login handler ────────────────────────────────────────────────────────
+  // What happens:
+  //   1. Clerk verifies the email + password against its user database.
+  //   2. On success, setActive() saves the session to SecureStore.
+  //   3. useAuth().isSignedIn becomes true in _layout.tsx.
+  //   4. The routing effect in InitialLayout redirects to /(tabs).
+  //   5. The upsertUser effect in InitialLayout creates/syncs the Convex record.
+  const handleLogin = async () => {
+    if (!signInLoaded || !signIn) return;
+    if (!loginEmail || !loginPassword) {
+      setError("Please enter your email and password.");
+      return;
+    }
+
+    setError("");
+    setLoading(true);
+
+    try {
+      const result = await signIn.create({
+        identifier: loginEmail.trim(),
+        password:   loginPassword,
+      });
+
+      if (result.status === "complete") {
+        await setSignInActive({ session: result.createdSessionId });
+        // Navigation is handled by InitialLayout's routing effect.
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Login failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ─── Sign-up handler ──────────────────────────────────────────────────────
+  // What happens:
+  //   1. Clerk creates the account and sends a 6-digit OTP to the email.
+  //   2. We navigate to authenticationpage.tsx where the user enters the code.
+  //   3. authenticationpage.tsx calls signUp.attemptEmailAddressVerification()
+  //      to complete the flow and activate the session.
+  const handleSignUp = async () => {
+    if (!signUpLoaded || !signUp) return;
+    if (!signupEmail || !signupPassword || !confirmPassword) {
+      setError("Please fill in all fields.");
+      return;
+    }
+    if (signupPassword !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    setError("");
+    setLoading(true);
+
+    try {
+      // Create the account in Clerk.
+      await signUp.create({
+        emailAddress: signupEmail.trim(),
+        password:     signupPassword,
+      });
+
+      // Ask Clerk to send the OTP verification email.
+      await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
+
+      // Move to the OTP screen. The signUp object is preserved by Clerk's
+      // session state, so authenticationpage can access it via useSignUp().
+      router.push("/authenticationpage");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Registration failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ─── Render ───────────────────────────────────────────────────────────────
   return (
     <SafeAreaView
       style={{ flex: 1, backgroundColor: "#DE2A2A" }}
       edges={["top", "left", "right"]}
     >
       <View style={{ flex: 1 }}>
-        {/* Header */}
+
+        {/* ── Header ── */}
         <View style={{ flex: 0.32 }}>
           <ImageBackground
             source={ambulance}
             resizeMode="stretch"
-            style={{
-              flex: 1,
-              justifyContent: "center",
-              alignItems: "center",
-              paddingHorizontal: 24,
-            }}
+            style={{ flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 24 }}
           >
-            {/* "ResQMe" stays still */}
-            <Text
-              style={{
-                color: "#FFFFFF",
-                fontSize: 24,
-                marginBottom: 6,
-                textAlign: "center",
-              }}
-            >
+            <Text style={{ color: "#FFFFFF", fontSize: 24, marginBottom: 6, textAlign: "center" }}>
               {"ResQMe"}
             </Text>
-
-            {/* Animated: title + subtitle */}
-            <Animated.View
-              style={{
-                alignItems: "center",
-                opacity: animOpacity,
-                transform: [{ translateX: animTranslateX }],
-              }}
-            >
-              <Text
-                style={{
-                  color: "#FFFFFF",
-                  fontSize: 28,
-                  fontWeight: "bold",
-                  marginBottom: 6,
-                  textAlign: "center",
-                }}
-              >
+            <Animated.View style={{ alignItems: "center", opacity: animOpacity, transform: [{ translateX: animTranslateX }] }}>
+              <Text style={{ color: "#FFFFFF", fontSize: 28, fontWeight: "bold", marginBottom: 6, textAlign: "center" }}>
                 {isLogin ? "Welcome Back" : "Create Account"}
               </Text>
-              <Text
-                style={{ color: "#FFFFFF", fontSize: 13, textAlign: "center" }}
-              >
+              <Text style={{ color: "#FFFFFF", fontSize: 13, textAlign: "center" }}>
                 {isLogin
                   ? "Sign in to continue using our services."
                   : "Join us today and start using our services."}
@@ -162,7 +192,7 @@ export default () => {
           </ImageBackground>
         </View>
 
-        {/* Form card */}
+        {/* ── Form card ── */}
         <View
           style={{
             flex: 0.68,
@@ -174,7 +204,7 @@ export default () => {
             paddingHorizontal: 20,
           }}
         >
-          {/* Toggle pill — always visible, no animation */}
+          {/* Toggle pill */}
           <View
             style={{
               flexDirection: "row",
@@ -185,53 +215,23 @@ export default () => {
               marginBottom: 4,
             }}
           >
-            <TouchableOpacity
-              style={[
-                {
-                  flex: 1,
-                  alignItems: "center",
-                  borderRadius: 48,
-                  paddingVertical: 10,
-                },
-                isLogin && { backgroundColor: "#FFFFFF" },
-              ]}
-              onPress={() => switchTab("login")}
-            >
-              <Text
-                style={{
-                  color: "#020202",
-                  fontSize: 15,
-                  fontWeight: isLogin ? "bold" : "normal",
-                }}
+            {(["login", "signup"] as const).map((tab) => (
+              <TouchableOpacity
+                key={tab}
+                style={[
+                  { flex: 1, alignItems: "center", borderRadius: 48, paddingVertical: 10 },
+                  activeTab === tab && { backgroundColor: "#FFFFFF" },
+                ]}
+                onPress={() => switchTab(tab)}
               >
-                {"Log In"}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                {
-                  flex: 1,
-                  alignItems: "center",
-                  borderRadius: 48,
-                  paddingVertical: 10,
-                },
-                !isLogin && { backgroundColor: "#FFFFFF" },
-              ]}
-              onPress={() => switchTab("signup")}
-            >
-              <Text
-                style={{
-                  color: "#020202",
-                  fontSize: 15,
-                  fontWeight: !isLogin ? "bold" : "normal",
-                }}
-              >
-                {"Sign Up"}
-              </Text>
-            </TouchableOpacity>
+                <Text style={{ color: "#020202", fontSize: 15, fontWeight: activeTab === tab ? "bold" : "normal" }}>
+                  {tab === "login" ? "Log In" : "Sign Up"}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
 
-          {/* Animated form content */}
+          {/* Animated form area */}
           <Animated.View
             style={{
               flex: 1,
@@ -241,30 +241,21 @@ export default () => {
               transform: [{ translateX: animTranslateX }],
             }}
           >
+            {/* Error message */}
+            {error !== "" && (
+              <Text style={{ color: "#DE2A2A", fontSize: 13, textAlign: "center", marginBottom: 4 }}>
+                {error}
+              </Text>
+            )}
+
             {/* Email field */}
             <View>
               <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>
                 {"Email  "}
-                <Text style={{ color: "#FF0000", fontSize: 11 }}>
-                  {"*johndoe@gmail.com"}
-                </Text>
+                <Text style={{ color: "#FF0000", fontSize: 11 }}>{"*johndoe@gmail.com"}</Text>
               </Text>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  borderColor: "#C4C1C1",
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  paddingHorizontal: 12,
-                  paddingVertical: 15,
-                }}
-              >
-                <Image
-                  source={emailIcon}
-                  resizeMode="stretch"
-                  style={{ width: 22, height: 18, marginRight: 10 }}
-                />
+              <View style={fieldStyle}>
+                <Image source={emailIcon} resizeMode="stretch" style={{ width: 22, height: 18, marginRight: 10 }} />
                 <TextInput
                   placeholder="Enter your email..."
                   placeholderTextColor="#C4C1C1"
@@ -279,25 +270,9 @@ export default () => {
 
             {/* Password field */}
             <View>
-              <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>
-                {"Password"}
-              </Text>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  borderColor: "#C4C1C1",
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  paddingHorizontal: 12,
-                  paddingVertical: 15,
-                }}
-              >
-                <Image
-                  source={lockIcon}
-                  resizeMode="stretch"
-                  style={{ width: 18, height: 20, marginRight: 10 }}
-                />
+              <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>{"Password"}</Text>
+              <View style={fieldStyle}>
+                <Image source={lockIcon} resizeMode="stretch" style={{ width: 18, height: 20, marginRight: 10 }} />
                 <TextInput
                   placeholder="Enter your password..."
                   placeholderTextColor="#C4C1C1"
@@ -310,41 +285,18 @@ export default () => {
                   <Animated.Image
                     source={eyeIcon}
                     resizeMode="stretch"
-                    style={{
-                      width: 22,
-                      height: 18,
-                      opacity: showPassword ? 1 : 0.35,
-                      transform: [{ scale: eyeScale }],
-                    }}
+                    style={{ width: 22, height: 18, opacity: showPassword ? 1 : 0.35, transform: [{ scale: eyeScale }] }}
                   />
                 </TouchableOpacity>
               </View>
             </View>
 
-            {/* Confirm Password — Sign Up only */}
+            {/* Confirm Password (sign-up only) OR Remember me / Forgot password (login only) */}
             {!isLogin ? (
               <View>
-                <Text
-                  style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}
-                >
-                  {"Confirm Password"}
-                </Text>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    borderColor: "#C4C1C1",
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    paddingHorizontal: 12,
-                    paddingVertical: 15,
-                  }}
-                >
-                  <Image
-                    source={lockIcon}
-                    resizeMode="stretch"
-                    style={{ width: 18, height: 20, marginRight: 10 }}
-                  />
+                <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>{"Confirm Password"}</Text>
+                <View style={fieldStyle}>
+                  <Image source={lockIcon} resizeMode="stretch" style={{ width: 18, height: 20, marginRight: 10 }} />
                   <TextInput
                     placeholder="Confirm your password..."
                     placeholderTextColor="#C4C1C1"
@@ -353,51 +305,23 @@ export default () => {
                     secureTextEntry={!showConfirmPassword}
                     style={{ flex: 1, color: "#020202", fontSize: 14 }}
                   />
-                  <TouchableOpacity
-                    onPress={toggleConfirmPassword}
-                    activeOpacity={1}
-                  >
+                  <TouchableOpacity onPress={toggleConfirmPassword} activeOpacity={1}>
                     <Animated.Image
                       source={eyeIcon}
                       resizeMode="stretch"
-                      style={{
-                        width: 22,
-                        height: 18,
-                        opacity: showConfirmPassword ? 1 : 0.35,
-                        transform: [{ scale: eyeConfirmScale }],
-                      }}
+                      style={{ width: 22, height: 18, opacity: showConfirmPassword ? 1 : 0.35, transform: [{ scale: eyeConfirmScale }] }}
                     />
                   </TouchableOpacity>
                 </View>
               </View>
             ) : (
-              /* Remember me / Forgot password — Log In only */
-              <View
-                style={{
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                }}
-              >
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <View style={{ flexDirection: "row", alignItems: "center" }}>
-                  <View
-                    style={{
-                      width: 18,
-                      height: 18,
-                      borderColor: "#000000",
-                      borderRadius: 4,
-                      borderWidth: 1,
-                      marginRight: 6,
-                    }}
-                  />
-                  <Text style={{ color: "#020202", fontSize: 13 }}>
-                    {"Remember me"}
-                  </Text>
+                  <View style={{ width: 18, height: 18, borderColor: "#000000", borderRadius: 4, borderWidth: 1, marginRight: 6 }} />
+                  <Text style={{ color: "#020202", fontSize: 13 }}>{"Remember me"}</Text>
                 </View>
                 <TouchableOpacity onPress={() => router.push("/forgotpassword")}>
-                  <Text style={{ color: "#DE2A2A", fontSize: 13 }}>
-                    {"Forgot Password?"}
-                  </Text>
+                  <Text style={{ color: "#DE2A2A", fontSize: 13 }}>{"Forgot Password?"}</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -407,21 +331,21 @@ export default () => {
               <TouchableOpacity
                 style={{
                   alignItems: "center",
-                  backgroundColor: "#DE2A2A",
+                  backgroundColor: loading ? "#e57373" : "#DE2A2A",
                   borderRadius: 48,
                   paddingVertical: 12,
                   marginBottom: isLogin ? 8 : 0,
                 }}
-                onPress={() => {
-                  if (!isLogin) router.push("/authenticationpage");
-                  else alert("Pressed!");
-                }}
+                onPress={isLogin ? handleLogin : handleSignUp}
+                disabled={loading}
               >
-                <Text
-                  style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "bold" }}
-                >
-                  {isLogin ? "Click to Login" : "Click to Register"}
-                </Text>
+                {loading ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "bold" }}>
+                    {isLogin ? "Click to Login" : "Click to Register"}
+                  </Text>
+                )}
               </TouchableOpacity>
 
               {isLogin && (
@@ -433,105 +357,45 @@ export default () => {
                     borderWidth: 1,
                     paddingVertical: 12,
                   }}
-                  onPress={() => alert("Pressed!")}
+                  onPress={() => alert("Fast SOS pressed!")}
                 >
-                  <Text
-                    style={{
-                      color: "#000000",
-                      fontSize: 15,
-                      fontWeight: "bold",
-                    }}
-                  >
-                    {"Fast SOS"}
-                  </Text>
+                  <Text style={{ color: "#000000", fontSize: 15, fontWeight: "bold" }}>{"Fast SOS"}</Text>
                 </TouchableOpacity>
               )}
             </View>
 
             {/* Or continue with */}
             <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <View
-                style={{
-                  flex: 1,
-                  height: 1,
-                  backgroundColor: "#C4C4C4",
-                  marginRight: 8,
-                }}
-              />
-              <Text style={{ color: "#000000", fontSize: 13 }}>
-                {"Or continue with"}
-              </Text>
-              <View
-                style={{
-                  flex: 1,
-                  height: 1,
-                  backgroundColor: "#C4C4C4",
-                  marginLeft: 8,
-                }}
-              />
+              <View style={{ flex: 1, height: 1, backgroundColor: "#C4C4C4", marginRight: 8 }} />
+              <Text style={{ color: "#000000", fontSize: 13 }}>{"Or continue with"}</Text>
+              <View style={{ flex: 1, height: 1, backgroundColor: "#C4C4C4", marginLeft: 8 }} />
             </View>
 
             {/* Social buttons */}
-            <View
-              style={isLogin ? { flexDirection: "row", gap: 10 } : { gap: 10 }}
-            >
+            <View style={isLogin ? { flexDirection: "row", gap: 10 } : { gap: 10 }}>
               <TouchableOpacity
-                style={[
-                  {
-                    flexDirection: "row",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    backgroundColor: "#ECECEC",
-                    borderRadius: 48,
-                    paddingVertical: 10,
-                  },
-                  isLogin && { flex: 1 },
-                ]}
-                onPress={() => alert("Pressed!")}
+                style={[socialBtnStyle, isLogin && { flex: 1 }]}
+                onPress={() => alert("Google sign-in coming soon!")}
               >
-                <Image
-                  source={googleIcon}
-                  resizeMode="stretch"
-                  style={{ width: 22, height: 22, marginRight: 8 }}
-                />
-                <Text style={{ color: "#000000", fontSize: 13 }}>
-                  {isLogin ? "Google" : "Login with Google"}
-                </Text>
+                <Image source={googleIcon} resizeMode="stretch" style={{ width: 22, height: 22, marginRight: 8 }} />
+                <Text style={{ color: "#000000", fontSize: 13 }}>{isLogin ? "Google" : "Login with Google"}</Text>
               </TouchableOpacity>
+
               <TouchableOpacity
-                style={[
-                  {
-                    flexDirection: "row",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    backgroundColor: "#ECECEC",
-                    borderRadius: 48,
-                    paddingVertical: 10,
-                  },
-                  isLogin && { flex: 1 },
-                ]}
-                onPress={() => alert("Pressed!")}
+                style={[socialBtnStyle, isLogin && { flex: 1 }]}
+                onPress={() => alert("Facebook sign-in coming soon!")}
               >
-                <Image
-                  source={facebookIcon}
-                  resizeMode="stretch"
-                  style={{ width: 22, height: 22, marginRight: 8 }}
-                />
-                <Text style={{ color: "#000000", fontSize: 13 }}>
-                  {isLogin ? "Facebook" : "Login with Facebook"}
-                </Text>
+                <Image source={facebookIcon} resizeMode="stretch" style={{ width: 22, height: 22, marginRight: 8 }} />
+                <Text style={{ color: "#000000", fontSize: 13 }}>{isLogin ? "Facebook" : "Login with Facebook"}</Text>
               </TouchableOpacity>
             </View>
 
-            {/* Don't have an account — Log In only */}
+            {/* Don't have an account (login tab only) */}
             {isLogin ? (
               <View style={{ alignItems: "center" }}>
                 <Text style={{ color: "#000000", fontSize: 13 }}>
                   {"Don't have an account? "}
-                  <Text
-                    style={{ color: "#DE2A2A", fontWeight: "bold" }}
-                    onPress={() => switchTab("signup")}
-                  >
+                  <Text style={{ color: "#DE2A2A", fontWeight: "bold" }} onPress={() => switchTab("signup")}>
                     {"Create an account"}
                   </Text>
                 </Text>
@@ -544,4 +408,24 @@ export default () => {
       </View>
     </SafeAreaView>
   );
+}
+
+// ─── Shared styles ────────────────────────────────────────────────────────────
+const fieldStyle = {
+  flexDirection: "row" as const,
+  alignItems: "center" as const,
+  borderColor: "#C4C1C1",
+  borderRadius: 12,
+  borderWidth: 1,
+  paddingHorizontal: 12,
+  paddingVertical: 15,
+};
+
+const socialBtnStyle = {
+  flexDirection: "row" as const,
+  justifyContent: "center" as const,
+  alignItems: "center" as const,
+  backgroundColor: "#ECECEC",
+  borderRadius: 48,
+  paddingVertical: 10,
 };
