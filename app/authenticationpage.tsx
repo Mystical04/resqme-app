@@ -214,9 +214,9 @@ export default function AuthenticationPage() {
           <TouchableOpacity
             style={{ alignSelf: "flex-end", marginBottom: 28 }}
             onPress={handleResend}
-            disabled={loading}
+            disabled={loading || secondsLeft > 0}
           >
-            <Text style={{ color: "#FF0000", fontSize: 13 }}>{"Resend Code"}</Text>
+            <Text style={{ color: secondsLeft > 0 ? "#C4C1C1" : "#FF0000", fontSize: 13 }}>{"Resend Code"}</Text>
           </TouchableOpacity>
 
           {/* Submit */}
