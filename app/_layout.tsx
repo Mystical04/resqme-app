@@ -8,7 +8,7 @@ import 'react-native-reanimated';
 import { ClerkProvider, useAuth } from '@clerk/clerk-expo';
 import { tokenCache } from '@clerk/clerk-expo/token-cache';
 import { ConvexProviderWithClerk } from 'convex/react-clerk';
-import { ConvexReactClient, useMutation } from 'convex/react';
+import { ConvexReactClient, useConvexAuth, useMutation } from 'convex/react';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { api } from '@/convex/_generated/api';
@@ -34,16 +34,20 @@ export const unstable_settings = {
  */
 function InitialLayout({ hasSeenOnboarding }: { hasSeenOnboarding: boolean | null }) {
   const { isSignedIn, isLoaded } = useAuth();
+  const { isAuthenticated: isConvexAuthenticated } = useConvexAuth();
   const segments = useSegments();
   const router = useRouter();
   const colorScheme = useColorScheme();
   const upsertUser = useMutation(api.users.upsertUser);
 
-  // Sync the Convex user record whenever a Clerk session is active.
+  // Sync the Convex user record only after the Convex client has the JWT.
+  // Using isConvexAuthenticated (not Clerk's isSignedIn) avoids a race where
+  // the mutation fires before ConvexProviderWithClerk has propagated the token,
+  // which caused ctx.auth.getUserIdentity() to return null on the server.
   useEffect(() => {
-    if (!isLoaded || !isSignedIn) return;
+    if (!isConvexAuthenticated) return;
     upsertUser().catch(console.error);
-  }, [isSignedIn, isLoaded]);
+  }, [isConvexAuthenticated]);
 
   // Route once both Clerk and the onboarding flag have resolved.
   useEffect(() => {
