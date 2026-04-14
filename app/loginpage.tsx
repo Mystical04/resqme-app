@@ -1,4 +1,4 @@
-import { useSignIn, useSignUp } from "@clerk/clerk-expo";
+import { useAuth, useSignIn, useSignUp } from "@clerk/clerk-expo";
 import { router } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
@@ -41,6 +41,7 @@ export default function LoginPage() {
   // --- Clerk hooks ---
   // Both hooks are always called (rule of hooks) even though only one is
   // used at a time depending on the active tab.
+  const { isSignedIn } = useAuth();
   const { signIn, setActive: setSignInActive, isLoaded: signInLoaded } = useSignIn();
   const { signUp, isLoaded: signUpLoaded } = useSignUp();
 
@@ -95,6 +96,10 @@ export default function LoginPage() {
   //   4. The routing effect in InitialLayout redirects to /(tabs).
   //   5. The upsertUser effect in InitialLayout creates/syncs the Convex record.
   const handleLogin = async () => {
+    if (isSignedIn) {
+      router.replace("/(tabs)");
+      return;
+    }
     if (!signInLoaded || !signIn) return;
     if (!loginEmail || !loginPassword) {
       setError("Please enter your email and password.");
@@ -112,7 +117,7 @@ export default function LoginPage() {
 
       if (result.status === "complete") {
         await setSignInActive({ session: result.createdSessionId });
-        // Navigation is handled by InitialLayout's routing effect.
+        router.replace("/(tabs)");
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Login failed. Please try again.");
