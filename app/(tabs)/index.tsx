@@ -1,4 +1,4 @@
-import { useUser } from "@clerk/clerk-expo";
+import { useAuth } from "@clerk/clerk-expo";
 import { StatusBar } from "expo-status-bar";
 import React from "react";
 import {
@@ -11,6 +11,10 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { api } from "@/convex/_generated/api";
+import { useQuery } from "convex/react";
+
+import eclispe1 from "@/assets/images/eclispe1.png";
 import emergencyIcon from "@/assets/images/emergency_icon.png";
 import emergencyPersonIcon from "@/assets/images/emergency_person_icon.png";
 import faqIcon from "@/assets/images/faq_icon.png";
@@ -24,6 +28,15 @@ import phoneIcon from "@/assets/images/phone_icon.png";
 import sirenIcon from "@/assets/images/siren_icon.png";
 import socialIcon from "@/assets/images/social_icon.png";
 import sosButtonIcon from "@/assets/images/SOS_Button.png";
+
+function relativeTime(ts: number | undefined | null): string {
+  if (!ts) return "Never";
+  const diff = Math.floor((Date.now() - ts) / 1000); // seconds ago
+  if (diff < 60)                        return "Just now";
+  if (diff < 3600)  { const m = Math.floor(diff / 60);   return `${m} minute${m !== 1 ? "s" : ""} ago`; }
+  if (diff < 86400) { const h = Math.floor(diff / 3600);  return `${h} hour${h !== 1 ? "s" : ""} ago`; }
+  const d = Math.floor(diff / 86400);   return `${d} day${d !== 1 ? "s" : ""} ago`;
+}
 
 const RED = "#DE2B2B";
 const CREAM = "#FFEDED";
@@ -72,8 +85,9 @@ const NAV_ITEMS = [
 ];
 
 export default function HomeScreen() {
-  const { user } = useUser();
-  const fullName = user?.fullName ?? "User";
+  const { signOut } = useAuth();
+  const convexUser = useQuery(api.users.getCurrentUser);
+  const displayEmail = convexUser?.email ?? "User";
 
   return (
     <SafeAreaView style={styles.safeAreaTop} edges={["top"]}>
@@ -83,8 +97,8 @@ export default function HomeScreen() {
         <View style={styles.header}>
           <View>
             <Text style={styles.headerRole}>ResQMe User</Text>
-            <Text style={styles.headerName}>Hello, {fullName}</Text>
-            <Text style={styles.headerSub}>Last Login: 2 days earlier</Text>
+            <Text style={styles.headerName}>Hello, {displayEmail}</Text>
+            <Text style={styles.headerSub}>Last Login: {relativeTime(convexUser?.lastLoginAt)}</Text>
           </View>
           <View style={styles.headerRight}>
             <Text style={styles.helpText}>Help</Text>
@@ -94,6 +108,13 @@ export default function HomeScreen() {
                 style={styles.bellIcon}
                 resizeMode="contain"
               />
+            </TouchableOpacity>
+            {/* TEMP: logout button for testing */}
+            <TouchableOpacity
+              onPress={() => signOut()}
+              style={{ backgroundColor: "#fff", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}
+            >
+              <Text style={{ color: RED, fontWeight: "bold", fontSize: 12 }}>Log Out</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -150,20 +171,16 @@ export default function HomeScreen() {
 
         {/* ── Bottom Nav ── */}
         <View>
-          {/* SOS floating button — absolutely centered above the navbar */}
-          <View pointerEvents="box-none" style={styles.sosFab}>
-            <TouchableOpacity
-              onPress={() => alert("SOS pressed!")}
-              activeOpacity={0.85}
-            >
-              <Image
-                source={sosButtonIcon}
-                style={styles.sosIcon}
-                resizeMode="contain"
-              />
-            </TouchableOpacity>
+          {/* Eclipse — renders first so navbar covers its lower half */}
+          <View pointerEvents="none" style={styles.sosEclipseWrap}>
+            <Image
+              source={eclispe1}
+              style={styles.sosEclipseImg}
+              resizeMode="contain"
+            />
           </View>
 
+          {/* Navbar — renders on top of eclipse */}
           <SafeAreaView style={styles.navSafeArea} edges={["bottom"]}>
             <View style={styles.navBar}>
               {NAV_ITEMS.filter((item) => !item.isSos).map((item) => (
@@ -188,6 +205,21 @@ export default function HomeScreen() {
               ))}
             </View>
           </SafeAreaView>
+
+          {/* SOS button — renders last so it floats above the navbar */}
+          <View pointerEvents="box-none" style={styles.sosFab}>
+            <TouchableOpacity
+              style={styles.sosCircle}
+              onPress={() => alert("SOS pressed!")}
+              activeOpacity={0.85}
+            >
+              <Image
+                source={sosButtonIcon}
+                style={styles.sosIcon}
+                resizeMode="contain"
+              />
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
     </SafeAreaView>
@@ -333,11 +365,25 @@ const styles = StyleSheet.create({
   // SOS floating button
   sosFab: {
     position: "absolute",
-    top: -85, // lifts the 100px eclipse so it arches above the navbar
+    top: -80, // SOS button floats above the navbar
     left: 0,
     right: 0,
     alignItems: "center",
     zIndex: 10,
   },
-  sosIcon: { width: 72, height: 72 },
+  sosEclipseWrap: {
+    position: "absolute",
+    top: -90, // eclipse sits at navbar level — navbar covers its lower half
+    left: 0,
+    right: 0,
+    alignItems: "center",
+  },
+  sosEclipseImg: { width: 130, height: 130 },
+  sosCircle: {
+    width: 90,
+    height: 90,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  sosIcon: { width: 90, height: 90 },
 });
