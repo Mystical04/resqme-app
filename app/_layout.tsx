@@ -1,10 +1,11 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useRouter, useSegments, Stack } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
 
-import { ClerkProvider, ClerkLoaded, useAuth } from '@clerk/clerk-expo';
+import { ClerkProvider, useAuth } from '@clerk/clerk-expo';
 import { tokenCache } from '@clerk/clerk-expo/token-cache';
 import { ConvexProviderWithClerk } from 'convex/react-clerk';
 import { ConvexReactClient, useMutation } from 'convex/react';
@@ -12,7 +13,6 @@ import { ConvexReactClient, useMutation } from 'convex/react';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { api } from '@/convex/_generated/api';
 
-// Instantiated once at module level — safe to share across the whole app.
 const convex = new ConvexReactClient(process.env.EXPO_PUBLIC_CONVEX_URL!);
 
 export const unstable_settings = {
@@ -22,17 +22,17 @@ export const unstable_settings = {
 /**
  * InitialLayout
  *
- * Placed inside the providers so it can access Clerk's useAuth and Convex's
- * useMutation. It has two jobs:
+ * Receives hasSeenOnboarding as a prop so the SecureStore read (started in
+ * RootLayout) runs in parallel with Clerk's own initialisation rather than
+ * after it. This removes the sequential blank-screen wait.
  *
- *   1. Auth-based routing — redirect the user to the right screen depending
- *      on whether Clerk has an active session or not.
- *
- *   2. User sync — call upsertUser every time a Clerk session becomes active
- *      (first sign-in AND every subsequent app open with an existing session).
- *      This keeps the Convex users table in sync with Clerk profile fields.
+ * The routing effect waits for both Clerk (isLoaded) and the onboarding flag
+ * before deciding where to send the user:
+ *   - Signed in                     → main tabs
+ *   - Signed out, first-time user   → /getstarted
+ *   - Signed out, returning user    → /loginpage
  */
-function InitialLayout() {
+function InitialLayout({ hasSeenOnboarding }: { hasSeenOnboarding: boolean | null }) {
   const { isSignedIn, isLoaded } = useAuth();
   const segments = useSegments();
   const router = useRouter();
@@ -40,39 +40,35 @@ function InitialLayout() {
   const upsertUser = useMutation(api.users.upsertUser);
 
   // Sync the Convex user record whenever a Clerk session is active.
-  // Running this in _layout means it fires regardless of sign-in method
-  // (email/password, Google, Facebook) and also on every app restart when
-  // the user already has a saved session.
   useEffect(() => {
     if (!isLoaded || !isSignedIn) return;
     upsertUser().catch(console.error);
   }, [isSignedIn, isLoaded]);
 
-  // Route the user to the correct part of the app based on auth state.
-  //   - Signed in  → main tabs (if not already there)
-  //   - Signed out → login page (if currently inside tabs)
+  // Route once both Clerk and the onboarding flag have resolved.
   useEffect(() => {
-    if (!isLoaded) return;
+    if (!isLoaded || hasSeenOnboarding === null) return;
 
     const inTabsGroup = segments[0] === '(tabs)';
 
     if (isSignedIn && !inTabsGroup) {
       router.replace('/(tabs)');
     } else if (!isSignedIn && inTabsGroup) {
-      router.replace('/loginpage');
+      router.replace(hasSeenOnboarding ? '/loginpage' : '/getstarted');
     }
-  }, [isSignedIn, isLoaded, segments]);
+  }, [isSignedIn, isLoaded, segments, hasSeenOnboarding]);
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack>
-        <Stack.Screen name="(tabs)"              options={{ headerShown: false }} />
-        <Stack.Screen name="loginpage"           options={{ headerShown: false }} />
-        <Stack.Screen name="registerpage"        options={{ headerShown: false }} />
-        <Stack.Screen name="forgotpassword"      options={{ headerShown: false }} />
-        <Stack.Screen name="resetpassword"       options={{ headerShown: false }} />
-        <Stack.Screen name="authenticationpage"  options={{ headerShown: false }} />
-        <Stack.Screen name="modal"               options={{ presentation: 'modal', title: 'Modal' }} />
+        <Stack.Screen name="(tabs)"             options={{ headerShown: false }} />
+        <Stack.Screen name="getstarted"         options={{ headerShown: false }} />
+        <Stack.Screen name="loginpage"          options={{ headerShown: false }} />
+        <Stack.Screen name="registerpage"       options={{ headerShown: false }} />
+        <Stack.Screen name="forgotpassword"     options={{ headerShown: false }} />
+        <Stack.Screen name="resetpassword"      options={{ headerShown: false }} />
+        <Stack.Screen name="authenticationpage" options={{ headerShown: false }} />
+        <Stack.Screen name="modal"              options={{ presentation: 'modal', title: 'Modal' }} />
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>
@@ -82,26 +78,38 @@ function InitialLayout() {
 /**
  * RootLayout
  *
- * Provider order matters:
- *   ClerkProvider           — must be outermost; owns the session token
- *     ConvexProviderWithClerk — reads Clerk's token and attaches it to every
- *                               Convex request (replaces plain ConvexProvider)
- *       ClerkLoaded           — delays rendering until Clerk has finished
- *                               hydrating the saved session from SecureStore,
- *                               preventing a flash to the login screen on
- *                               app restart with an existing session
- *         InitialLayout       — can now safely call useAuth + useMutation
+ * Starts reading the onboarding flag from SecureStore immediately — before
+ * Clerk has finished hydrating. By the time Clerk is ready, the flag read is
+ * usually already complete, so InitialLayout can route without any extra wait.
+ *
+ * ClerkLoaded is intentionally omitted. Without it, InitialLayout (and the
+ * Stack) render right away so the user sees the tabs placeholder instead of a
+ * blank screen while Clerk initialises. The routing effect's isLoaded guard
+ * prevents any premature redirect.
+ *
+ * Provider order:
+ *   ClerkProvider           — outermost; owns the session token
+ *     ConvexProviderWithClerk — attaches the Clerk JWT to every Convex request
+ *       InitialLayout         — calls useAuth + useMutation safely inside both
  */
 export default function RootLayout() {
+  // null = still reading; true/false = resolved.
+  const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean | null>(null);
+
+  // Kick off the SecureStore read in parallel with Clerk's own initialisation.
+  useEffect(() => {
+    SecureStore.getItemAsync('hasSeenOnboarding')
+      .then((value) => setHasSeenOnboarding(value === 'true'))
+      .catch(() => setHasSeenOnboarding(false)); // treat read errors as first-time user
+  }, []);
+
   return (
     <ClerkProvider
       publishableKey={process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!}
       tokenCache={tokenCache}
     >
       <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
-        <ClerkLoaded>
-          <InitialLayout />
-        </ClerkLoaded>
+        <InitialLayout hasSeenOnboarding={hasSeenOnboarding} />
       </ConvexProviderWithClerk>
     </ClerkProvider>
   );
