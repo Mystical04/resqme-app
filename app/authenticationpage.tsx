@@ -100,8 +100,10 @@ export default function AuthenticationPage() {
       const result = await signUp.attemptEmailAddressVerification({ code: fullCode });
 
       if (result.status === "complete") {
-        // Account is created and verified. Don't auto-login — send the user
-        // to the login page so they sign in with their credentials explicitly.
+        // Account is created and verified. Send the user to the login page so
+        // they sign in explicitly. setActive() in loginpage.tsx will then make
+        // isSignedIn true, which triggers upsertUser in _layout.tsx to create
+        // the Convex record.
         router.replace("/loginpage");
       } else {
         // Clerk may require additional verification steps in some configurations.
