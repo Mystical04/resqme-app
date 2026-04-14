@@ -48,3 +48,5 @@ mcp-figma/index.ts
 mcp-figma/package.json
 mcp-figma/tsconfig.json
 .env.example
+convex/schema.ts
+convex/users.ts
