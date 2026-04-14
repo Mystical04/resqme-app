@@ -23,8 +23,7 @@ import personIcon from "@/assets/images/person_icon.png";
 import phoneIcon from "@/assets/images/phone_icon.png";
 import sirenIcon from "@/assets/images/siren_icon.png";
 import socialIcon from "@/assets/images/social_icon.png";
-import eclispe1 from "@/assets/images/eclispe1.png";
-import sosButtonIcon from "@/assets/images/SOS_Button_icon.png";
+import sosButtonIcon from "@/assets/images/SOS_Button.png";
 
 const RED = "#DE2B2B";
 const CREAM = "#FFEDED";
@@ -150,30 +149,24 @@ export default function HomeScreen() {
         </ScrollView>
 
         {/* ── Bottom Nav ── */}
-        <SafeAreaView style={styles.navSafeArea} edges={["bottom"]}>
-          <View style={styles.navBar}>
-            {NAV_ITEMS.map((item) =>
-              item.isSos ? (
-                <View key={item.key} style={styles.sosContainer}>
-                  <Image
-                    source={eclispe1}
-                    style={styles.sosEclipseImg}
-                    resizeMode="contain"
-                  />
-                  <TouchableOpacity
-                    style={styles.sosCircle}
-                    onPress={() => alert("SOS pressed!")}
-                    activeOpacity={0.85}
-                  >
-                    <Image
-                      source={item.icon}
-                      style={styles.sosIcon}
-                      resizeMode="contain"
-                    />
-                    <Text style={styles.sosLabel}>SOS</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
+        <View>
+          {/* SOS floating button — absolutely centered above the navbar */}
+          <View pointerEvents="box-none" style={styles.sosFab}>
+            <TouchableOpacity
+              onPress={() => alert("SOS pressed!")}
+              activeOpacity={0.85}
+            >
+              <Image
+                source={sosButtonIcon}
+                style={styles.sosIcon}
+                resizeMode="contain"
+              />
+            </TouchableOpacity>
+          </View>
+
+          <SafeAreaView style={styles.navSafeArea} edges={["bottom"]}>
+            <View style={styles.navBar}>
+              {NAV_ITEMS.filter((item) => !item.isSos).map((item) => (
                 <TouchableOpacity key={item.key} style={styles.navItem}>
                   <Image
                     source={item.icon}
@@ -192,10 +185,10 @@ export default function HomeScreen() {
                     {item.label}
                   </Text>
                 </TouchableOpacity>
-              ),
-            )}
-          </View>
-        </SafeAreaView>
+              ))}
+            </View>
+          </SafeAreaView>
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -337,33 +330,14 @@ const styles = StyleSheet.create({
   },
   navLabelActive: { color: RED },
 
-  // SOS
-  sosContainer: {
-    flex: 1,
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  sosEclipseImg: {
+  // SOS floating button
+  sosFab: {
     position: "absolute",
-    width: 90,
-    height: 90,
-    bottom: 0,
-  },
-  sosCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: RED,
-    justifyContent: "center",
+    top: -85, // lifts the 100px eclipse so it arches above the navbar
+    left: 0,
+    right: 0,
     alignItems: "center",
-    marginTop: -28,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 10,
-    gap: 1,
+    zIndex: 10,
   },
-  sosIcon: { width: 26, height: 26, tintColor: "#FFFFFF" },
-  sosLabel: { fontSize: 10, color: "#FFFFFF", fontWeight: "bold" },
+  sosIcon: { width: 72, height: 72 },
 });
