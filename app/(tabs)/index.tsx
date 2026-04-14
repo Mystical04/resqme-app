@@ -11,38 +11,65 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import bellIcon          from "@/assets/images/notification_bell_icon.png";
-import faqIcon           from "@/assets/images/faq_icon.png";
+import emergencyIcon from "@/assets/images/emergency_icon.png";
 import emergencyPersonIcon from "@/assets/images/emergency_person_icon.png";
-import firstAidIcon      from "@/assets/images/first-aid.png";
-import socialIcon        from "@/assets/images/social_icon.png";
-import medicalCardIcon   from "@/assets/images/medical_card_icon.png";
-import emergencyIcon     from "@/assets/images/emergency_icon.png";
-import homeIcon          from "@/assets/images/home_icon.png";
-import sirenIcon         from "@/assets/images/siren_icon.png";
-import sosButtonIcon     from "@/assets/images/SOS_Button_icon.png";
-import firstAidNavIcon   from "@/assets/images/first_aid_navbar_icon.png";
-import personIcon        from "@/assets/images/person_icon.png";
+import faqIcon from "@/assets/images/faq_icon.png";
+import firstAidIcon from "@/assets/images/first-aid.png";
+import firstAidNavIcon from "@/assets/images/first_aid_navbar_icon.png";
+import homeIcon from "@/assets/images/home_icon.png";
+import medicalCardIcon from "@/assets/images/medical_card_icon.png";
+import bellIcon from "@/assets/images/notification_bell_icon.png";
+import personIcon from "@/assets/images/person_icon.png";
+import phoneIcon from "@/assets/images/phone_icon.png";
+import sirenIcon from "@/assets/images/siren_icon.png";
+import socialIcon from "@/assets/images/social_icon.png";
+import eclispe1 from "@/assets/images/eclispe1.png";
+import sosButtonIcon from "@/assets/images/SOS_Button_icon.png";
 
-const RED  = "#DE2B2B";
+const RED = "#DE2B2B";
 const CREAM = "#FFEDED";
 const DARK = "#361717";
 
 const QUICK_ITEMS = [
-  { key: "faq",      label: "FAQ",                   icon: faqIcon },
-  { key: "contacts", label: "Emergency\nContacts",   icon: emergencyPersonIcon },
-  { key: "firstaid", label: "First Aid\nGuides",     icon: firstAidIcon },
-  { key: "facility", label: "Health\nFacilities",    icon: socialIcon },
-  { key: "medid",    label: "Medical ID",             icon: medicalCardIcon },
-  { key: "history",  label: "Emergency\nHistory",    icon: emergencyIcon },
+  { key: "faq", label: "FAQ", icon: faqIcon },
+  { key: "contacts", label: "Emergency\nContacts", icon: emergencyPersonIcon },
+  { key: "firstaid", label: "First Aid\nGuides", icon: firstAidIcon },
+  { key: "facility", label: "Health\nFacilities", icon: socialIcon },
+  { key: "medid", label: "Medical ID", icon: medicalCardIcon },
+  { key: "history", label: "Emergency\nHistory", icon: emergencyIcon },
 ];
 
 const NAV_ITEMS = [
-  { key: "home",     label: "Home",               icon: homeIcon,        active: true,  isSos: false },
-  { key: "alerts",   label: "Active\nAlerts",     icon: sirenIcon,       active: false, isSos: false },
-  { key: "sos",      label: "SOS",                icon: sosButtonIcon,   active: false, isSos: true  },
-  { key: "firstaid", label: "First-Aid\nGuides",  icon: firstAidNavIcon, active: false, isSos: false },
-  { key: "account",  label: "Account",            icon: personIcon,      active: false, isSos: false },
+  { key: "home", label: "Home", icon: homeIcon, active: true, isSos: false },
+  {
+    key: "alerts",
+    label: "Active\nAlerts",
+    icon: sirenIcon,
+    active: false,
+    isSos: false,
+  },
+  { key: "sos", label: "SOS", icon: sosButtonIcon, active: false, isSos: true },
+  {
+    key: "firstaid",
+    label: "First-Aid\nGuides",
+    icon: firstAidNavIcon,
+    active: false,
+    isSos: false,
+  },
+  {
+    key: "phone",
+    label: "Emergency\nContacts",
+    icon: phoneIcon,
+    active: false,
+    isSos: false,
+  },
+  {
+    key: "account",
+    label: "Account",
+    icon: personIcon,
+    active: false,
+    isSos: false,
+  },
 ];
 
 export default function HomeScreen() {
@@ -53,7 +80,6 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.safeAreaTop} edges={["top"]}>
       <StatusBar style="light" backgroundColor={RED} />
       <View style={styles.container}>
-
         {/* ── Header ── */}
         <View style={styles.header}>
           <View>
@@ -64,7 +90,11 @@ export default function HomeScreen() {
           <View style={styles.headerRight}>
             <Text style={styles.helpText}>Help</Text>
             <TouchableOpacity>
-              <Image source={bellIcon} style={styles.bellIcon} resizeMode="contain" />
+              <Image
+                source={bellIcon}
+                style={styles.bellIcon}
+                resizeMode="contain"
+              />
             </TouchableOpacity>
           </View>
         </View>
@@ -90,7 +120,11 @@ export default function HomeScreen() {
             <View style={styles.menuGrid}>
               {QUICK_ITEMS.map((item) => (
                 <TouchableOpacity key={item.key} style={styles.menuItem}>
-                  <Image source={item.icon} style={styles.menuIcon} resizeMode="contain" />
+                  <Image
+                    source={item.icon}
+                    style={styles.menuIcon}
+                    resizeMode="contain"
+                  />
                   <Text style={styles.menuLabel}>{item.label}</Text>
                 </TouchableOpacity>
               ))}
@@ -120,33 +154,48 @@ export default function HomeScreen() {
           <View style={styles.navBar}>
             {NAV_ITEMS.map((item) =>
               item.isSos ? (
-                <TouchableOpacity
-                  key={item.key}
-                  style={styles.sosContainer}
-                  onPress={() => alert("SOS pressed!")}
-                  activeOpacity={0.85}
-                >
-                  <View style={styles.sosCircle}>
-                    <Image source={item.icon} style={styles.sosIcon} resizeMode="contain" />
+                <View key={item.key} style={styles.sosContainer}>
+                  <Image
+                    source={eclispe1}
+                    style={styles.sosEclipseImg}
+                    resizeMode="contain"
+                  />
+                  <TouchableOpacity
+                    style={styles.sosCircle}
+                    onPress={() => alert("SOS pressed!")}
+                    activeOpacity={0.85}
+                  >
+                    <Image
+                      source={item.icon}
+                      style={styles.sosIcon}
+                      resizeMode="contain"
+                    />
                     <Text style={styles.sosLabel}>SOS</Text>
-                  </View>
-                </TouchableOpacity>
+                  </TouchableOpacity>
+                </View>
               ) : (
                 <TouchableOpacity key={item.key} style={styles.navItem}>
                   <Image
                     source={item.icon}
-                    style={[styles.navIcon, item.active && styles.navIconActive]}
+                    style={[
+                      styles.navIcon,
+                      item.active && styles.navIconActive,
+                    ]}
                     resizeMode="contain"
                   />
-                  <Text style={[styles.navLabel, item.active && styles.navLabelActive]}>
+                  <Text
+                    style={[
+                      styles.navLabel,
+                      item.active && styles.navLabelActive,
+                    ]}
+                  >
                     {item.label}
                   </Text>
                 </TouchableOpacity>
-              )
+              ),
             )}
           </View>
         </SafeAreaView>
-
       </View>
     </SafeAreaView>
   );
@@ -174,7 +223,7 @@ const styles = StyleSheet.create({
   },
   headerRole: { color: "#FFFFFF", fontSize: 12 },
   headerName: { color: "#FFFFFF", fontSize: 16, fontWeight: "bold" },
-  headerSub:  { color: "#FFFFFF", fontSize: 12 },
+  headerSub: { color: "#FFFFFF", fontSize: 12 },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 10 },
   helpText: { color: "#FFFFFF", fontSize: 16, fontWeight: "bold" },
   bellIcon: { width: 34, height: 34 },
@@ -242,10 +291,23 @@ const styles = StyleSheet.create({
   seeAllText: { color: DARK, fontSize: 15, fontWeight: "bold" },
 
   // Health Bulletins
-  sectionTitle: { color: DARK, fontSize: 15, fontWeight: "bold", marginBottom: 10 },
-  bulletinsCard: { backgroundColor: "#FFFFFF", borderRadius: 11, overflow: "hidden" },
+  sectionTitle: {
+    color: DARK,
+    fontSize: 15,
+    fontWeight: "bold",
+    marginBottom: 10,
+  },
+  bulletinsCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 11,
+    overflow: "hidden",
+  },
   bulletinsPlaceholder: { height: 120, backgroundColor: "#BBB8B8" },
-  readMoreRow: { alignItems: "flex-end", paddingHorizontal: 14, paddingVertical: 10 },
+  readMoreRow: {
+    alignItems: "flex-end",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
   readMoreText: { color: "#0077FF", fontSize: 15, fontWeight: "bold" },
 
   // Bottom nav
@@ -256,11 +318,8 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingHorizontal: 4,
     alignItems: "flex-end",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 8,
+    borderTopWidth: 1,
+    borderTopColor: "#EFEFEF",
   },
   navItem: {
     flex: 1,
@@ -270,7 +329,12 @@ const styles = StyleSheet.create({
   },
   navIcon: { width: 26, height: 26, tintColor: "#838383" },
   navIconActive: { tintColor: RED },
-  navLabel: { fontSize: 10, color: "#838383", textAlign: "center", lineHeight: 13 },
+  navLabel: {
+    fontSize: 10,
+    color: "#838383",
+    textAlign: "center",
+    lineHeight: 13,
+  },
   navLabelActive: { color: RED },
 
   // SOS
@@ -278,6 +342,12 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     marginBottom: 8,
+  },
+  sosEclipseImg: {
+    position: "absolute",
+    width: 90,
+    height: 90,
+    bottom: 0,
   },
   sosCircle: {
     width: 64,
@@ -287,15 +357,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginTop: -28,
-    borderWidth: 3,
-    borderColor: "#FFFFFF",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.3,
     shadowRadius: 5,
-    elevation: 8,
+    elevation: 10,
     gap: 1,
   },
-  sosIcon:  { width: 26, height: 26, tintColor: "#FFFFFF" },
+  sosIcon: { width: 26, height: 26, tintColor: "#FFFFFF" },
   sosLabel: { fontSize: 10, color: "#FFFFFF", fontWeight: "bold" },
 });
