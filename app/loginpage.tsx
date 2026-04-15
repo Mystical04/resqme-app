@@ -20,6 +20,28 @@ import eyeIcon      from "@/assets/images/eyePassword.png";
 import googleIcon   from "@/assets/images/devicon_google.png";
 import facebookIcon from "@/assets/images/devicon_facebook.png";
 
+// ── Validation helpers ─────────────────────────────────────────────────────────
+
+function validateEmail(email: string): string {
+  if (!email.trim()) return "Email is required.";
+  const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!re.test(email.trim())) return "Please enter a valid email address.";
+  return "";
+}
+
+function validatePasswordSignUp(password: string): string {
+  if (!password)                       return "Password is required.";
+  if (password.length < 8)             return "Password must be at least 8 characters.";
+  if (password.length > 12)            return "Password must be at most 12 characters.";
+  if (!/[a-z]/.test(password))         return "Must contain at least one lowercase letter.";
+  if (!/[A-Z]/.test(password))         return "Must contain at least one uppercase letter.";
+  if (!/[0-9]/.test(password))         return "Must contain at least one digit.";
+  if (!/[^a-zA-Z0-9]/.test(password))  return "Must contain at least one special character.";
+  return "";
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
 export default function LoginPage() {
   const [activeTab, setActiveTab] = useState<"login" | "signup">("login");
 
@@ -28,35 +50,39 @@ export default function LoginPage() {
   const [loginPassword, setLoginPassword] = useState("");
 
   // --- Sign-up state ---
-  const [signupEmail,       setSignupEmail]       = useState("");
-  const [signupPassword,    setSignupPassword]    = useState("");
-  const [confirmPassword,   setConfirmPassword]   = useState("");
+  const [signupEmail,     setSignupEmail]     = useState("");
+  const [signupPassword,  setSignupPassword]  = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  // --- Per-field errors ---
+  const [emailError,           setEmailError]           = useState("");
+  const [passwordError,        setPasswordError]        = useState("");
+  const [confirmPasswordError, setConfirmPasswordError] = useState("");
 
   // --- UI state ---
   const [showPassword,        setShowPassword]        = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error,   setError]   = useState("");
 
   // --- Clerk hooks ---
-  // Both hooks are always called (rule of hooks) even though only one is
-  // used at a time depending on the active tab.
   const { isSignedIn } = useAuth();
   const { signIn, setActive: setSignInActive, isLoaded: signInLoaded } = useSignIn();
   const { signUp, isLoaded: signUpLoaded } = useSignUp();
 
   // --- Animation refs ---
-  const animOpacity    = useRef(new Animated.Value(1)).current;
-  const animTranslateX = useRef(new Animated.Value(0)).current;
-  const eyeScale       = useRef(new Animated.Value(1)).current;
+  const animOpacity     = useRef(new Animated.Value(1)).current;
+  const animTranslateX  = useRef(new Animated.Value(0)).current;
+  const eyeScale        = useRef(new Animated.Value(1)).current;
   const eyeConfirmScale = useRef(new Animated.Value(1)).current;
 
   const isLogin = activeTab === "login";
 
-  // ─── Tab switch animation ──────────────────────────────────────────────────
+  // ─── Tab switch ───────────────────────────────────────────────────────────
   const switchTab = (tab: "login" | "signup") => {
     if (tab === activeTab) return;
-    setError("");
+    setEmailError("");
+    setPasswordError("");
+    setConfirmPasswordError("");
     const outDir = tab === "signup" ? -40 : 40;
 
     Animated.parallel([
@@ -89,85 +115,64 @@ export default function LoginPage() {
   };
 
   // ─── Login handler ────────────────────────────────────────────────────────
-  // What happens:
-  //   1. Clerk verifies the email + password against its user database.
-  //   2. On success, setActive() saves the session to SecureStore.
-  //   3. useAuth().isSignedIn becomes true in _layout.tsx.
-  //   4. The routing effect in InitialLayout redirects to /(tabs).
-  //   5. The upsertUser effect in InitialLayout creates/syncs the Convex record.
   const handleLogin = async () => {
-    if (isSignedIn) {
-      router.replace("/(tabs)");
-      return;
-    }
+    if (isSignedIn) { router.replace("/(tabs)"); return; }
     if (!signInLoaded || !signIn) return;
-    if (!loginEmail || !loginPassword) {
-      setError("Please enter your email and password.");
-      return;
-    }
 
-    setError("");
+    const eErr = validateEmail(loginEmail);
+    const pErr = loginPassword ? "" : "Password is required.";
+    setEmailError(eErr);
+    setPasswordError(pErr);
+    if (eErr || pErr) return;
+
     setLoading(true);
-
     try {
       const result = await signIn.create({
         identifier: loginEmail.trim(),
         password:   loginPassword,
       });
-
       if (result.status === "complete") {
         await setSignInActive({ session: result.createdSessionId });
         router.replace("/(tabs)");
       }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "";
-      if (msg.toLowerCase().includes("invalid identifier")) {
-        setError("Email not found. Please check your email address.");
-      } else if (msg.toLowerCase().includes("password")) {
-        setError("Incorrect password. Please try again.");
-      } else {
-        setError(msg || "Login failed. Please try again.");
-      }
+    } catch {
+      setEmailError("Wrong email or password. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   // ─── Sign-up handler ──────────────────────────────────────────────────────
-  // What happens:
-  //   1. Clerk creates the account and sends a 6-digit OTP to the email.
-  //   2. We navigate to authenticationpage.tsx where the user enters the code.
-  //   3. authenticationpage.tsx calls signUp.attemptEmailAddressVerification()
-  //      to complete the flow and activate the session.
   const handleSignUp = async () => {
     if (!signUpLoaded || !signUp) return;
-    if (!signupEmail || !signupPassword || !confirmPassword) {
-      setError("Please fill in all fields.");
-      return;
-    }
-    if (signupPassword !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
 
-    setError("");
+    const eErr = validateEmail(signupEmail);
+    const pErr = validatePasswordSignUp(signupPassword);
+    const cErr = !confirmPassword
+      ? "Please confirm your password."
+      : signupPassword !== confirmPassword
+        ? "Passwords do not match."
+        : "";
+    setEmailError(eErr);
+    setPasswordError(pErr);
+    setConfirmPasswordError(cErr);
+    if (eErr || pErr || cErr) return;
+
     setLoading(true);
-
     try {
-      // Create the account in Clerk.
       await signUp.create({
         emailAddress: signupEmail.trim(),
         password:     signupPassword,
       });
-
-      // Ask Clerk to send the OTP verification email.
       await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
-
-      // Move to the OTP screen. The signUp object is preserved by Clerk's
-      // session state, so authenticationpage can access it via useSignUp().
       router.push("/authenticationpage");
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Registration failed. Please try again.");
+      const msg = err instanceof Error ? err.message.toLowerCase() : "";
+      if (msg.includes("already") || msg.includes("taken") || msg.includes("in use") || msg.includes("exists")) {
+        setEmailError("This email is already registered. Try logging in instead.");
+      } else {
+        setEmailError("Registration failed. Please try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -253,43 +258,49 @@ export default function LoginPage() {
               transform: [{ translateX: animTranslateX }],
             }}
           >
-            {/* Error message */}
-            {error !== "" && (
-              <Text style={{ color: "#DE2A2A", fontSize: 13, textAlign: "center", marginBottom: 4 }}>
-                {error}
-              </Text>
-            )}
-
             {/* Email field */}
             <View>
               <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>
                 {"Email  "}
                 <Text style={{ color: "#FF0000", fontSize: 11 }}>{"*johndoe@gmail.com"}</Text>
               </Text>
-              <View style={fieldStyle}>
+              <View style={[fieldStyle, emailError ? { borderColor: "#DE2A2A" } : {}]}>
                 <Image source={emailIcon} resizeMode="stretch" style={{ width: 22, height: 18, marginRight: 10 }} />
                 <TextInput
                   placeholder="Enter your email..."
                   placeholderTextColor="#C4C1C1"
                   value={isLogin ? loginEmail : signupEmail}
-                  onChangeText={isLogin ? setLoginEmail : setSignupEmail}
+                  onChangeText={(text) => {
+                    isLogin ? setLoginEmail(text) : setSignupEmail(text);
+                    if (emailError) setEmailError("");
+                  }}
+                  onBlur={() => setEmailError(validateEmail(isLogin ? loginEmail : signupEmail))}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   style={{ flex: 1, color: "#020202", fontSize: 14 }}
                 />
               </View>
+              {emailError !== "" && (
+                <Text style={{ color: "#DE2A2A", fontSize: 12, marginTop: 4 }}>{emailError}</Text>
+              )}
             </View>
 
             {/* Password field */}
             <View>
               <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>{"Password"}</Text>
-              <View style={fieldStyle}>
+              <View style={[fieldStyle, passwordError ? { borderColor: "#DE2A2A" } : {}]}>
                 <Image source={lockIcon} resizeMode="stretch" style={{ width: 18, height: 20, marginRight: 10 }} />
                 <TextInput
                   placeholder="Enter your password..."
                   placeholderTextColor="#C4C1C1"
                   value={isLogin ? loginPassword : signupPassword}
-                  onChangeText={isLogin ? setLoginPassword : setSignupPassword}
+                  onChangeText={(text) => {
+                    isLogin ? setLoginPassword(text) : setSignupPassword(text);
+                    if (passwordError) setPasswordError("");
+                  }}
+                  onBlur={() => {
+                    if (!isLogin) setPasswordError(validatePasswordSignUp(signupPassword));
+                  }}
                   secureTextEntry={!showPassword}
                   style={{ flex: 1, color: "#020202", fontSize: 14 }}
                 />
@@ -301,19 +312,34 @@ export default function LoginPage() {
                   />
                 </TouchableOpacity>
               </View>
+              {passwordError !== "" && (
+                <Text style={{ color: "#DE2A2A", fontSize: 12, marginTop: 4 }}>{passwordError}</Text>
+              )}
             </View>
 
             {/* Confirm Password (sign-up only) OR Remember me / Forgot password (login only) */}
             {!isLogin ? (
               <View>
                 <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>{"Confirm Password"}</Text>
-                <View style={fieldStyle}>
+                <View style={[fieldStyle, confirmPasswordError ? { borderColor: "#DE2A2A" } : {}]}>
                   <Image source={lockIcon} resizeMode="stretch" style={{ width: 18, height: 20, marginRight: 10 }} />
                   <TextInput
                     placeholder="Confirm your password..."
                     placeholderTextColor="#C4C1C1"
                     value={confirmPassword}
-                    onChangeText={setConfirmPassword}
+                    onChangeText={(text) => {
+                      setConfirmPassword(text);
+                      if (confirmPasswordError) setConfirmPasswordError("");
+                    }}
+                    onBlur={() => {
+                      if (!confirmPassword) {
+                        setConfirmPasswordError("Please confirm your password.");
+                      } else if (signupPassword !== confirmPassword) {
+                        setConfirmPasswordError("Passwords do not match.");
+                      } else {
+                        setConfirmPasswordError("");
+                      }
+                    }}
                     secureTextEntry={!showConfirmPassword}
                     style={{ flex: 1, color: "#020202", fontSize: 14 }}
                   />
@@ -325,6 +351,9 @@ export default function LoginPage() {
                     />
                   </TouchableOpacity>
                 </View>
+                {confirmPasswordError !== "" && (
+                  <Text style={{ color: "#DE2A2A", fontSize: 12, marginTop: 4 }}>{confirmPasswordError}</Text>
+                )}
               </View>
             ) : (
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
