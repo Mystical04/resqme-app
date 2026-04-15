@@ -1,6 +1,8 @@
+import { useSignIn } from "@clerk/clerk-expo";
 import { router } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
+  ActivityIndicator,
   Image,
   ImageBackground,
   Text,
@@ -14,24 +16,39 @@ const ambulance = require("@/assets/images/Ambulances.png");
 const emailIcon = require("@/assets/images/email1.png");
 const backIcon = require("@/assets/images/backbutton_icon.png");
 
+function validateEmail(email: string): string {
+  if (!email.trim()) return "Email is required.";
+  const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!re.test(email.trim())) return "Please enter a valid email address.";
+  return "";
+}
+
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
-  const [submitted, setSubmitted] = useState(false);
-  const [error, setError] = useState(false);
+  const [emailError, setEmailError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    if (!submitted) return;
-    const timer = setTimeout(() => router.replace("/resetpassword"), 2000);
-    return () => clearTimeout(timer);
-  }, [submitted]);
+  const { signIn, isLoaded } = useSignIn();
 
-  const handleSubmit = () => {
-    if (!email.trim()) {
-      setError(true);
-      return;
+  const handleSubmit = async () => {
+    const eErr = validateEmail(email);
+    setEmailError(eErr);
+    if (eErr) return;
+    if (!isLoaded || !signIn) return;
+
+    setLoading(true);
+    try {
+      await signIn.create({
+        strategy: "reset_password_email_code",
+        identifier: email.trim(),
+      });
+      router.push("/resetverification");
+    } catch {
+      // Don't reveal whether the email exists — generic message
+      setEmailError("Wrong email. Please try again.");
+    } finally {
+      setLoading(false);
     }
-    setError(false);
-    setSubmitted(true);
   };
 
   return (
@@ -40,7 +57,7 @@ export default function ForgotPasswordPage() {
       edges={["top", "left", "right"]}
     >
       <View style={{ flex: 1 }}>
-        {/* Header */}
+        {/* ── Header ── */}
         <View style={{ flex: 0.32 }}>
           <ImageBackground
             source={ambulance}
@@ -52,14 +69,8 @@ export default function ForgotPasswordPage() {
               paddingHorizontal: 24,
             }}
           >
-            {/* Back button */}
             <TouchableOpacity
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 12,
-                padding: 8,
-              }}
+              style={{ position: "absolute", top: 0, left: 12, padding: 8 }}
               onPress={() => router.back()}
             >
               <Image
@@ -91,20 +102,16 @@ export default function ForgotPasswordPage() {
               {"Forgot Password"}
             </Text>
             <Text
-              style={{
-                color: "#FFFFFF",
-                fontSize: 16,
-                textAlign: "center",
-              }}
+              style={{ color: "#FFFFFF", fontSize: 16, textAlign: "center" }}
             >
               {
-                "Enter your registered email and wait for the password reset instructions in your inbox."
+                "Enter your registered email and we'll send a verification code to your inbox."
               }
             </Text>
           </ImageBackground>
         </View>
 
-        {/* White card */}
+        {/* ── White card ── */}
         <View
           style={{
             flex: 0.68,
@@ -113,44 +120,10 @@ export default function ForgotPasswordPage() {
             borderTopRightRadius: 48,
             paddingHorizontal: 20,
             paddingBottom: 32,
-            paddingTop: 24,
+            paddingTop: 32,
             elevation: 4,
           }}
         >
-          {/* Success message — shown after submit */}
-          {submitted && (
-            <Text
-              style={{
-                color: "#000000",
-                fontSize: 16,
-                fontWeight: "bold",
-                textAlign: "center",
-                marginBottom: 16,
-                paddingHorizontal: 8,
-              }}
-            >
-              {"Reset password link has been sent to ***@gmail.com"}
-            </Text>
-          )}
-
-          {/* Spacer when no success message */}
-          {!submitted && !error && <View style={{ height: 48 }} />}
-
-          {/* Error message */}
-          {error && (
-            <Text
-              style={{
-                color: "#DE2A2A",
-                fontSize: 14,
-                textAlign: "center",
-                marginBottom: 12,
-              }}
-            >
-              {"Please enter your email address."}
-            </Text>
-          )}
-
-          {/* Email label */}
           <Text style={{ color: "#030202", fontSize: 20, marginBottom: 8 }}>
             {"Email  "}
             <Text
@@ -160,17 +133,15 @@ export default function ForgotPasswordPage() {
             </Text>
           </Text>
 
-          {/* Email input */}
           <View
             style={{
               flexDirection: "row",
               alignItems: "center",
-              borderColor: "#C4C2C2",
+              borderColor: emailError ? "#DE2A2A" : "#C4C2C2",
               borderRadius: 18,
               borderWidth: 1,
               paddingHorizontal: 16,
               paddingVertical: 14,
-              marginBottom: 28,
               backgroundColor: "#FFFFFF",
             }}
           >
@@ -183,28 +154,44 @@ export default function ForgotPasswordPage() {
               placeholder="Enter your email"
               placeholderTextColor="rgba(3, 2, 2, 0.3)"
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(text) => {
+                setEmail(text);
+                if (emailError) setEmailError("");
+              }}
+              onBlur={() => setEmailError(validateEmail(email))}
               keyboardType="email-address"
               autoCapitalize="none"
               style={{ flex: 1, color: "#030202", fontSize: 20 }}
             />
           </View>
 
-          {/* Submit button */}
+          {emailError !== "" && (
+            <Text style={{ color: "#DE2A2A", fontSize: 13, marginTop: 6 }}>
+              {emailError}
+            </Text>
+          )}
+
+          <View style={{ height: 28 }} />
+
           <TouchableOpacity
             style={{
-              backgroundColor: "#DE2A2A",
+              backgroundColor: loading ? "#e57373" : "#DE2A2A",
               borderRadius: 48,
               paddingVertical: 22,
               alignItems: "center",
             }}
             onPress={handleSubmit}
+            disabled={loading}
           >
-            <Text
-              style={{ color: "#FFFFFF", fontSize: 20, fontWeight: "bold" }}
-            >
-              {"Submit Email"}
-            </Text>
+            {loading ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text
+                style={{ color: "#FFFFFF", fontSize: 20, fontWeight: "bold" }}
+              >
+                {"Submit Email"}
+              </Text>
+            )}
           </TouchableOpacity>
         </View>
       </View>
