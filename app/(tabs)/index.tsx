@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { api } from "@/convex/_generated/api";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 
 import eclispe1 from "@/assets/images/eclispe1.png";
 import emergencyIcon from "@/assets/images/emergency_icon.png";
@@ -95,7 +95,6 @@ export default function HomeScreen() {
   const { signOut } = useAuth();
   const convexUser = useQuery(api.users.getCurrentUser);
   const displayEmail = convexUser?.email ?? "User";
-  const recordLogout = useMutation(api.users.recordLogout);
 
   return (
     <SafeAreaView style={styles.safeAreaTop} edges={["top"]}>
@@ -113,7 +112,7 @@ export default function HomeScreen() {
               Hello, {displayEmail}
             </Text>
             <Text style={styles.headerSub}>
-              Last Login: {relativeTime(convexUser?.lastLogoutAt)}
+              Last Login: {relativeTime(convexUser?.lastLoginAt)}
             </Text>
           </View>
           <View style={styles.headerRight}>
@@ -126,10 +125,7 @@ export default function HomeScreen() {
             </TouchableOpacity>
             {/* TEMP: logout button for testing */}
             <TouchableOpacity
-              onPress={async () => {
-                await recordLogout();
-                signOut();
-              }}
+              onPress={() => signOut()}
               style={{
                 backgroundColor: "#fff",
                 borderRadius: 8,
