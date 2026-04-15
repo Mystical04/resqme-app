@@ -3,27 +3,25 @@ import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Image,
   ImageBackground,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
+  View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import ambulance from "@/assets/images/Ambulances.png";
-import backIcon  from "@/assets/images/backbutton_icon.png";
 
 // Clerk sends a 6-digit OTP code.
-const CODE_LENGTH   = 6;
+const CODE_LENGTH = 6;
 const TOTAL_SECONDS = 300;
 
 export default function AuthenticationPage() {
-  const [code,        setCode]        = useState<string[]>(Array(CODE_LENGTH).fill(""));
+  const [code, setCode] = useState<string[]>(Array(CODE_LENGTH).fill(""));
   const [secondsLeft, setSecondsLeft] = useState(TOTAL_SECONDS);
-  const [loading,     setLoading]     = useState(false);
-  const [error,       setError]       = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   const inputs = useRef<(TextInput | null)[]>([]);
 
@@ -39,14 +37,14 @@ export default function AuthenticationPage() {
     return () => clearInterval(timer);
   }, [secondsLeft]);
 
-  const minutes   = Math.floor(secondsLeft / 60);
-  const seconds   = secondsLeft % 60;
+  const minutes = Math.floor(secondsLeft / 60);
+  const seconds = secondsLeft % 60;
   const timerText = `${minutes} minute${minutes !== 1 ? "s" : ""} ${String(seconds).padStart(2, "0")} seconds`;
 
   // ── OTP input helpers ──────────────────────────────────────────────────────
   const handleCodeChange = (text: string, index: number) => {
     const digit = text.slice(-1);
-    const next  = [...code];
+    const next = [...code];
     next[index] = digit;
     setCode(next);
     setError("");
@@ -97,7 +95,9 @@ export default function AuthenticationPage() {
     setLoading(true);
 
     try {
-      const result = await signUp.attemptEmailAddressVerification({ code: fullCode });
+      const result = await signUp.attemptEmailAddressVerification({
+        code: fullCode,
+      });
 
       if (result.status === "complete") {
         await setActive({ session: result.createdSessionId });
@@ -107,7 +107,9 @@ export default function AuthenticationPage() {
         setError("Verification incomplete. Please try again.");
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Invalid code. Please try again.");
+      setError(
+        err instanceof Error ? err.message : "Invalid code. Please try again.",
+      );
     } finally {
       setLoading(false);
     }
@@ -120,28 +122,42 @@ export default function AuthenticationPage() {
       edges={["top", "left", "right"]}
     >
       <View style={{ flex: 1 }}>
-
         {/* ── Header ── */}
         <View style={{ flex: 0.32 }}>
           <ImageBackground
             source={ambulance}
             resizeMode="stretch"
-            style={{ flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 24 }}
+            style={{
+              flex: 1,
+              justifyContent: "center",
+              alignItems: "center",
+              paddingHorizontal: 24,
+            }}
           >
-            <TouchableOpacity
-              style={{ position: "absolute", top: 0, left: 12, padding: 8 }}
-              onPress={() => router.back()}
+            <Text
+              style={{
+                color: "#FFFFFF",
+                fontSize: 24,
+                marginBottom: 6,
+                textAlign: "center",
+              }}
             >
-              <Image source={backIcon} style={{ width: 30, height: 22 }} resizeMode="contain" />
-            </TouchableOpacity>
-
-            <Text style={{ color: "#FFFFFF", fontSize: 24, marginBottom: 6, textAlign: "center" }}>
               {"ResQMe"}
             </Text>
-            <Text style={{ color: "#FFFFFF", fontSize: 36, fontWeight: "bold", marginBottom: 10, textAlign: "center" }}>
+            <Text
+              style={{
+                color: "#FFFFFF",
+                fontSize: 36,
+                fontWeight: "bold",
+                marginBottom: 10,
+                textAlign: "center",
+              }}
+            >
               {"Authentication"}
             </Text>
-            <Text style={{ color: "#FFFFFF", fontSize: 16, textAlign: "center" }}>
+            <Text
+              style={{ color: "#FFFFFF", fontSize: 16, textAlign: "center" }}
+            >
               {"Enter the authentication code sent to your registered email."}
             </Text>
           </ImageBackground>
@@ -176,18 +192,30 @@ export default function AuthenticationPage() {
           {/* Timer */}
           <Text style={{ color: "#000000", fontSize: 13, marginBottom: 10 }}>
             {"Code valid for "}
-            <Text style={{ color: "#FF0000", fontStyle: "italic" }}>{timerText}</Text>
+            <Text style={{ color: "#FF0000", fontStyle: "italic" }}>
+              {timerText}
+            </Text>
           </Text>
 
           {/* OTP input boxes */}
-          <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 8 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              marginBottom: 8,
+            }}
+          >
             {code.map((digit, index) => (
               <TextInput
                 key={index}
-                ref={(ref) => { inputs.current[index] = ref; }}
+                ref={(ref) => {
+                  inputs.current[index] = ref;
+                }}
                 value={digit}
                 onChangeText={(text) => handleCodeChange(text, index)}
-                onKeyPress={({ nativeEvent }) => handleKeyPress(nativeEvent.key, index)}
+                onKeyPress={({ nativeEvent }) =>
+                  handleKeyPress(nativeEvent.key, index)
+                }
                 keyboardType="number-pad"
                 maxLength={1}
                 style={{
@@ -207,7 +235,9 @@ export default function AuthenticationPage() {
 
           {/* Error message */}
           {error !== "" && (
-            <Text style={{ color: "#DE2A2A", fontSize: 13, marginBottom: 8 }}>{error}</Text>
+            <Text style={{ color: "#DE2A2A", fontSize: 13, marginBottom: 8 }}>
+              {error}
+            </Text>
           )}
 
           {/* Resend */}
@@ -216,7 +246,14 @@ export default function AuthenticationPage() {
             onPress={handleResend}
             disabled={loading || secondsLeft > 0}
           >
-            <Text style={{ color: secondsLeft > 0 ? "#C4C1C1" : "#FF0000", fontSize: 13 }}>{"Resend Code"}</Text>
+            <Text
+              style={{
+                color: secondsLeft > 0 ? "#C4C1C1" : "#FF0000",
+                fontSize: 13,
+              }}
+            >
+              {"Resend Code"}
+            </Text>
           </TouchableOpacity>
 
           {/* Submit */}
@@ -233,7 +270,9 @@ export default function AuthenticationPage() {
             {loading ? (
               <ActivityIndicator color="#FFFFFF" />
             ) : (
-              <Text style={{ color: "#FFFFFF", fontSize: 20, fontWeight: "bold" }}>
+              <Text
+                style={{ color: "#FFFFFF", fontSize: 20, fontWeight: "bold" }}
+              >
                 {"Submit Code"}
               </Text>
             )}
