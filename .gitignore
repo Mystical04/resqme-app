@@ -50,3 +50,4 @@ mcp-figma/tsconfig.json
 .env.example
 convex/schema.ts
 convex/users.ts
+convex/_generated/ai/ai-files.state.json
