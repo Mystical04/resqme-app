@@ -75,7 +75,8 @@ function InitialLayout({ hasSeenOnboarding }: { hasSeenOnboarding: boolean | nul
         <Stack.Screen name="registerpage"       options={{ headerShown: false }} />
         <Stack.Screen name="forgotpassword"     options={{ headerShown: false }} />
         <Stack.Screen name="resetpassword"      options={{ headerShown: false }} />
-        <Stack.Screen name="authenticationpage" options={{ headerShown: false }} />
+        <Stack.Screen name="authenticationpage"  options={{ headerShown: false }} />
+        <Stack.Screen name="resetverification"   options={{ headerShown: false }} />
         <Stack.Screen name="modal"              options={{ presentation: 'modal', title: 'Modal' }} />
       </Stack>
       <StatusBar style="auto" />
