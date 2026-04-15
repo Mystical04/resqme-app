@@ -120,7 +120,14 @@ export default function LoginPage() {
         router.replace("/(tabs)");
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Login failed. Please try again.");
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.toLowerCase().includes("invalid identifier")) {
+        setError("Email not found. Please check your email address.");
+      } else if (msg.toLowerCase().includes("password")) {
+        setError("Incorrect password. Please try again.");
+      } else {
+        setError(msg || "Login failed. Please try again.");
+      }
     } finally {
       setLoading(false);
     }
