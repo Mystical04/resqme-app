@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { api } from "@/convex/_generated/api";
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 
 import eclispe1 from "@/assets/images/eclispe1.png";
 import emergencyIcon from "@/assets/images/emergency_icon.png";
@@ -32,10 +32,17 @@ import sosButtonIcon from "@/assets/images/SOS_Button.png";
 function relativeTime(ts: number | undefined | null): string {
   if (!ts) return "Never";
   const diff = Math.floor((Date.now() - ts) / 1000); // seconds ago
-  if (diff < 60)                        return "Just now";
-  if (diff < 3600)  { const m = Math.floor(diff / 60);   return `${m} minute${m !== 1 ? "s" : ""} ago`; }
-  if (diff < 86400) { const h = Math.floor(diff / 3600);  return `${h} hour${h !== 1 ? "s" : ""} ago`; }
-  const d = Math.floor(diff / 86400);   return `${d} day${d !== 1 ? "s" : ""} ago`;
+  if (diff < 60) return "Just now";
+  if (diff < 3600) {
+    const m = Math.floor(diff / 60);
+    return `${m} minute${m !== 1 ? "s" : ""} ago`;
+  }
+  if (diff < 86400) {
+    const h = Math.floor(diff / 3600);
+    return `${h} hour${h !== 1 ? "s" : ""} ago`;
+  }
+  const d = Math.floor(diff / 86400);
+  return `${d} day${d !== 1 ? "s" : ""} ago`;
 }
 
 const RED = "#DE2B2B";
@@ -88,6 +95,7 @@ export default function HomeScreen() {
   const { signOut } = useAuth();
   const convexUser = useQuery(api.users.getCurrentUser);
   const displayEmail = convexUser?.email ?? "User";
+  const recordLogout = useMutation(api.users.recordLogout);
 
   return (
     <SafeAreaView style={styles.safeAreaTop} edges={["top"]}>
@@ -95,13 +103,20 @@ export default function HomeScreen() {
       <View style={styles.container}>
         {/* ── Header ── */}
         <View style={styles.header}>
-          <View>
+          <View style={{ flex: 1, marginRight: 8 }}>
             <Text style={styles.headerRole}>ResQMe User</Text>
-            <Text style={styles.headerName}>Hello, {displayEmail}</Text>
-            <Text style={styles.headerSub}>Last Login: {relativeTime(convexUser?.lastLoginAt)}</Text>
+            <Text
+              style={styles.headerName}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              Hello, {displayEmail}
+            </Text>
+            <Text style={styles.headerSub}>
+              Last Login: {relativeTime(convexUser?.lastLogoutAt)}
+            </Text>
           </View>
           <View style={styles.headerRight}>
-            <Text style={styles.helpText}>Help</Text>
             <TouchableOpacity>
               <Image
                 source={bellIcon}
@@ -111,10 +126,20 @@ export default function HomeScreen() {
             </TouchableOpacity>
             {/* TEMP: logout button for testing */}
             <TouchableOpacity
-              onPress={() => signOut()}
-              style={{ backgroundColor: "#fff", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}
+              onPress={async () => {
+                await recordLogout();
+                signOut();
+              }}
+              style={{
+                backgroundColor: "#fff",
+                borderRadius: 8,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+              }}
             >
-              <Text style={{ color: RED, fontWeight: "bold", fontSize: 12 }}>Log Out</Text>
+              <Text style={{ color: RED, fontWeight: "bold", fontSize: 12 }}>
+                Log Out
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -246,9 +271,9 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 16,
   },
-  headerRole: { color: "#FFFFFF", fontSize: 12 },
-  headerName: { color: "#FFFFFF", fontSize: 16, fontWeight: "bold" },
-  headerSub: { color: "#FFFFFF", fontSize: 12 },
+  headerRole: { color: "#FFFFFF", fontSize: 10 },
+  headerName: { color: "#FFFFFF", fontSize: 13, fontWeight: "bold" },
+  headerSub: { color: "#FFFFFF", fontSize: 10 },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 10 },
   helpText: { color: "#FFFFFF", fontSize: 16, fontWeight: "bold" },
   bellIcon: { width: 34, height: 34 },
@@ -359,6 +384,7 @@ const styles = StyleSheet.create({
     color: "#838383",
     textAlign: "center",
     lineHeight: 13,
+    height: 26,
   },
   navLabelActive: { color: RED },
 
