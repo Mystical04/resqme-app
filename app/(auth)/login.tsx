@@ -1,5 +1,6 @@
 import { useAuth, useSignIn, useSignUp } from "@clerk/clerk-expo";
 import { router } from "expo-router";
+import * as SecureStore from "expo-secure-store";
 import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -62,6 +63,7 @@ export default function LoginPage() {
   // --- UI state ---
   const [showPassword,        setShowPassword]        = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [rememberMe,          setRememberMe]          = useState(false);
   const [loading, setLoading] = useState(false);
 
   // --- Clerk hooks ---
@@ -133,6 +135,7 @@ export default function LoginPage() {
       });
       if (result.status === "complete") {
         await setSignInActive({ session: result.createdSessionId });
+        await SecureStore.setItemAsync("rememberMe", rememberMe ? "true" : "false");
         router.replace("/(tabs)");
       }
     } catch {
@@ -357,10 +360,21 @@ export default function LoginPage() {
               </View>
             ) : (
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <View style={{ flexDirection: "row", alignItems: "center" }}>
-                  <View style={{ width: 18, height: 18, borderColor: "#000000", borderRadius: 4, borderWidth: 1, marginRight: 6 }} />
+                <TouchableOpacity
+                  style={{ flexDirection: "row", alignItems: "center" }}
+                  onPress={() => setRememberMe((p) => !p)}
+                  activeOpacity={0.7}
+                >
+                  <View style={{
+                    width: 18, height: 18, borderRadius: 4, borderWidth: 1, marginRight: 6,
+                    alignItems: "center", justifyContent: "center",
+                    borderColor: rememberMe ? "#DE2A2A" : "#000000",
+                    backgroundColor: rememberMe ? "#DE2A2A" : "transparent",
+                  }}>
+                    {rememberMe && <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>{"✓"}</Text>}
+                  </View>
                   <Text style={{ color: "#020202", fontSize: 13 }}>{"Remember me"}</Text>
-                </View>
+                </TouchableOpacity>
                 <TouchableOpacity onPress={() => router.push("/forgot-password")}>
                   <Text style={{ color: "#DE2A2A", fontSize: 13 }}>{"Forgot Password?"}</Text>
                 </TouchableOpacity>
