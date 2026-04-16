@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/convex/_generated/api";
 import { useQuery } from "convex/react";
@@ -95,6 +95,7 @@ export default function HomeScreen() {
   const { signOut } = useAuth();
   const convexUser = useQuery(api.users.getCurrentUser);
   const displayEmail = convexUser?.email ?? "User";
+  const insets = useSafeAreaInsets();
 
   return (
     <SafeAreaView style={styles.safeAreaTop} edges={["top"]}>
@@ -202,7 +203,7 @@ export default function HomeScreen() {
           </View>
 
           {/* Navbar — renders on top of eclipse */}
-          <SafeAreaView style={styles.navSafeArea} edges={["bottom"]}>
+          <View style={[styles.navSafeArea, { paddingBottom: insets.bottom }]}>
             <View style={styles.navBar}>
               {NAV_ITEMS.filter((item) => !item.isSos).map((item) => (
                 <TouchableOpacity key={item.key} style={styles.navItem}>
@@ -225,7 +226,7 @@ export default function HomeScreen() {
                 </TouchableOpacity>
               ))}
             </View>
-          </SafeAreaView>
+          </View>
 
           {/* SOS button — renders last so it floats above the navbar */}
           <View pointerEvents="box-none" style={styles.sosFab}>
