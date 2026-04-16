@@ -29,8 +29,8 @@ export const unstable_settings = {
  * The routing effect waits for both Clerk (isLoaded) and the onboarding flag
  * before deciding where to send the user:
  *   - Signed in                     → main tabs
- *   - Signed out, first-time user   → /getstarted
- *   - Signed out, returning user    → /loginpage
+ *   - Signed out, first-time user   → /get-started
+ *   - Signed out, returning user    → /login
  */
 function InitialLayout({ hasSeenOnboarding }: { hasSeenOnboarding: boolean | null }) {
   const { isSignedIn, isLoaded } = useAuth();
@@ -60,24 +60,24 @@ function InitialLayout({ hasSeenOnboarding }: { hasSeenOnboarding: boolean | nul
     } else if (!isSignedIn && inTabsGroup) {
       // If the user was already inside the app (tabs), they've seen onboarding —
       // always send them to the login page, not getstarted.
-      router.replace('/loginpage');
+      router.replace('/login');
     } else if (!isSignedIn && !inTabsGroup && hasSeenOnboarding === false) {
-      router.replace('/getstarted');
+      router.replace('/get-started');
     }
   }, [isSignedIn, isLoaded, segments, hasSeenOnboarding]);
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack>
-        <Stack.Screen name="(tabs)"             options={{ headerShown: false }} />
-        <Stack.Screen name="getstarted"         options={{ headerShown: false }} />
-        <Stack.Screen name="loginpage"          options={{ headerShown: false }} />
-        <Stack.Screen name="registerpage"       options={{ headerShown: false }} />
-        <Stack.Screen name="forgotpassword"     options={{ headerShown: false }} />
-        <Stack.Screen name="resetpassword"      options={{ headerShown: false }} />
-        <Stack.Screen name="authenticationpage"  options={{ headerShown: false }} />
-        <Stack.Screen name="resetverification"   options={{ headerShown: false }} />
-        <Stack.Screen name="modal"              options={{ presentation: 'modal', title: 'Modal' }} />
+        <Stack.Screen name="(tabs)"                      options={{ headerShown: false }} />
+        <Stack.Screen name="(onboarding)/get-started"   options={{ headerShown: false }} />
+        <Stack.Screen name="(auth)/login"               options={{ headerShown: false }} />
+        <Stack.Screen name="(auth)/register"            options={{ headerShown: false }} />
+        <Stack.Screen name="(auth)/forgot-password"     options={{ headerShown: false }} />
+        <Stack.Screen name="(auth)/reset-password"      options={{ headerShown: false }} />
+        <Stack.Screen name="(auth)/verify-email"        options={{ headerShown: false }} />
+        <Stack.Screen name="(auth)/verify-reset"        options={{ headerShown: false }} />
+        <Stack.Screen name="modal"                      options={{ presentation: 'modal', title: 'Modal' }} />
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>
