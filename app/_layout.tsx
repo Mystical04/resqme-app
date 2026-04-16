@@ -2,7 +2,7 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { useRouter, useSegments, Stack } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import 'react-native-reanimated';
 
 import { ClerkProvider, useAuth } from '@clerk/clerk-expo';
@@ -32,8 +32,9 @@ export const unstable_settings = {
  *   - Signed out, first-time user   → /get-started
  *   - Signed out, returning user    → /login
  */
-function InitialLayout({ hasSeenOnboarding }: { hasSeenOnboarding: boolean | null }) {
-  const { isSignedIn, isLoaded } = useAuth();
+function InitialLayout({ hasSeenOnboarding, rememberMe }: { hasSeenOnboarding: boolean | null; rememberMe: boolean | null }) {
+  const { isSignedIn, isLoaded, signOut } = useAuth();
+  const rememberMeCheckDoneRef = useRef(false);
   const { isAuthenticated: isConvexAuthenticated } = useConvexAuth();
   const segments = useSegments();
   const router = useRouter();
@@ -49,9 +50,19 @@ function InitialLayout({ hasSeenOnboarding }: { hasSeenOnboarding: boolean | nul
     upsertUser().catch(console.error);
   }, [isConvexAuthenticated]);
 
-  // Route once both Clerk and the onboarding flag have resolved.
+  // Route once Clerk, the onboarding flag, and the remember-me flag have resolved.
   useEffect(() => {
-    if (!isLoaded || hasSeenOnboarding === null) return;
+    if (!isLoaded || hasSeenOnboarding === null || rememberMe === null) return;
+
+    // One-time cold-launch check: sign out if user chose not to be remembered.
+    // The ref prevents this from firing on every subsequent re-render.
+    if (!rememberMeCheckDoneRef.current) {
+      rememberMeCheckDoneRef.current = true;
+      if (isSignedIn && rememberMe === false) {
+        signOut();
+        return; // routing will re-run once isSignedIn flips to false
+      }
+    }
 
     const inTabsGroup = segments[0] === '(tabs)';
 
@@ -64,7 +75,7 @@ function InitialLayout({ hasSeenOnboarding }: { hasSeenOnboarding: boolean | nul
     } else if (!isSignedIn && !inTabsGroup && hasSeenOnboarding === false) {
       router.replace('/get-started');
     }
-  }, [isSignedIn, isLoaded, segments, hasSeenOnboarding]);
+  }, [isSignedIn, isLoaded, segments, hasSeenOnboarding, rememberMe]);
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
@@ -104,12 +115,23 @@ function InitialLayout({ hasSeenOnboarding }: { hasSeenOnboarding: boolean | nul
 export default function RootLayout() {
   // null = still reading; true/false = resolved.
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean | null>(null);
+  const [rememberMe, setRememberMe] = useState<boolean | null>(null);
 
-  // Kick off the SecureStore read in parallel with Clerk's own initialisation.
+  // Kick off both SecureStore reads in parallel with Clerk's own initialisation.
   useEffect(() => {
-    SecureStore.getItemAsync('hasSeenOnboarding')
-      .then((value) => setHasSeenOnboarding(value === 'true'))
-      .catch(() => setHasSeenOnboarding(false)); // treat read errors as first-time user
+    Promise.all([
+      SecureStore.getItemAsync('hasSeenOnboarding'),
+      SecureStore.getItemAsync('rememberMe'),
+    ])
+      .then(([onboarding, remember]) => {
+        setHasSeenOnboarding(onboarding === 'true');
+        // Key absent = first install or pre-feature login → treat as remembered (stay signed in).
+        setRememberMe(remember === null ? true : remember === 'true');
+      })
+      .catch(() => {
+        setHasSeenOnboarding(false);
+        setRememberMe(true);
+      });
   }, []);
 
   return (
@@ -118,7 +140,7 @@ export default function RootLayout() {
       tokenCache={tokenCache}
     >
       <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
-        <InitialLayout hasSeenOnboarding={hasSeenOnboarding} />
+        <InitialLayout hasSeenOnboarding={hasSeenOnboarding} rememberMe={rememberMe} />
       </ConvexProviderWithClerk>
     </ClerkProvider>
   );
