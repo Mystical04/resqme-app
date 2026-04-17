@@ -1,4 +1,5 @@
 import { useAuth } from "@clerk/clerk-expo";
+import { Ionicons } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
 import React from "react";
 import {
@@ -19,7 +20,6 @@ import emergencyPersonIcon from "@/assets/images/emergency_person_icon.png";
 import faqIcon from "@/assets/images/faq_icon.png";
 import firstAidIcon from "@/assets/images/first-aid.png";
 import medicalCardIcon from "@/assets/images/medical_card_icon.png";
-import bellIcon from "@/assets/images/notification_bell_icon.png";
 import socialIcon from "@/assets/images/social_icon.png";
 
 function relativeTime(ts: number | undefined | null): string {
@@ -77,11 +77,7 @@ export default function HomeScreen() {
           </View>
           <View style={styles.headerRight}>
             <TouchableOpacity>
-              <Image
-                source={bellIcon}
-                style={styles.bellIcon}
-                resizeMode="contain"
-              />
+              <Ionicons name="notifications" size={24} color="#fff" />
             </TouchableOpacity>
             {/* TEMP: logout button for testing */}
             <TouchableOpacity
