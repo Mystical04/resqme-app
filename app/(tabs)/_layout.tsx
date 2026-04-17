@@ -1,23 +1,19 @@
 import { Tabs } from "expo-router";
 import React from "react";
 
-import { HapticTab } from "@/components/haptic-tab";
-import { Colors } from "@/constants/theme";
-import { useColorScheme } from "@/hooks/use-color-scheme";
+import { BottomNavBar } from "@/components/bottom-nav-bar";
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
-
   return (
     <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? "light"].tint,
-        headerShown: false,
-        tabBarButton: HapticTab,
-        tabBarStyle: { display: "none" },
-      }}
+      screenOptions={{ headerShown: false }}
+      tabBar={(props) => <BottomNavBar {...props} />}
     >
       <Tabs.Screen name="index" />
+      <Tabs.Screen name="alerts" />
+      <Tabs.Screen name="first-aid" />
+      <Tabs.Screen name="contacts" />
+      <Tabs.Screen name="account" />
     </Tabs>
   );
 }
