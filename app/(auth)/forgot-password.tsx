@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useSignIn } from "@clerk/clerk-expo";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -14,7 +15,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 const ambulance = require("@/assets/images/Ambulances.png");
 const emailIcon = require("@/assets/images/email1.png");
-const backIcon = require("@/assets/images/backbutton_icon.png");
 
 function validateEmail(email: string): string {
   if (!email.trim()) return "Email is required.";
@@ -73,11 +73,7 @@ export default function ForgotPasswordPage() {
               style={{ position: "absolute", top: 0, left: 12, padding: 8 }}
               onPress={() => router.back()}
             >
-              <Image
-                source={backIcon}
-                style={{ width: 25, height: 22 }}
-                resizeMode="contain"
-              />
+              <Ionicons name="arrow-back" size={24} color="#fff" />
             </TouchableOpacity>
 
             <Text
