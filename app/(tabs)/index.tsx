@@ -9,25 +9,18 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { api } from "@/convex/_generated/api";
 import { useQuery } from "convex/react";
 
-import eclispe1 from "@/assets/images/eclispe1.png";
 import emergencyIcon from "@/assets/images/emergency_icon.png";
 import emergencyPersonIcon from "@/assets/images/emergency_person_icon.png";
 import faqIcon from "@/assets/images/faq_icon.png";
 import firstAidIcon from "@/assets/images/first-aid.png";
-import firstAidNavIcon from "@/assets/images/first_aid_navbar_icon.png";
-import homeIcon from "@/assets/images/home_icon.png";
 import medicalCardIcon from "@/assets/images/medical_card_icon.png";
 import bellIcon from "@/assets/images/notification_bell_icon.png";
-import personIcon from "@/assets/images/person_icon.png";
-import phoneIcon from "@/assets/images/phone_icon.png";
-import sirenIcon from "@/assets/images/siren_icon.png";
 import socialIcon from "@/assets/images/social_icon.png";
-import sosButtonIcon from "@/assets/images/SOS_Button.png";
 
 function relativeTime(ts: number | undefined | null): string {
   if (!ts) return "Never";
@@ -58,44 +51,10 @@ const QUICK_ITEMS = [
   { key: "history", label: "Emergency\nHistory", icon: emergencyIcon },
 ];
 
-const NAV_ITEMS = [
-  { key: "home", label: "Home", icon: homeIcon, active: true, isSos: false },
-  {
-    key: "alerts",
-    label: "Active\nAlerts",
-    icon: sirenIcon,
-    active: false,
-    isSos: false,
-  },
-  { key: "sos", label: "SOS", icon: sosButtonIcon, active: false, isSos: true },
-  {
-    key: "firstaid",
-    label: "First-Aid\nGuides",
-    icon: firstAidNavIcon,
-    active: false,
-    isSos: false,
-  },
-  {
-    key: "phone",
-    label: "Emergency\nContacts",
-    icon: phoneIcon,
-    active: false,
-    isSos: false,
-  },
-  {
-    key: "account",
-    label: "Account",
-    icon: personIcon,
-    active: false,
-    isSos: false,
-  },
-];
-
 export default function HomeScreen() {
   const { signOut } = useAuth();
   const convexUser = useQuery(api.users.getCurrentUser);
   const displayEmail = convexUser?.email ?? "User";
-  const insets = useSafeAreaInsets();
 
   return (
     <SafeAreaView style={styles.safeAreaTop} edges={["top"]}>
@@ -190,59 +149,6 @@ export default function HomeScreen() {
 
           <View style={{ height: 16 }} />
         </ScrollView>
-
-        {/* ── Bottom Nav ── */}
-        <View>
-          {/* Eclipse — renders first so navbar covers its lower half */}
-          <View pointerEvents="none" style={styles.sosEclipseWrap}>
-            <Image
-              source={eclispe1}
-              style={styles.sosEclipseImg}
-              resizeMode="contain"
-            />
-          </View>
-
-          {/* Navbar — renders on top of eclipse */}
-          <View style={[styles.navSafeArea, { paddingBottom: insets.bottom }]}>
-            <View style={styles.navBar}>
-              {NAV_ITEMS.filter((item) => !item.isSos).map((item) => (
-                <TouchableOpacity key={item.key} style={styles.navItem}>
-                  <Image
-                    source={item.icon}
-                    style={[
-                      styles.navIcon,
-                      item.active && styles.navIconActive,
-                    ]}
-                    resizeMode="contain"
-                  />
-                  <Text
-                    style={[
-                      styles.navLabel,
-                      item.active && styles.navLabelActive,
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-
-          {/* SOS button — renders last so it floats above the navbar */}
-          <View pointerEvents="box-none" style={styles.sosFab}>
-            <TouchableOpacity
-              style={styles.sosCircle}
-              onPress={() => alert("SOS pressed!")}
-              activeOpacity={0.85}
-            >
-              <Image
-                source={sosButtonIcon}
-                style={styles.sosIcon}
-                resizeMode="contain"
-              />
-            </TouchableOpacity>
-          </View>
-        </View>
       </View>
     </SafeAreaView>
   );
@@ -356,57 +262,4 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   readMoreText: { color: "#0077FF", fontSize: 15, fontWeight: "bold" },
-
-  // Bottom nav
-  navSafeArea: { backgroundColor: "#FFFFFF" },
-  navBar: {
-    flexDirection: "row",
-    backgroundColor: "#FFFFFF",
-    paddingTop: 10,
-    paddingHorizontal: 4,
-    alignItems: "flex-end",
-    borderTopWidth: 1,
-    borderTopColor: "#EFEFEF",
-  },
-  navItem: {
-    flex: 1,
-    alignItems: "center",
-    paddingBottom: 8,
-    gap: 2,
-  },
-  navIcon: { width: 26, height: 26, tintColor: "#838383" },
-  navIconActive: { tintColor: RED },
-  navLabel: {
-    fontSize: 10,
-    color: "#838383",
-    textAlign: "center",
-    lineHeight: 13,
-    height: 26,
-  },
-  navLabelActive: { color: RED },
-
-  // SOS floating button
-  sosFab: {
-    position: "absolute",
-    top: -80, // SOS button floats above the navbar
-    left: 0,
-    right: 0,
-    alignItems: "center",
-    zIndex: 10,
-  },
-  sosEclipseWrap: {
-    position: "absolute",
-    top: -90, // eclipse sits at navbar level — navbar covers its lower half
-    left: 0,
-    right: 0,
-    alignItems: "center",
-  },
-  sosEclipseImg: { width: 130, height: 130 },
-  sosCircle: {
-    width: 90,
-    height: 90,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  sosIcon: { width: 90, height: 90 },
 });
