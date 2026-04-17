@@ -1,11 +1,21 @@
+import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { api } from "@/convex/_generated/api";
+import { useMutation, useQuery } from "convex/react";
 import { StatusBar } from "expo-status-bar";
 import React, { useState } from "react";
 import {
+  FlatList,
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -16,6 +26,48 @@ const CREAM = "#FFEDED";
 const DARK = "#070707";
 const INDIGO = "#535FFF";
 
+const GENDERS = ["Male", "Female"];
+
+const ETHNICITIES = [
+  "Malay",
+  "Chinese",
+  "Indian",
+  "Indigenous Sabah",
+  "Indigenous Sarawak",
+  "Others",
+];
+
+const COUNTRIES = [
+  "Malaysia",
+  "Afghanistan", "Albania", "Algeria", "Argentina", "Australia", "Austria",
+  "Bangladesh", "Belgium", "Bolivia", "Brazil", "Brunei",
+  "Cambodia", "Canada", "Chile", "China", "Colombia", "Croatia",
+  "Czech Republic", "Denmark", "Egypt", "Ethiopia",
+  "Finland", "France", "Germany", "Ghana", "Greece",
+  "Hong Kong", "Hungary", "India", "Indonesia", "Iran", "Iraq", "Ireland",
+  "Israel", "Italy", "Japan", "Jordan", "Kazakhstan", "Kenya", "Kuwait",
+  "Laos", "Lebanon", "Libya", "Luxembourg",
+  "Mexico", "Morocco", "Myanmar", "Netherlands", "New Zealand",
+  "Nigeria", "Norway", "Pakistan", "Palestine", "Peru",
+  "Philippines", "Poland", "Portugal", "Qatar",
+  "Romania", "Russia", "Saudi Arabia", "Singapore",
+  "South Africa", "South Korea", "Spain", "Sri Lanka",
+  "Sweden", "Switzerland", "Taiwan", "Tanzania", "Thailand",
+  "Turkey", "Uganda", "Ukraine", "United Arab Emirates",
+  "United Kingdom", "United States", "Venezuela", "Vietnam",
+  "Yemen", "Zimbabwe",
+];
+
+function formatDate(iso: string | null | undefined): string {
+  if (!iso) return "Not set";
+  const [y, m, d] = iso.split("-").map(Number);
+  const months = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+  ];
+  return `${String(d).padStart(2, "0")} ${months[m - 1]} ${y}`;
+}
+
 function SectionHeader({ title }: { title: string }) {
   return <Text style={styles.sectionHeader}>{title}</Text>;
 }
@@ -23,11 +75,11 @@ function SectionHeader({ title }: { title: string }) {
 function InfoRow({
   label,
   value,
-  editable = false,
+  onEdit,
 }: {
   label: string;
   value: React.ReactNode;
-  editable?: boolean;
+  onEdit?: () => void;
 }) {
   return (
     <View style={styles.card}>
@@ -39,8 +91,8 @@ function InfoRow({
           value
         )}
       </View>
-      {editable && (
-        <TouchableOpacity style={styles.editBtn}>
+      {onEdit && (
+        <TouchableOpacity style={styles.editBtn} onPress={onEdit}>
           <MaterialIcons name="edit" size={20} color={DARK} />
         </TouchableOpacity>
       )}
@@ -102,11 +154,140 @@ function TimerRow({
   );
 }
 
+function SelectModal({
+  visible,
+  title,
+  options,
+  selected,
+  searchable,
+  onSelect,
+  onClose,
+}: {
+  visible: boolean;
+  title: string;
+  options: string[];
+  selected: string;
+  searchable?: boolean;
+  onSelect: (val: string) => void;
+  onClose: () => void;
+}) {
+  const [search, setSearch] = useState("");
+  const filtered = searchable
+    ? options.filter((o) => o.toLowerCase().includes(search.toLowerCase()))
+    : options;
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
+      <View style={styles.modalOverlay}>
+        <View style={styles.modalCard}>
+          <View style={styles.modalHeader}>
+            <TouchableOpacity onPress={onClose}>
+              <Ionicons name="close" size={22} color={DARK} />
+            </TouchableOpacity>
+            <Text style={styles.modalTitle}>{title}</Text>
+            <View style={{ width: 22 }} />
+          </View>
+
+          {searchable && (
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search country…"
+              placeholderTextColor="#aaa"
+              value={search}
+              onChangeText={setSearch}
+            />
+          )}
+
+          <FlatList
+            data={filtered}
+            keyExtractor={(item) => item}
+            keyboardShouldPersistTaps="handled"
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                style={[
+                  styles.optionRow,
+                  item === selected && styles.optionRowSelected,
+                ]}
+                onPress={() => {
+                  onSelect(item);
+                  setSearch("");
+                }}
+              >
+                <Text
+                  style={[
+                    styles.optionText,
+                    item === selected && styles.optionTextSelected,
+                  ]}
+                >
+                  {item}
+                </Text>
+                {item === selected && (
+                  <Ionicons name="checkmark" size={18} color={RED} />
+                )}
+              </TouchableOpacity>
+            )}
+          />
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 export default function AccountScreen() {
+  const convexUser = useQuery(api.users.getCurrentUser);
+  const updateProfile = useMutation(api.users.updateProfile);
+
   const [responderDuty, setResponderDuty] = useState(true);
   const [fallDetection, setFallDetection] = useState(true);
   const [appNotifications, setAppNotifications] = useState(false);
   const [contacts, setContacts] = useState(false);
+
+  const [pickerField, setPickerField] = useState<string | null>(null);
+  const [dateDraft, setDateDraft] = useState(new Date());
+  const [addressDraft, setAddressDraft] = useState("");
+
+  function openField(field: string) {
+    if (field === "dateOfBirth") {
+      const stored = convexUser?.dateOfBirth;
+      if (stored) {
+        const [y, m, d] = stored.split("-").map(Number);
+        setDateDraft(new Date(y, m - 1, d));
+      } else {
+        const def = new Date();
+        def.setFullYear(def.getFullYear() - 18);
+        setDateDraft(def);
+      }
+    } else if (field === "address") {
+      setAddressDraft(convexUser?.address ?? "");
+    }
+    setPickerField(field);
+  }
+
+  async function saveField(field: string, value: string) {
+    switch (field) {
+      case "citizenship":
+        await updateProfile({ citizenship: value });
+        break;
+      case "dateOfBirth":
+        await updateProfile({ dateOfBirth: value });
+        break;
+      case "gender":
+        await updateProfile({ gender: value });
+        break;
+      case "ethnicity":
+        await updateProfile({ ethnicity: value });
+        break;
+      case "address":
+        await updateProfile({ address: value });
+        break;
+    }
+    setPickerField(null);
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -127,6 +308,7 @@ export default function AccountScreen() {
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.pageTitle}>Account</Text>
 
@@ -144,14 +326,30 @@ export default function AccountScreen() {
             </View>
           }
         />
-        <InfoRow label="Citizenship" value="Malaysian" editable />
-        <InfoRow label="Date of Birth" value="03 November 2004" editable />
-        <InfoRow label="Gender" value="Male" editable />
-        <InfoRow label="Ethnicity" value="Malay" editable />
+        <InfoRow
+          label="Citizenship"
+          value={convexUser?.citizenship ?? "Not set"}
+          onEdit={() => openField("citizenship")}
+        />
+        <InfoRow
+          label="Date of Birth"
+          value={formatDate(convexUser?.dateOfBirth)}
+          onEdit={() => openField("dateOfBirth")}
+        />
+        <InfoRow
+          label="Gender"
+          value={convexUser?.gender ?? "Not set"}
+          onEdit={() => openField("gender")}
+        />
+        <InfoRow
+          label="Ethnicity"
+          value={convexUser?.ethnicity ?? "Not set"}
+          onEdit={() => openField("ethnicity")}
+        />
         <InfoRow
           label="Address"
-          value="335, Jalan Ambang, Taman Perkiara Wangsa"
-          editable
+          value={convexUser?.address ?? "Not set"}
+          onEdit={() => openField("address")}
         />
 
         {/* Apps Preferences */}
@@ -208,6 +406,113 @@ export default function AccountScreen() {
 
         <View style={{ height: 24 }} />
       </ScrollView>
+
+      {/* Citizenship picker */}
+      <SelectModal
+        visible={pickerField === "citizenship"}
+        title="Citizenship"
+        options={COUNTRIES}
+        selected={convexUser?.citizenship ?? ""}
+        searchable
+        onSelect={(val) => saveField("citizenship", val)}
+        onClose={() => setPickerField(null)}
+      />
+
+      {/* Gender picker */}
+      <SelectModal
+        visible={pickerField === "gender"}
+        title="Gender"
+        options={GENDERS}
+        selected={convexUser?.gender ?? ""}
+        onSelect={(val) => saveField("gender", val)}
+        onClose={() => setPickerField(null)}
+      />
+
+      {/* Ethnicity picker */}
+      <SelectModal
+        visible={pickerField === "ethnicity"}
+        title="Ethnicity"
+        options={ETHNICITIES}
+        selected={convexUser?.ethnicity ?? ""}
+        onSelect={(val) => saveField("ethnicity", val)}
+        onClose={() => setPickerField(null)}
+      />
+
+      {/* Date of Birth picker — Modal so it covers tab bar and SOS button */}
+      <Modal
+        visible={pickerField === "dateOfBirth"}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPickerField(null)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setPickerField(null)}>
+          <Pressable>
+            <View style={styles.dateCard}>
+              <View style={styles.modalHeader}>
+                <TouchableOpacity onPress={() => setPickerField(null)}>
+                  <Text style={styles.cancelText}>Cancel</Text>
+                </TouchableOpacity>
+                <Text style={styles.modalTitle}>Date of Birth</Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    const y = dateDraft.getFullYear();
+                    const m = String(dateDraft.getMonth() + 1).padStart(2, "0");
+                    const d = String(dateDraft.getDate()).padStart(2, "0");
+                    saveField("dateOfBirth", `${y}-${m}-${d}`);
+                  }}
+                >
+                  <Text style={styles.doneText}>Done</Text>
+                </TouchableOpacity>
+              </View>
+              <DateTimePicker
+                value={dateDraft}
+                mode="date"
+                display="inline"
+                themeVariant="light"
+                onChange={(_, date) => {
+                  if (date) setDateDraft(date);
+                }}
+                maximumDate={new Date()}
+                style={{ width: "100%" }}
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Address overlay — absolute like date picker, KeyboardAvoidingView pushes card above keyboard */}
+      {pickerField === "address" && (
+        <KeyboardAvoidingView
+          style={styles.dateOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
+          <Pressable
+            style={styles.dateOverlayBackdrop}
+            onPress={() => { Keyboard.dismiss(); setPickerField(null); }}
+          />
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity onPress={() => { Keyboard.dismiss(); setPickerField(null); }}>
+                <Ionicons name="close" size={22} color={DARK} />
+              </TouchableOpacity>
+              <Text style={styles.modalTitle}>Address</Text>
+              <TouchableOpacity onPress={() => saveField("address", addressDraft)}>
+                <Text style={styles.doneText}>Save</Text>
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              style={styles.addressInput}
+              value={addressDraft}
+              onChangeText={setAddressDraft}
+              placeholder="Enter your address"
+              placeholderTextColor="#aaa"
+              multiline
+              numberOfLines={3}
+              autoFocus
+            />
+          </View>
+        </KeyboardAvoidingView>
+      )}
     </SafeAreaView>
   );
 }
@@ -290,4 +595,91 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   actionBtnText: { fontSize: 13, color: "#fff" },
+
+  // Date overlay (absolute, avoids iOS spinner-in-Modal bug)
+  dateOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: "flex-end",
+    zIndex: 100,
+  },
+  dateOverlayBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.45)",
+  },
+
+  // Modals
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    justifyContent: "flex-end",
+  },
+  modalCard: {
+    backgroundColor: "#fff",
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: "70%",
+    paddingBottom: 24,
+  },
+  dateCard: {
+    backgroundColor: "#fff",
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingBottom: 24,
+    maxHeight: "85%",
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: "#eee",
+  },
+  modalTitle: { fontSize: 16, fontWeight: "bold", color: DARK },
+  cancelText: { fontSize: 14, color: "#888" },
+  doneText: { fontSize: 14, fontWeight: "bold", color: RED },
+
+  searchInput: {
+    marginHorizontal: 12,
+    marginVertical: 8,
+    borderWidth: 1,
+    borderColor: "#ddd",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 14,
+    color: DARK,
+  },
+
+  optionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderBottomColor: "#f0f0f0",
+  },
+  optionRowSelected: { backgroundColor: "#fff5f5" },
+  optionText: { fontSize: 14, color: DARK },
+  optionTextSelected: { color: RED, fontWeight: "600" },
+
+  addressInput: {
+    marginHorizontal: 12,
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: "#ddd",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: DARK,
+    textAlignVertical: "top",
+    minHeight: 90,
+  },
 });
