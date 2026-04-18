@@ -280,10 +280,9 @@ export default function AccountScreen() {
   const updateProfile = useMutation(api.users.updateProfile);
   const { sosTimer, setSosTimer } = useSosTimer();
   const { fallTimer, setFallTimer } = useFallTimer();
-  const { appNotificationsEnabled, setAppNotificationsEnabled } = useFallDetection();
+  const { appNotificationsEnabled, setAppNotificationsEnabled, isFallDetectionEnabled, setIsFallDetectionEnabled } = useFallDetection();
 
   const [responderDuty, setResponderDuty] = useState(true);
-  const [fallDetection, setFallDetection] = useState(true);
   const [contacts, setContacts] = useState(false);
 
   const [pickerField, setPickerField] = useState<string | null>(null);
@@ -427,8 +426,8 @@ export default function AccountScreen() {
         <ToggleRow
           label="Fall Detection Sensor"
           description="Enable this to reduce false alarms"
-          value={fallDetection}
-          onValueChange={setFallDetection}
+          value={isFallDetectionEnabled}
+          onValueChange={setIsFallDetectionEnabled}
         />
         <TimerRow
           label="Set emergency timer"
@@ -441,7 +440,7 @@ export default function AccountScreen() {
           description="Indicates countdown for broadcast"
           value={SECONDS_TO_LABEL[fallTimer]}
           onPress={() => setPickerField("fallTimer")}
-          disabled={!fallDetection}
+          disabled={!isFallDetectionEnabled}
         />
 
         {/* Permission Settings */}
