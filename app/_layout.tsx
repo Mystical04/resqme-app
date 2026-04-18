@@ -12,6 +12,7 @@ import { ConvexReactClient, useConvexAuth, useMutation } from 'convex/react';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { api } from '@/convex/_generated/api';
+import { SosTimerProvider } from '@/context/sos-timer-context';
 
 const convex = new ConvexReactClient(process.env.EXPO_PUBLIC_CONVEX_URL!);
 
@@ -142,7 +143,9 @@ export default function RootLayout() {
       tokenCache={tokenCache}
     >
       <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
-        <InitialLayout hasSeenOnboarding={hasSeenOnboarding} rememberMe={rememberMe} />
+        <SosTimerProvider>
+          <InitialLayout hasSeenOnboarding={hasSeenOnboarding} rememberMe={rememberMe} />
+        </SosTimerProvider>
       </ConvexProviderWithClerk>
     </ClerkProvider>
   );
