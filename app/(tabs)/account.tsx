@@ -5,7 +5,7 @@ import { useFallTimer } from "@/context/fall-timer-context";
 import { useFallDetection } from "@/context/fall-detection-context";
 import * as Notifications from "expo-notifications";
 import { api } from "@/convex/_generated/api";
-import { useAuth } from "@clerk/clerk-expo";
+import { useAuth, useUser } from "@clerk/clerk-expo";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
@@ -285,6 +285,7 @@ export default function AccountScreen() {
   const { fallTimer, setFallTimer } = useFallTimer();
   const { appNotificationsEnabled, setAppNotificationsEnabled, isFallDetectionEnabled, setIsFallDetectionEnabled } = useFallDetection();
   const { signOut } = useAuth();
+  const { user } = useUser();
   const router = useRouter();
 
   async function handleLogOut() {
@@ -305,6 +306,63 @@ export default function AccountScreen() {
       if (!granted) setAppNotificationsEnabled(false);
     });
   }, []);
+
+  const [totpModalVisible, setTotpModalVisible] = useState(false);
+  const [totpSecret, setTotpSecret] = useState("");
+  const [totpCode, setTotpCode] = useState("");
+  const [totpLoading, setTotpLoading] = useState(false);
+  const [totpError, setTotpError] = useState("");
+
+  async function handle2FAToggle(value: boolean) {
+    if (!value) {
+      Alert.alert(
+        "Disable Two-Factor Authentication",
+        "Your account will be less secure without 2FA. Are you sure?",
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Disable",
+            style: "destructive",
+            onPress: async () => {
+              try {
+                await user?.disableTOTP();
+              } catch {
+                Alert.alert("Error", "Could not disable 2FA. Please try again.");
+              }
+            },
+          },
+        ]
+      );
+    } else {
+      try {
+        const totp = await user?.createTOTP();
+        setTotpSecret(totp?.secret ?? "");
+        setTotpCode("");
+        setTotpError("");
+        setTotpModalVisible(true);
+      } catch (e) {
+        console.error("createTOTP error:", e);
+        Alert.alert("Error", "Could not start 2FA setup. Please try again.");
+      }
+    }
+  }
+
+  async function handleVerifyTOTP() {
+    if (totpCode.length !== 6) {
+      setTotpError("Enter the 6-digit code from your authenticator app.");
+      return;
+    }
+    setTotpLoading(true);
+    setTotpError("");
+    try {
+      await user?.verifyTOTP({ code: totpCode });
+      setTotpModalVisible(false);
+    } catch {
+      setTotpError("Invalid code. Please try again.");
+    } finally {
+      setTotpLoading(false);
+    }
+  }
 
   async function handleNotificationToggle(value: boolean) {
     if (value) {
@@ -469,6 +527,15 @@ export default function AccountScreen() {
           onValueChange={setContacts}
         />
 
+        {/* Security */}
+        <SectionHeader title="Security" />
+        <ToggleRow
+          label="Two-Factor Authentication"
+          description={user?.twoFactorEnabled ? "TOTP authenticator enabled" : "Not enabled"}
+          value={user?.twoFactorEnabled ?? false}
+          onValueChange={handle2FAToggle}
+        />
+
         {/* Action Buttons */}
         <TouchableOpacity style={styles.actionBtn} onPress={handleLogOut}>
           <Text style={styles.actionBtnText}>Log Out</Text>
@@ -616,6 +683,60 @@ export default function AccountScreen() {
           </View>
         </KeyboardAvoidingView>
       )}
+
+      {/* TOTP setup modal */}
+      <Modal
+        visible={totpModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setTotpModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          style={styles.dateOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
+          <Pressable
+            style={styles.dateOverlayBackdrop}
+            onPress={() => setTotpModalVisible(false)}
+          />
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity onPress={() => setTotpModalVisible(false)}>
+                <Ionicons name="close" size={22} color={DARK} />
+              </TouchableOpacity>
+              <Text style={styles.modalTitle}>Enable 2FA</Text>
+              <TouchableOpacity onPress={handleVerifyTOTP} disabled={totpLoading}>
+                <Text style={styles.doneText}>{totpLoading ? "Verifying…" : "Verify"}</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.totpContent}>
+              <Text style={styles.totpInstruction}>
+                1. Open your authenticator app (Google Authenticator, Authy, etc.)
+              </Text>
+              <Text style={styles.totpInstruction}>
+                2. Add a new account → enter the key below manually.
+              </Text>
+              <View style={styles.totpSecretBox}>
+                <Text style={styles.totpSecret} selectable>{totpSecret}</Text>
+              </View>
+              <Text style={styles.totpInstruction}>
+                3. Enter the 6-digit code shown in the app:
+              </Text>
+              <TextInput
+                style={styles.addressInput}
+                value={totpCode}
+                onChangeText={(t) => { setTotpCode(t.replace(/\D/g, "")); setTotpError(""); }}
+                placeholder="000000"
+                placeholderTextColor="#aaa"
+                keyboardType="number-pad"
+                maxLength={6}
+                autoFocus
+              />
+              {totpError ? <Text style={styles.totpError}>{totpError}</Text> : null}
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -771,6 +892,19 @@ const styles = StyleSheet.create({
   optionRowSelected: { backgroundColor: "#fff5f5" },
   optionText: { fontSize: 14, color: DARK },
   optionTextSelected: { color: RED, fontWeight: "600" },
+
+  disableText: { fontSize: 13, fontWeight: "600", color: RED },
+
+  totpContent: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, gap: 8 },
+  totpInstruction: { fontSize: 13, color: DARK, lineHeight: 18 },
+  totpSecretBox: {
+    backgroundColor: "#f4f4f4",
+    borderRadius: 8,
+    padding: 12,
+    alignItems: "center",
+  },
+  totpSecret: { fontSize: 15, fontWeight: "600", color: DARK, letterSpacing: 2 },
+  totpError: { fontSize: 12, color: RED, marginTop: 4 },
 
   addressInput: {
     marginHorizontal: 12,
