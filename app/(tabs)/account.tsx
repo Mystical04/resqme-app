@@ -1,10 +1,12 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { useSosTimer, type TimerOption } from "@/context/sos-timer-context";
 import { api } from "@/convex/_generated/api";
 import { useMutation, useQuery } from "convex/react";
 import { StatusBar } from "expo-status-bar";
 import React, { useState } from "react";
 import {
+  ActivityIndicator,
   FlatList,
   Keyboard,
   KeyboardAvoidingView,
@@ -133,10 +135,12 @@ function TimerRow({
   label,
   description,
   value,
+  onPress,
 }: {
   label: string;
   description?: string;
   value: string;
+  onPress?: () => void;
 }) {
   return (
     <View style={styles.card}>
@@ -146,13 +150,25 @@ function TimerRow({
           <Text style={styles.cardDescription}>{description}</Text>
         )}
       </View>
-      <TouchableOpacity style={styles.timerBtn}>
+      <TouchableOpacity style={styles.timerBtn} onPress={onPress}>
         <Text style={styles.timerText}>{value}</Text>
         <Ionicons name="chevron-down" size={16} color={DARK} />
       </TouchableOpacity>
     </View>
   );
 }
+
+const TIMER_OPTIONS = ["10 seconds", "20 seconds", "30 seconds"];
+const LABEL_TO_SECONDS: Record<string, TimerOption> = {
+  "10 seconds": 10,
+  "20 seconds": 20,
+  "30 seconds": 30,
+};
+const SECONDS_TO_LABEL: Record<number, string> = {
+  10: "10 seconds",
+  20: "20 seconds",
+  30: "30 seconds",
+};
 
 function SelectModal({
   visible,
@@ -238,9 +254,25 @@ function SelectModal({
   );
 }
 
+function LoadingValue() {
+  return <ActivityIndicator size="small" color="#aaa" />;
+}
+
+function fieldValue(
+  loading: boolean,
+  value: string | null | undefined,
+  formatter?: (v: string) => string
+): React.ReactNode {
+  if (loading) return <LoadingValue />;
+  if (!value) return "Not set";
+  return formatter ? formatter(value) : value;
+}
+
 export default function AccountScreen() {
   const convexUser = useQuery(api.users.getCurrentUser);
+  const isLoading = convexUser === undefined;
   const updateProfile = useMutation(api.users.updateProfile);
+  const { sosTimer, setSosTimer } = useSosTimer();
 
   const [responderDuty, setResponderDuty] = useState(true);
   const [fallDetection, setFallDetection] = useState(true);
@@ -328,27 +360,27 @@ export default function AccountScreen() {
         />
         <InfoRow
           label="Citizenship"
-          value={convexUser?.citizenship ?? "Not set"}
+          value={fieldValue(isLoading, convexUser?.citizenship)}
           onEdit={() => openField("citizenship")}
         />
         <InfoRow
           label="Date of Birth"
-          value={formatDate(convexUser?.dateOfBirth)}
+          value={fieldValue(isLoading, convexUser?.dateOfBirth, formatDate)}
           onEdit={() => openField("dateOfBirth")}
         />
         <InfoRow
           label="Gender"
-          value={convexUser?.gender ?? "Not set"}
+          value={fieldValue(isLoading, convexUser?.gender)}
           onEdit={() => openField("gender")}
         />
         <InfoRow
           label="Ethnicity"
-          value={convexUser?.ethnicity ?? "Not set"}
+          value={fieldValue(isLoading, convexUser?.ethnicity)}
           onEdit={() => openField("ethnicity")}
         />
         <InfoRow
           label="Address"
-          value={convexUser?.address ?? "Not set"}
+          value={fieldValue(isLoading, convexUser?.address)}
           onEdit={() => openField("address")}
         />
 
@@ -370,7 +402,8 @@ export default function AccountScreen() {
         <TimerRow
           label="Set emergency timer"
           description="Countdown for broadcast"
-          value="20 sec"
+          value={SECONDS_TO_LABEL[sosTimer]}
+          onPress={() => setPickerField("emergencyTimer")}
         />
         <TimerRow
           label="Set fall detection timer"
@@ -406,6 +439,19 @@ export default function AccountScreen() {
 
         <View style={{ height: 24 }} />
       </ScrollView>
+
+      {/* Emergency timer picker */}
+      <SelectModal
+        visible={pickerField === "emergencyTimer"}
+        title="Set Emergency Timer"
+        options={TIMER_OPTIONS}
+        selected={SECONDS_TO_LABEL[sosTimer]}
+        onSelect={(val) => {
+          setSosTimer(LABEL_TO_SECONDS[val]);
+          setPickerField(null);
+        }}
+        onClose={() => setPickerField(null)}
+      />
 
       {/* Citizenship picker */}
       <SelectModal
