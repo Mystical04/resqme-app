@@ -5,7 +5,10 @@ import { useFallTimer } from "@/context/fall-timer-context";
 import { useFallDetection } from "@/context/fall-detection-context";
 import * as Notifications from "expo-notifications";
 import { api } from "@/convex/_generated/api";
+import { useAuth } from "@clerk/clerk-expo";
 import { useMutation, useQuery } from "convex/react";
+import { useRouter } from "expo-router";
+import * as SecureStore from "expo-secure-store";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
 import {
@@ -281,16 +284,25 @@ export default function AccountScreen() {
   const { sosTimer, setSosTimer } = useSosTimer();
   const { fallTimer, setFallTimer } = useFallTimer();
   const { appNotificationsEnabled, setAppNotificationsEnabled, isFallDetectionEnabled, setIsFallDetectionEnabled } = useFallDetection();
+  const { signOut } = useAuth();
+  const router = useRouter();
+
+  async function handleLogOut() {
+    await SecureStore.deleteItemAsync("rememberMe");
+    await signOut();
+    router.replace("/login");
+  }
 
   const [responderDuty, setResponderDuty] = useState(true);
   const [contacts, setContacts] = useState(false);
 
   const [pickerField, setPickerField] = useState<string | null>(null);
 
-  // Sync initial notification toggle with OS permission status
+  // If OS permission is revoked, force the toggle off.
+  // Don't set to true here — that's controlled by the user's stored preference.
   useEffect(() => {
     Notifications.getPermissionsAsync().then(({ granted }) => {
-      setAppNotificationsEnabled(granted);
+      if (!granted) setAppNotificationsEnabled(false);
     });
   }, []);
 
@@ -458,7 +470,7 @@ export default function AccountScreen() {
         />
 
         {/* Action Buttons */}
-        <TouchableOpacity style={styles.actionBtn}>
+        <TouchableOpacity style={styles.actionBtn} onPress={handleLogOut}>
           <Text style={styles.actionBtnText}>Log Out</Text>
           <MaterialIcons name="logout" size={20} color="#fff" />
         </TouchableOpacity>
