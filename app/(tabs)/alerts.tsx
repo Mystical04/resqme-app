@@ -14,7 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import MapView from "react-native-maps";
+import MapView, { type Region } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/convex/_generated/api";
@@ -101,6 +101,12 @@ function AlertCard({ item }: { item: ActiveAlert }) {
 
 export default function AlertsScreen() {
   const mapRef = useRef<MapView>(null);
+  const currentRegion = useRef<Region>({
+    latitude: 1.8584,
+    longitude: 103.0806,
+    latitudeDelta: 0.005,
+    longitudeDelta: 0.005,
+  });
   const [locating, setLocating] = useState(false);
   const [locationName, setLocationName] = useState("Locating...");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -186,22 +192,16 @@ export default function AlertsScreen() {
     }
   }
 
-  async function zoomIn() {
-    const camera = await mapRef.current?.getCamera();
-    if (!camera) return;
-    mapRef.current?.animateCamera(
-      { zoom: (camera.zoom ?? 15) + 1 },
-      { duration: 300 },
-    );
+  function zoomIn() {
+    const r = currentRegion.current;
+    const next = { ...r, latitudeDelta: r.latitudeDelta / 2, longitudeDelta: r.longitudeDelta / 2 };
+    mapRef.current?.animateToRegion(next, 300);
   }
 
-  async function zoomOut() {
-    const camera = await mapRef.current?.getCamera();
-    if (!camera) return;
-    mapRef.current?.animateCamera(
-      { zoom: (camera.zoom ?? 15) - 1 },
-      { duration: 300 },
-    );
+  function zoomOut() {
+    const r = currentRegion.current;
+    const next = { ...r, latitudeDelta: r.latitudeDelta * 2, longitudeDelta: r.longitudeDelta * 2 };
+    mapRef.current?.animateToRegion(next, 300);
   }
 
   async function goToMyLocation() {
@@ -238,7 +238,12 @@ export default function AlertsScreen() {
     <View style={styles.root}>
       <StatusBar style="light" />
 
-      <MapView ref={mapRef} style={styles.mapBg} showsUserLocation />
+      <MapView
+        ref={mapRef}
+        style={styles.mapBg}
+        showsUserLocation
+        onRegionChangeComplete={(r) => { currentRegion.current = r; }}
+      />
 
       <View style={styles.overlay} pointerEvents="box-none">
         <View style={[styles.header, { paddingTop: 12 + insets.top }]}>
