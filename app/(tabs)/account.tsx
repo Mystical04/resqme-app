@@ -1,12 +1,16 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { useSosTimer, type TimerOption } from "@/context/sos-timer-context";
+import { useFallTimer } from "@/context/fall-timer-context";
+import { useFallDetection } from "@/context/fall-detection-context";
+import * as Notifications from "expo-notifications";
 import { api } from "@/convex/_generated/api";
 import { useMutation, useQuery } from "convex/react";
 import { StatusBar } from "expo-status-bar";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Keyboard,
   KeyboardAvoidingView,
@@ -136,21 +140,23 @@ function TimerRow({
   description,
   value,
   onPress,
+  disabled,
 }: {
   label: string;
   description?: string;
   value: string;
   onPress?: () => void;
+  disabled?: boolean;
 }) {
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, disabled && { opacity: 0.45 }]}>
       <View style={styles.cardContent}>
         <Text style={styles.cardValue}>{label}</Text>
         {description && (
           <Text style={styles.cardDescription}>{description}</Text>
         )}
       </View>
-      <TouchableOpacity style={styles.timerBtn} onPress={onPress}>
+      <TouchableOpacity style={styles.timerBtn} onPress={onPress} disabled={disabled}>
         <Text style={styles.timerText}>{value}</Text>
         <Ionicons name="chevron-down" size={16} color={DARK} />
       </TouchableOpacity>
@@ -273,13 +279,38 @@ export default function AccountScreen() {
   const isLoading = convexUser === undefined;
   const updateProfile = useMutation(api.users.updateProfile);
   const { sosTimer, setSosTimer } = useSosTimer();
+  const { fallTimer, setFallTimer } = useFallTimer();
+  const { appNotificationsEnabled, setAppNotificationsEnabled } = useFallDetection();
 
   const [responderDuty, setResponderDuty] = useState(true);
   const [fallDetection, setFallDetection] = useState(true);
-  const [appNotifications, setAppNotifications] = useState(false);
   const [contacts, setContacts] = useState(false);
 
   const [pickerField, setPickerField] = useState<string | null>(null);
+
+  // Sync initial notification toggle with OS permission status
+  useEffect(() => {
+    Notifications.getPermissionsAsync().then(({ granted }) => {
+      setAppNotificationsEnabled(granted);
+    });
+  }, []);
+
+  async function handleNotificationToggle(value: boolean) {
+    if (value) {
+      const { granted } = await Notifications.requestPermissionsAsync();
+      if (granted) {
+        setAppNotificationsEnabled(true);
+      } else {
+        Alert.alert(
+          "Permission Required",
+          "Notifications are blocked. Please enable them in your device Settings to receive fall detection alerts.",
+          [{ text: "OK" }]
+        );
+      }
+    } else {
+      setAppNotificationsEnabled(false);
+    }
+  }
   const [dateDraft, setDateDraft] = useState(new Date());
   const [addressDraft, setAddressDraft] = useState("");
 
@@ -408,7 +439,9 @@ export default function AccountScreen() {
         <TimerRow
           label="Set fall detection timer"
           description="Indicates countdown for broadcast"
-          value="20 sec"
+          value={SECONDS_TO_LABEL[fallTimer]}
+          onPress={() => setPickerField("fallTimer")}
+          disabled={!fallDetection}
         />
 
         {/* Permission Settings */}
@@ -416,8 +449,8 @@ export default function AccountScreen() {
 
         <ToggleRow
           label="App notifications"
-          value={appNotifications}
-          onValueChange={setAppNotifications}
+          value={appNotificationsEnabled}
+          onValueChange={handleNotificationToggle}
         />
         <ToggleRow
           label="Contacts"
@@ -448,6 +481,19 @@ export default function AccountScreen() {
         selected={SECONDS_TO_LABEL[sosTimer]}
         onSelect={(val) => {
           setSosTimer(LABEL_TO_SECONDS[val]);
+          setPickerField(null);
+        }}
+        onClose={() => setPickerField(null)}
+      />
+
+      {/* Fall detection timer picker */}
+      <SelectModal
+        visible={pickerField === "fallTimer"}
+        title="Set Fall Detection Timer"
+        options={TIMER_OPTIONS}
+        selected={SECONDS_TO_LABEL[fallTimer]}
+        onSelect={(val) => {
+          setFallTimer(LABEL_TO_SECONDS[val]);
           setPickerField(null);
         }}
         onClose={() => setPickerField(null)}
