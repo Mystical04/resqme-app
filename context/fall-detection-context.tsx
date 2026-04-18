@@ -1,6 +1,8 @@
+import { api } from "@/convex/_generated/api";
 import { Accelerometer } from "expo-sensors";
 import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import React, {
   createContext,
   useCallback,
@@ -49,11 +51,49 @@ export function FallDetectionProvider({
 }) {
   const router = useRouter();
   const { fallTimer } = useFallTimer();
+  const { isAuthenticated } = useConvexAuth();
+  const userSettings = useQuery(api.users.getCurrentUser);
+  const saveSettings = useMutation(api.users.updateSettings);
 
   const [isAlertVisible, setIsAlertVisible] = useState(false);
   const [countdown, setCountdown] = useState(20);
-  const [appNotificationsEnabled, setAppNotificationsEnabled] = useState(true);
-  const [isFallDetectionEnabled, setIsFallDetectionEnabled] = useState(true);
+  const [appNotificationsEnabled, setAppNotificationsEnabledState] = useState(true);
+  const [isFallDetectionEnabled, setIsFallDetectionEnabledState] = useState(true);
+
+  // Load settings from Convex on sign-in; reset to defaults on sign-out
+  const prevUserRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (userSettings === undefined) return;
+
+    if (userSettings === null) {
+      if (prevUserRef.current !== null) {
+        prevUserRef.current = null;
+        setIsFallDetectionEnabledState(true);
+        setAppNotificationsEnabledState(true);
+      }
+      return;
+    }
+
+    if (prevUserRef.current === userSettings.tokenIdentifier) return;
+    prevUserRef.current = userSettings.tokenIdentifier;
+
+    setIsFallDetectionEnabledState(userSettings.fallDetectionEnabled ?? true);
+    setAppNotificationsEnabledState(userSettings.appNotificationsEnabled ?? true);
+  }, [userSettings]);
+
+  const setIsFallDetectionEnabled = useCallback((v: boolean) => {
+    setIsFallDetectionEnabledState(v);
+    if (isAuthenticated) {
+      saveSettings({ fallDetectionEnabled: v }).catch(console.error);
+    }
+  }, [isAuthenticated, saveSettings]);
+
+  const setAppNotificationsEnabled = useCallback((v: boolean) => {
+    setAppNotificationsEnabledState(v);
+    if (isAuthenticated) {
+      saveSettings({ appNotificationsEnabled: v }).catch(console.error);
+    }
+  }, [isAuthenticated, saveSettings]);
 
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const notifIdRef = useRef<string | null>(null);
