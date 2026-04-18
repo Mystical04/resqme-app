@@ -4,6 +4,10 @@ import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
+  Animated,
+  Dimensions,
+  FlatList,
+  Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -12,48 +16,163 @@ import {
 import MapView from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { api } from "@/convex/_generated/api";
+import { useQuery } from "convex/react";
+
 const RED = "#DE2B2B";
 const DARK = "#070707";
+const SCREEN_HEIGHT = Dimensions.get("window").height;
+const DRAWER_HEIGHT = SCREEN_HEIGHT * 0.6;
+
+function relativeTime(ts: number): string {
+  const diff = Math.floor((Date.now() - ts) / 1000);
+  if (diff < 60) return "Just now";
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  return `${Math.floor(diff / 3600)}h ago`;
+}
+
+type ActiveAlert = {
+  _id: string;
+  victimName: string;
+  type: "manual" | "fall_detected";
+  latitude: number;
+  longitude: number;
+  triggeredAt: number;
+};
+
+function AlertCard({ item }: { item: ActiveAlert }) {
+  const isfall = item.type === "fall_detected";
+  return (
+    <View style={cardStyles.card}>
+      <View style={[cardStyles.typeBadge, isfall && cardStyles.typeBadgeFall]}>
+        <Ionicons
+          name={isfall ? "alert-circle" : "warning"}
+          size={14}
+          color="#fff"
+        />
+        <Text style={cardStyles.typeBadgeText}>
+          {isfall ? "Fall Detected" : "Manual SOS"}
+        </Text>
+      </View>
+      <Text style={cardStyles.victimName}>{item.victimName}</Text>
+      <View style={cardStyles.meta}>
+        <Ionicons name="location-outline" size={13} color="#888" />
+        <Text style={cardStyles.metaText}>
+          {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}
+        </Text>
+        <Ionicons
+          name="time-outline"
+          size={13}
+          color="#888"
+          style={{ marginLeft: 8 }}
+        />
+        <Text style={cardStyles.metaText}>
+          {relativeTime(item.triggeredAt)}
+        </Text>
+      </View>
+      <TouchableOpacity style={cardStyles.respondBtn} activeOpacity={0.8}>
+        <Text style={cardStyles.respondBtnText}>Respond</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
 
 export default function AlertsScreen() {
   const mapRef = useRef<MapView>(null);
   const [locating, setLocating] = useState(false);
   const [locationName, setLocationName] = useState("Locating...");
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const insets = useSafeAreaInsets();
+
+  const activeAlerts = useQuery(api.alerts.listActive) ?? [];
+  const alertCount = activeAlerts.length;
+
+  const translateY = useRef(new Animated.Value(DRAWER_HEIGHT)).current;
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
+
+  function openDrawer() {
+    setDrawerOpen(true);
+    Animated.parallel([
+      Animated.spring(translateY, {
+        toValue: 0,
+        useNativeDriver: true,
+        bounciness: 4,
+      }),
+      Animated.timing(backdropOpacity, {
+        toValue: 1,
+        duration: 250,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }
+
+  function closeDrawer() {
+    Animated.parallel([
+      Animated.timing(translateY, {
+        toValue: DRAWER_HEIGHT,
+        duration: 280,
+        useNativeDriver: true,
+      }),
+      Animated.timing(backdropOpacity, {
+        toValue: 0,
+        duration: 250,
+        useNativeDriver: true,
+      }),
+    ]).start(() => setDrawerOpen(false));
+  }
 
   useEffect(() => {
     (async () => {
       const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") { setLocationName("Location unavailable"); return; }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      if (status !== "granted") {
+        setLocationName("Location unavailable");
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+      });
       await updateLocationName(pos.coords.latitude, pos.coords.longitude);
-      mapRef.current?.animateToRegion({
-        latitude: pos.coords.latitude,
-        longitude: pos.coords.longitude,
-        latitudeDelta: 0.005,
-        longitudeDelta: 0.005,
-      }, 800);
+      mapRef.current?.animateToRegion(
+        {
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          latitudeDelta: 0.005,
+          longitudeDelta: 0.005,
+        },
+        800,
+      );
     })();
   }, []);
 
   async function updateLocationName(lat: number, lon: number) {
-    const results = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lon });
+    const results = await Location.reverseGeocodeAsync({
+      latitude: lat,
+      longitude: lon,
+    });
     if (results.length > 0) {
       const r = results[0];
-      setLocationName(r.name ?? r.street ?? r.district ?? r.city ?? "Unknown location");
+      setLocationName(
+        r.name ?? r.street ?? r.district ?? r.city ?? "Unknown location",
+      );
     }
   }
 
   async function zoomIn() {
     const camera = await mapRef.current?.getCamera();
     if (!camera) return;
-    mapRef.current?.animateCamera({ zoom: (camera.zoom ?? 15) + 1 }, { duration: 300 });
+    mapRef.current?.animateCamera(
+      { zoom: (camera.zoom ?? 15) + 1 },
+      { duration: 300 },
+    );
   }
 
   async function zoomOut() {
     const camera = await mapRef.current?.getCamera();
     if (!camera) return;
-    mapRef.current?.animateCamera({ zoom: (camera.zoom ?? 15) - 1 }, { duration: 300 });
+    mapRef.current?.animateCamera(
+      { zoom: (camera.zoom ?? 15) - 1 },
+      { duration: 300 },
+    );
   }
 
   async function goToMyLocation() {
@@ -62,17 +181,25 @@ export default function AlertsScreen() {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert("Permission denied", "Enable location access to use this feature.");
+        Alert.alert(
+          "Permission denied",
+          "Enable location access to use this feature.",
+        );
         return;
       }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+      });
       await updateLocationName(pos.coords.latitude, pos.coords.longitude);
-      mapRef.current?.animateToRegion({
-        latitude: pos.coords.latitude,
-        longitude: pos.coords.longitude,
-        latitudeDelta: 0.005,
-        longitudeDelta: 0.005,
-      }, 800);
+      mapRef.current?.animateToRegion(
+        {
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          latitudeDelta: 0.005,
+          longitudeDelta: 0.005,
+        },
+        800,
+      );
     } finally {
       setLocating(false);
     }
@@ -82,62 +209,179 @@ export default function AlertsScreen() {
     <View style={styles.root}>
       <StatusBar style="light" />
 
-      {/* Map background */}
       <MapView ref={mapRef} style={styles.mapBg} showsUserLocation />
 
       <View style={styles.overlay} pointerEvents="box-none">
-        {/* Header — needs touches, so override box-none */}
         <View style={[styles.header, { paddingTop: 12 + insets.top }]}>
           <TouchableOpacity style={styles.headerBtn}>
             <Ionicons name="arrow-back" size={24} color="#fff" />
           </TouchableOpacity>
-
           <Text style={styles.headerTitle}>Active Alerts</Text>
-
           <View style={styles.headerRight}>
             <TouchableOpacity style={styles.headerBtn}>
               <View>
                 <Ionicons name="notifications" size={24} color="#fff" />
-                <View style={styles.notifDot} />
               </View>
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Map overlay content */}
         <View style={styles.content} pointerEvents="box-none">
-          {/* Alert count banner */}
-          <TouchableOpacity style={styles.alertBanner} activeOpacity={0.85}>
+          <TouchableOpacity
+            style={styles.alertBanner}
+            activeOpacity={0.85}
+            onPress={openDrawer}
+          >
             <Text style={styles.alertBannerText}>
-              <Text style={styles.alertBannerBold}>3 </Text>
-              Emergency Case found. Click to show.
+              <Text style={styles.alertBannerBold}>{alertCount} </Text>
+              {alertCount === 1 ? "Emergency Case" : "Emergency Cases"} found.
+              Click to show.
             </Text>
           </TouchableOpacity>
 
-          {/* Current broadcast location card */}
-          <TouchableOpacity style={styles.locationCard} onPress={goToMyLocation} activeOpacity={0.7}>
+          <TouchableOpacity
+            style={styles.locationCard}
+            onPress={goToMyLocation}
+            activeOpacity={0.7}
+          >
             <View style={styles.locationTextGroup}>
-              <Text style={styles.locationLabel}>Current Broadcast Location</Text>
+              <Text style={styles.locationLabel}>
+                Current Broadcast Location
+              </Text>
               <Text style={styles.locationValue}>{locationName}</Text>
             </View>
-            <Ionicons name="location" size={22} color={locating ? "#aaa" : RED} />
+            <Ionicons
+              name="location"
+              size={22}
+              color={locating ? "#aaa" : RED}
+            />
           </TouchableOpacity>
 
-          {/* Zoom +/- buttons */}
           <View style={styles.zoomCard} pointerEvents="box-none">
-            <TouchableOpacity style={styles.zoomBtn} activeOpacity={0.7} onPress={zoomIn}>
+            <TouchableOpacity
+              style={styles.zoomBtn}
+              activeOpacity={0.7}
+              onPress={zoomIn}
+            >
               <Ionicons name="add" size={22} color={DARK} />
             </TouchableOpacity>
             <View style={styles.zoomSeparator} />
-            <TouchableOpacity style={styles.zoomBtn} activeOpacity={0.7} onPress={zoomOut}>
+            <TouchableOpacity
+              style={styles.zoomBtn}
+              activeOpacity={0.7}
+              onPress={zoomOut}
+            >
               <Ionicons name="remove" size={22} color={DARK} />
             </TouchableOpacity>
           </View>
         </View>
       </View>
+
+      {/* Bottom drawer */}
+      {drawerOpen && (
+        <>
+          <Animated.View
+            style={[styles.backdrop, { opacity: backdropOpacity }]}
+            pointerEvents="auto"
+          >
+            <Pressable style={StyleSheet.absoluteFill} onPress={closeDrawer} />
+          </Animated.View>
+
+          <Animated.View
+            style={[styles.drawer, { transform: [{ translateY }] }]}
+          >
+            <View style={styles.drawerHandle} />
+            <View style={styles.drawerHeader}>
+              <Text style={styles.drawerTitle}>Active Alerts</Text>
+              <View style={styles.drawerBadge}>
+                <Text style={styles.drawerBadgeText}>{alertCount}</Text>
+              </View>
+            </View>
+
+            {activeAlerts.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Ionicons
+                  name="checkmark-circle-outline"
+                  size={48}
+                  color="#ccc"
+                />
+                <Text style={styles.emptyText}>No active alerts nearby</Text>
+              </View>
+            ) : (
+              <FlatList
+                data={activeAlerts as ActiveAlert[]}
+                keyExtractor={(item) => item._id}
+                renderItem={({ item }) => <AlertCard item={item} />}
+                contentContainerStyle={styles.drawerList}
+                showsVerticalScrollIndicator={false}
+              />
+            )}
+          </Animated.View>
+        </>
+      )}
     </View>
   );
 }
+
+const cardStyles = StyleSheet.create({
+  card: {
+    backgroundColor: "#fff",
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 10,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  typeBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    alignSelf: "flex-start",
+    backgroundColor: RED,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    marginBottom: 8,
+  },
+  typeBadgeFall: {
+    backgroundColor: "#FF6B00",
+  },
+  typeBadgeText: {
+    color: "#fff",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  victimName: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: DARK,
+    marginBottom: 6,
+  },
+  meta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    marginBottom: 12,
+  },
+  metaText: {
+    fontSize: 12,
+    color: "#888",
+  },
+  respondBtn: {
+    backgroundColor: RED,
+    borderRadius: 8,
+    paddingVertical: 10,
+    alignItems: "center",
+  },
+  respondBtnText: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+});
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#E8E2D9" },
@@ -171,15 +415,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
   },
-  notifDot: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#F5C518",
-  },
 
   content: {
     flex: 1,
@@ -199,14 +434,8 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
   },
-  alertBannerText: {
-    color: "#fff",
-    fontSize: 14,
-  },
-  alertBannerBold: {
-    fontWeight: "bold",
-    fontSize: 14,
-  },
+  alertBannerText: { color: "#fff", fontSize: 14 },
+  alertBannerBold: { fontWeight: "bold", fontSize: 14 },
 
   locationCard: {
     backgroundColor: "#fff",
@@ -228,10 +457,7 @@ const styles = StyleSheet.create({
     color: DARK,
     marginBottom: 2,
   },
-  locationValue: {
-    fontSize: 13,
-    color: DARK,
-  },
+  locationValue: { fontSize: 13, color: DARK },
 
   zoomCard: {
     position: "absolute",
@@ -256,5 +482,73 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: "#E0E0E0",
     marginHorizontal: 6,
+  },
+
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.4)",
+  },
+
+  drawer: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: DRAWER_HEIGHT,
+    backgroundColor: "#F5F5F5",
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingBottom: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 10,
+  },
+  drawerHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#D0D0D0",
+    alignSelf: "center",
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  drawerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  drawerTitle: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: DARK,
+  },
+  drawerBadge: {
+    backgroundColor: RED,
+    borderRadius: 10,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  drawerBadgeText: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  drawerList: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+  },
+  emptyState: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+  },
+  emptyText: {
+    color: "#aaa",
+    fontSize: 15,
   },
 });
