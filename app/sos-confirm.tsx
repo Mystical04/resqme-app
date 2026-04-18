@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
+import { useSosTimer } from "@/context/sos-timer-context";
 import {
   Image,
   ScrollView,
@@ -13,7 +14,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const RED = "#DE2B2B";
-const TOTAL = 20;
 
 const CATEGORIES = [
   {
@@ -55,7 +55,8 @@ const CATEGORIES = [
 export default function SosConfirmScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [count, setCount] = useState(TOTAL);
+  const { sosTimer } = useSosTimer();
+  const [count, setCount] = useState<number>(sosTimer);
 
   useEffect(() => {
     if (count <= 0) {
@@ -63,7 +64,7 @@ export default function SosConfirmScreen() {
       router.back();
       return;
     }
-    const timer = setTimeout(() => setCount((c) => c - 1), 1000);
+    const timer = setTimeout(() => setCount((c: number) => c - 1), 1000);
     return () => clearTimeout(timer);
   }, [count]);
 
@@ -85,7 +86,7 @@ export default function SosConfirmScreen() {
           <Ionicons name="arrow-back" size={24} color="#fff" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Emergency</Text>
-        <Ionicons name="notifications" size={24} color="#fff" />
+        <View style={styles.headerSpacer} />
       </View>
 
       <ScrollView
@@ -98,7 +99,7 @@ export default function SosConfirmScreen() {
       >
         {/* Subtitle */}
         <Text style={styles.subtitle}>
-          You have 20 seconds to choose. If the timer hits zero, it
+          You have {sosTimer} seconds to choose. If the timer hits zero, it
           automatically broadcasts the SOS.
         </Text>
 
@@ -155,6 +156,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 16,
   },
+  headerSpacer: { width: 24 },
   headerTitle: {
     color: "#fff",
     fontSize: 20,
