@@ -65,8 +65,9 @@ function InitialLayout({ hasSeenOnboarding, rememberMe }: { hasSeenOnboarding: b
     }
 
     const inTabsGroup = segments[0] === '(tabs)';
+    const inRootModal = ['sos-confirm'].includes(segments[0] ?? '');
 
-    if (isSignedIn && !inTabsGroup) {
+    if (isSignedIn && !inTabsGroup && !inRootModal) {
       router.replace('/(tabs)');
     } else if (!isSignedIn && inTabsGroup) {
       // If the user was already inside the app (tabs), they've seen onboarding —
@@ -89,6 +90,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe }: { hasSeenOnboarding: b
         <Stack.Screen name="(auth)/verify-email"        options={{ headerShown: false }} />
         <Stack.Screen name="(auth)/verify-reset"        options={{ headerShown: false }} />
         <Stack.Screen name="modal"                      options={{ presentation: 'modal', title: 'Modal' }} />
+        <Stack.Screen name="sos-confirm"               options={{ presentation: 'fullScreenModal', headerShown: false }} />
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>
