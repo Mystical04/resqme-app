@@ -13,6 +13,21 @@ import { ConvexReactClient, useConvexAuth, useMutation } from 'convex/react';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { api } from '@/convex/_generated/api';
 import { SosTimerProvider } from '@/context/sos-timer-context';
+import { FallTimerProvider } from '@/context/fall-timer-context';
+import { FallDetectionProvider } from '@/context/fall-detection-context';
+import { FallDetectionAlert } from '@/components/fall-detection-alert';
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: false,
+    shouldShowBanner: false, // in-app modal handles foreground; OS handles background
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
 
 const convex = new ConvexReactClient(process.env.EXPO_PUBLIC_CONVEX_URL!);
 
@@ -93,6 +108,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe }: { hasSeenOnboarding: b
         <Stack.Screen name="modal"                      options={{ presentation: 'modal', title: 'Modal' }} />
         <Stack.Screen name="sos-confirm"               options={{ presentation: 'fullScreenModal', headerShown: false }} />
       </Stack>
+      <FallDetectionAlert />
       <StatusBar style="auto" />
     </ThemeProvider>
   );
@@ -137,6 +153,22 @@ export default function RootLayout() {
       });
   }, []);
 
+  // Set up Android notification channel + action category once on mount
+  useEffect(() => {
+    if (Platform.OS === 'android') {
+      Notifications.setNotificationChannelAsync('fall_detection', {
+        name: 'Fall Detection',
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 250, 250, 250],
+        lightColor: '#DE2B2B',
+      });
+    }
+    Notifications.setNotificationCategoryAsync('fall_detection', [
+      { identifier: 'yes', buttonTitle: 'Yes', options: { opensAppToForeground: true } },
+      { identifier: 'no',  buttonTitle: 'No',  options: { opensAppToForeground: false } },
+    ]);
+  }, []);
+
   return (
     <ClerkProvider
       publishableKey={process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!}
@@ -144,7 +176,11 @@ export default function RootLayout() {
     >
       <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
         <SosTimerProvider>
-          <InitialLayout hasSeenOnboarding={hasSeenOnboarding} rememberMe={rememberMe} />
+          <FallTimerProvider>
+            <FallDetectionProvider>
+              <InitialLayout hasSeenOnboarding={hasSeenOnboarding} rememberMe={rememberMe} />
+            </FallDetectionProvider>
+          </FallTimerProvider>
         </SosTimerProvider>
       </ConvexProviderWithClerk>
     </ClerkProvider>
