@@ -1,4 +1,4 @@
-import { useAuth, useSignIn, useSignUp } from "@clerk/clerk-expo";
+import { useSignIn, useSignUp } from "@clerk/clerk-expo";
 import { router } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import React, { useRef, useState } from "react";
@@ -67,7 +67,6 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   // --- Clerk hooks ---
-  const { isSignedIn } = useAuth();
   const { signIn, setActive: setSignInActive, isLoaded: signInLoaded } = useSignIn();
   const { signUp, isLoaded: signUpLoaded } = useSignUp();
 
@@ -118,7 +117,6 @@ export default function LoginPage() {
 
   // ─── Login handler ────────────────────────────────────────────────────────
   const handleLogin = async () => {
-    if (isSignedIn) { router.replace("/(tabs)"); return; }
     if (!signInLoaded || !signIn) return;
 
     const eErr = validateEmail(loginEmail);
@@ -129,17 +127,51 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      const result = await signIn.create({
+      let result = await signIn.create({
         identifier: loginEmail.trim(),
         password:   loginPassword,
       });
+
+      // Clerk sometimes returns needs_first_factor when the sign-in
+      // instance needs a two-step flow (create → attemptFirstFactor).
+      if (result.status === "needs_first_factor") {
+        result = await signIn.attemptFirstFactor({
+          strategy: "password",
+          password: loginPassword,
+        });
+      }
+
       if (result.status === "complete") {
         await setSignInActive({ session: result.createdSessionId });
         await SecureStore.setItemAsync("rememberMe", rememberMe ? "true" : "false");
         router.replace("/(tabs)");
+      } else if (result.status === "needs_second_factor") {
+        setEmailError("This account has two-factor authentication enabled. Please disable it or use a different account.");
+      } else {
+        setEmailError("Login could not be completed. Please try again.");
       }
-    } catch {
-      setEmailError("Wrong email or password. Please try again.");
+    } catch (err: unknown) {
+      // Clerk throws ClerkAPIResponseError with an errors[] array
+      const clerkErrors = (err as any)?.errors as Array<{ code: string; message: string }> | undefined;
+      if (clerkErrors?.length) {
+        const { code, message } = clerkErrors[0];
+        if (code === "form_password_incorrect") {
+          setEmailError("Wrong password. Please try again.");
+        } else if (code === "form_identifier_not_found") {
+          setEmailError("No account found with this email.");
+        } else if (code.includes("verif")) {
+          setEmailError("Please verify your email before logging in.");
+        } else {
+          setEmailError(message ?? "Login failed. Please try again.");
+        }
+      } else {
+        const msg = err instanceof Error ? err.message.toLowerCase() : "";
+        if (msg.includes("verif")) {
+          setEmailError("Please verify your email before logging in.");
+        } else {
+          setEmailError("Wrong email or password. Please try again.");
+        }
+      }
     } finally {
       setLoading(false);
     }
