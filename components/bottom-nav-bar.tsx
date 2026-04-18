@@ -1,4 +1,5 @@
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import { useRouter } from "expo-router";
 import React from "react";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -23,6 +24,7 @@ const TABS = [
 
 export function BottomNavBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const activeRouteName = state.routes[state.index]?.name;
 
   return (
@@ -63,7 +65,7 @@ export function BottomNavBar({ state, navigation }: BottomTabBarProps) {
       <View pointerEvents="box-none" style={styles.sosFab}>
         <TouchableOpacity
           style={styles.sosCircle}
-          onPress={() => alert("SOS pressed!")}
+          onPress={() => router.push("/sos-confirm")}
           activeOpacity={0.85}
         >
           <Image source={sosButtonIcon} style={styles.sosIcon} resizeMode="contain" />
