@@ -1,0 +1,242 @@
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import React, { useEffect, useState } from "react";
+import {
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+const RED = "#DE2B2B";
+const TOTAL = 20;
+
+const CATEGORIES = [
+  {
+    key: "medical",
+    title: "Medical Emergency",
+    description:
+      "Sudden illness, cardiac arrest, fainting, asthma attacks, or seizures.",
+    icon: require("@/assets/images/ambulance_icon.png"),
+  },
+  {
+    key: "physical",
+    title: "Physical Accident",
+    description:
+      "Vehicle/motorcycle crashes on campus, severe falls, or sports injuries.",
+    icon: require("@/assets/images/physical_icon.png"),
+  },
+  {
+    key: "security",
+    title: "Security Threat",
+    description:
+      "Harassment, assault, robbery, or a student feeling physically unsafe walking alone at night.",
+    icon: require("@/assets/images/security_icon.png"),
+  },
+  {
+    key: "fire_hazard",
+    title: "Fire Hazard",
+    description:
+      "Lab accidents, electrical fires, or chemical spills in the faculty buildings.",
+    icon: require("@/assets/images/fire_icon.png"),
+  },
+  {
+    key: "unsure",
+    title: "I Need Help / Unsure",
+    description: "A general distress signal.",
+    icon: require("@/assets/images/unsure_icon.png"),
+  },
+] as const;
+
+export default function SosConfirmScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [count, setCount] = useState(TOTAL);
+
+  useEffect(() => {
+    if (count <= 0) {
+      // TODO: broadcast SOS with no category selected
+      router.back();
+      return;
+    }
+    const timer = setTimeout(() => setCount((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [count]);
+
+  const handleSelect = (_category: string) => {
+    // TODO: broadcast SOS with selected category
+    router.back();
+  };
+
+  return (
+    <View style={styles.root}>
+      <StatusBar style="light" />
+
+      {/* Header */}
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
+          <Ionicons name="arrow-back" size={24} color="#fff" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Emergency</Text>
+        <Ionicons name="notifications" size={24} color="#fff" />
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + 24 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Subtitle */}
+        <Text style={styles.subtitle}>
+          You have 20 seconds to choose. If the timer hits zero, it
+          automatically broadcasts the SOS.
+        </Text>
+
+        {/* Available services + Timer row */}
+        <View style={styles.servicesRow}>
+          <Text style={styles.servicesLabel}>Available services</Text>
+          <Text style={styles.timerLabel}>Timer: {count}s</Text>
+        </View>
+
+        {/* Category cards */}
+        {CATEGORIES.map((cat) => (
+          <TouchableOpacity
+            key={cat.key}
+            style={styles.card}
+            onPress={() => handleSelect(cat.key)}
+            activeOpacity={0.7}
+          >
+            <Image
+              source={cat.icon}
+              style={styles.cardIcon}
+              resizeMode="contain"
+            />
+            <View style={styles.cardText}>
+              <Text style={styles.cardTitle}>{cat.title}</Text>
+              <Text style={styles.cardDesc}>{cat.description}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#aaa" />
+          </TouchableOpacity>
+        ))}
+
+        {/* Cancel SOS */}
+        <TouchableOpacity
+          style={styles.cancelBtn}
+          onPress={() => router.back()}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.cancelText}>Cancel SOS</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: "#FFEEEE",
+  },
+  header: {
+    backgroundColor: RED,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+  },
+  headerTitle: {
+    color: "#fff",
+    fontSize: 20,
+    fontWeight: "700",
+  },
+
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+  },
+  subtitle: {
+    fontSize: 14,
+    fontWeight: "300",
+    color: "#070707",
+    textAlign: "center",
+    marginBottom: 20,
+    lineHeight: 20,
+  },
+  servicesRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  servicesLabel: {
+    fontSize: 16,
+    fontWeight: "400",
+    color: "#070707",
+  },
+  timerLabel: {
+    fontSize: 16,
+    fontWeight: "400",
+    color: "#070707",
+  },
+  card: {
+    backgroundColor: "#fff",
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 10,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  cardIcon: {
+    width: 40,
+    height: 40,
+    marginRight: 14,
+  },
+  cardText: {
+    flex: 1,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#070707",
+    marginBottom: 2,
+  },
+  cardDesc: {
+    fontSize: 12,
+    fontWeight: "300",
+    color: "#070707",
+    lineHeight: 16,
+  },
+  cancelBtn: {
+    backgroundColor: RED,
+    borderRadius: 48,
+    height: 70,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 24,
+  },
+  cancelText: {
+    color: "#fff",
+    fontSize: 20,
+    fontWeight: "700",
+  },
+});
