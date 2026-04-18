@@ -8,6 +8,7 @@ import {
   Dimensions,
   FlatList,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -24,6 +25,17 @@ const DARK = "#070707";
 const SCREEN_HEIGHT = Dimensions.get("window").height;
 const DRAWER_HEIGHT = SCREEN_HEIGHT * 0.6;
 
+type AlertCategory = "medical" | "physical" | "security" | "fire_hazard" | "unsure";
+
+const FILTERS: { key: AlertCategory | "all"; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "medical", label: "Medical" },
+  { key: "physical", label: "Physical" },
+  { key: "security", label: "Security" },
+  { key: "fire_hazard", label: "Fire Hazard" },
+  { key: "unsure", label: "Unsure" },
+];
+
 function relativeTime(ts: number): string {
   const diff = Math.floor((Date.now() - ts) / 1000);
   if (diff < 60) return "Just now";
@@ -35,6 +47,7 @@ type ActiveAlert = {
   _id: string;
   victimName: string;
   type: "manual" | "fall_detected";
+  category?: AlertCategory;
   latitude: number;
   longitude: number;
   triggeredAt: number;
@@ -44,15 +57,24 @@ function AlertCard({ item }: { item: ActiveAlert }) {
   const isfall = item.type === "fall_detected";
   return (
     <View style={cardStyles.card}>
-      <View style={[cardStyles.typeBadge, isfall && cardStyles.typeBadgeFall]}>
-        <Ionicons
-          name={isfall ? "alert-circle" : "warning"}
-          size={14}
-          color="#fff"
-        />
-        <Text style={cardStyles.typeBadgeText}>
-          {isfall ? "Fall Detected" : "Manual SOS"}
-        </Text>
+      <View style={cardStyles.badgeRow}>
+        <View style={[cardStyles.typeBadge, isfall && cardStyles.typeBadgeFall]}>
+          <Ionicons
+            name={isfall ? "alert-circle" : "warning"}
+            size={14}
+            color="#fff"
+          />
+          <Text style={cardStyles.typeBadgeText}>
+            {isfall ? "Fall Detected" : "Manual SOS"}
+          </Text>
+        </View>
+        {item.category && (
+          <View style={cardStyles.categoryBadge}>
+            <Text style={cardStyles.categoryBadgeText}>
+              {FILTERS.find((f) => f.key === item.category)?.label ?? item.category}
+            </Text>
+          </View>
+        )}
       </View>
       <Text style={cardStyles.victimName}>{item.victimName}</Text>
       <View style={cardStyles.meta}>
@@ -82,9 +104,16 @@ export default function AlertsScreen() {
   const [locating, setLocating] = useState(false);
   const [locationName, setLocationName] = useState("Locating...");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [selectedFilter, setSelectedFilter] = useState<AlertCategory | "all">("all");
   const insets = useSafeAreaInsets();
 
   const activeAlerts = useQuery(api.alerts.listActive) ?? [];
+
+  const filteredAlerts =
+    selectedFilter === "all"
+      ? (activeAlerts as ActiveAlert[])
+      : (activeAlerts as ActiveAlert[]).filter((a) => a.category === selectedFilter);
+
   const alertCount = activeAlerts.length;
 
   const translateY = useRef(new Animated.Value(DRAWER_HEIGHT)).current;
@@ -298,7 +327,37 @@ export default function AlertsScreen() {
               </View>
             </View>
 
-            {activeAlerts.length === 0 ? (
+            {/* Filter chips */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.filterScroll}
+              contentContainerStyle={styles.filterRow}
+            >
+              {FILTERS.map((f) => {
+                const active = selectedFilter === f.key;
+                return (
+                  <TouchableOpacity
+                    key={f.key}
+                    style={[styles.filterChip, active && styles.filterChipActive]}
+                    activeOpacity={0.7}
+                    onPress={() => setSelectedFilter(f.key)}
+                  >
+                    <Text
+                      style={[
+                        styles.filterChipText,
+                        active && styles.filterChipTextActive,
+                      ]}
+                    >
+                      {f.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            <View style={styles.filterDivider} />
+
+            {filteredAlerts.length === 0 ? (
               <View style={styles.emptyState}>
                 <Ionicons
                   name="checkmark-circle-outline"
@@ -309,7 +368,7 @@ export default function AlertsScreen() {
               </View>
             ) : (
               <FlatList
-                data={activeAlerts as ActiveAlert[]}
+                data={filteredAlerts}
                 keyExtractor={(item) => item._id}
                 renderItem={({ item }) => <AlertCard item={item} />}
                 contentContainerStyle={styles.drawerList}
@@ -335,16 +394,20 @@ const cardStyles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
+  badgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 8,
+  },
   typeBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    alignSelf: "flex-start",
     backgroundColor: RED,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    marginBottom: 8,
   },
   typeBadgeFall: {
     backgroundColor: "#FF6B00",
@@ -353,6 +416,18 @@ const cardStyles = StyleSheet.create({
     color: "#fff",
     fontSize: 11,
     fontWeight: "700",
+  },
+  categoryBadge: {
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "#D0D0D0",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  categoryBadgeText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#555",
   },
   victimName: {
     fontSize: 15,
@@ -518,7 +593,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingTop: 10,
+    paddingBottom: 8,
     gap: 8,
   },
   drawerTitle: {
@@ -537,6 +613,44 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
   },
+
+  filterScroll: {
+    flexGrow: 0,
+  },
+  filterRow: {
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  filterChip: {
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#D0D0D0",
+    backgroundColor: "#fff",
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    marginRight: 8,
+  },
+  filterChipActive: {
+    backgroundColor: DARK,
+    borderColor: DARK,
+  },
+  filterChipText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#555",
+  },
+  filterChipTextActive: {
+    color: "#fff",
+  },
+  filterDivider: {
+    height: 1,
+    backgroundColor: "#E0E0E0",
+    marginHorizontal: 16,
+    marginBottom: 4,
+  },
+
   drawerList: {
     paddingHorizontal: 16,
     paddingBottom: 16,
