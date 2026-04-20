@@ -1,6 +1,7 @@
 import { useAuth } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
+import { useRouter } from "expo-router";
 import React from "react";
 import {
   Image,
@@ -53,6 +54,7 @@ const QUICK_ITEMS = [
 
 export default function HomeScreen() {
   const { signOut } = useAuth();
+  const router = useRouter();
   const convexUser = useQuery(api.users.getCurrentUser);
   const displayEmail = convexUser?.email ?? "User";
 
@@ -116,7 +118,11 @@ export default function HomeScreen() {
           <View style={styles.gridCard}>
             <View style={styles.menuGrid}>
               {QUICK_ITEMS.map((item) => (
-                <TouchableOpacity key={item.key} style={styles.menuItem}>
+                <TouchableOpacity
+                  key={item.key}
+                  style={styles.menuItem}
+                  onPress={() => item.key === "medid" ? router.push("/medical-id") : undefined}
+                >
                   <Image
                     source={item.icon}
                     style={styles.menuIcon}
