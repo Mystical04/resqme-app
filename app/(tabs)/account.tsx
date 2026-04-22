@@ -3,6 +3,7 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { useSosTimer, type TimerOption } from "@/context/sos-timer-context";
 import { useFallTimer } from "@/context/fall-timer-context";
 import { useFallDetection } from "@/context/fall-detection-context";
+import * as Contacts from "expo-contacts";
 import * as Notifications from "expo-notifications";
 import { api } from "@/convex/_generated/api";
 import { useAuth, useUser } from "@clerk/clerk-expo";
@@ -297,13 +298,32 @@ export default function AccountScreen() {
   const [responderDuty, setResponderDuty] = useState(true);
   const [contacts, setContacts] = useState(false);
 
+  async function handleContactsToggle(value: boolean) {
+    if (value) {
+      const { granted } = await Contacts.requestPermissionsAsync();
+      if (granted) {
+        setContacts(true);
+      } else {
+        Alert.alert(
+          "Permission Required",
+          "Contacts access is blocked. Please enable it in your device Settings.",
+          [{ text: "OK" }]
+        );
+      }
+    } else {
+      setContacts(false);
+    }
+  }
+
   const [pickerField, setPickerField] = useState<string | null>(null);
 
-  // If OS permission is revoked, force the toggle off.
-  // Don't set to true here — that's controlled by the user's stored preference.
+  // Sync toggles with actual OS permission state on mount.
   useEffect(() => {
     Notifications.getPermissionsAsync().then(({ granted }) => {
       if (!granted) setAppNotificationsEnabled(false);
+    });
+    Contacts.getPermissionsAsync().then(({ granted }) => {
+      setContacts(granted);
     });
   }, []);
 
@@ -524,7 +544,7 @@ export default function AccountScreen() {
         <ToggleRow
           label="Contacts"
           value={contacts}
-          onValueChange={setContacts}
+          onValueChange={handleContactsToggle}
         />
 
         {/* Security */}
