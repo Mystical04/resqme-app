@@ -4,7 +4,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { Ionicons } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
 import { useMutation, useQuery } from "convex/react";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -17,27 +17,55 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 const RED = "#DE2B2B";
 const CREAM = "#FFEDED";
 const DARK = "#070707";
 
+const EMOJI_OPTIONS = [
+  "👨‍👩‍👧‍👦","👨‍👩‍👦","👩‍👧‍👦","👪","🏠","🏢","🎓","⚽","🏋️","🥂",
+  "🎸","🎨","💼","🚑","🛡️","💪","🤝","❤️","🌟","🎯",
+  "🐶","🌳","🏖️","🎉","🔥","💡","🎵","🏥","🚗","✈️",
+];
+
 export default function ContactsScreen() {
+  const insets = useSafeAreaInsets();
+
+  // ── Emergency contacts ────────────────────────────────────────────────────
   const storedContacts = useQuery(api.emergencyContacts.list);
-  const addContact = useMutation(api.emergencyContacts.add);
+  const addContact    = useMutation(api.emergencyContacts.add);
   const removeContact = useMutation(api.emergencyContacts.remove);
 
-  const [permStatus, setPermStatus] = useState<string | null>(null);
+  const [permStatus, setPermStatus]     = useState<string | null>(null);
   const [phoneContacts, setPhoneContacts] = useState<Contacts.ExistingContact[]>([]);
-  const [modalVisible, setModalVisible] = useState(false);
-  const [search, setSearch] = useState("");
-  const [savingId, setSavingId] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const [pickerVisible, setPickerVisible] = useState(false);
+  const [search, setSearch]              = useState("");
+  const [savingId, setSavingId]          = useState<string | null>(null);
+  const [showAllContacts, setShowAllContacts] = useState(false);
+
+  // ── Communities ───────────────────────────────────────────────────────────
+  const communities      = useQuery(api.communities.list);
+  const createCommunity  = useMutation(api.communities.create);
+  const renameCommunity  = useMutation(api.communities.rename);
+  const removeCommunity  = useMutation(api.communities.remove);
+  const setMembers       = useMutation(api.communities.setMembers);
+
+  type CommunityModal = "create" | "edit" | null;
+  const [communityModal, setCommunityModal]   = useState<CommunityModal>(null);
+  const [editingId, setEditingId]             = useState<Id<"communities"> | null>(null);
+  const [communityName, setCommunityName]     = useState("");
+  const [communityEmoji, setCommunityEmoji]   = useState(EMOJI_OPTIONS[0]);
+  const [membersModalId, setMembersModalId]   = useState<Id<"communities"> | null>(null);
+  const [pendingMembers, setPendingMembers]   = useState<Set<Id<"emergencyContacts">>>(new Set());
+  const [showAllComm, setShowAllComm]         = useState(false);
+  const [savingCommunity, setSavingCommunity] = useState(false);
 
   useEffect(() => {
     Contacts.getPermissionsAsync().then(({ status }) => setPermStatus(status));
   }, []);
+
+  // ── Phone contact picker ──────────────────────────────────────────────────
 
   async function loadPhoneContacts() {
     try {
@@ -69,11 +97,11 @@ export default function ContactsScreen() {
       if (status !== "granted") return;
     }
     if (phoneContacts.length === 0) await loadPhoneContacts();
-    setModalVisible(true);
+    setPickerVisible(true);
   }
 
-  function closeModal() {
-    setModalVisible(false);
+  function closePicker() {
+    setPickerVisible(false);
     setSearch("");
   }
 
@@ -85,8 +113,7 @@ export default function ContactsScreen() {
   async function handleAdd(contact: Contacts.ExistingContact) {
     const phone = contact.phoneNumbers?.[0]?.number ?? "";
     if (!phone) return;
-    const uid = contact.id;
-    setSavingId(uid);
+    setSavingId(contact.id);
     try {
       await addContact({
         name:           contact.name ?? "Unknown",
@@ -104,20 +131,99 @@ export default function ContactsScreen() {
       `Remove ${name} from your emergency contacts?`,
       [
         { text: "Cancel", style: "cancel" },
-        {
-          text: "Remove",
-          style: "destructive",
-          onPress: () => removeContact({ id: docId }),
-        },
+        { text: "Remove", style: "destructive", onPress: () => removeContact({ id: docId }) },
       ]
     );
   }
 
-  const loading = storedContacts === undefined;
-  const displayedContacts = showAll
+  // ── Community CRUD ────────────────────────────────────────────────────────
+
+  function openCreateCommunity() {
+    setCommunityName("");
+    setCommunityEmoji(EMOJI_OPTIONS[0]);
+    setEditingId(null);
+    setCommunityModal("create");
+  }
+
+  function openEditCommunity(id: Id<"communities">, name: string, emoji: string) {
+    setCommunityName(name);
+    setCommunityEmoji(emoji);
+    setEditingId(id);
+    setCommunityModal("edit");
+  }
+
+  function closeCommunityModal() {
+    setCommunityModal(null);
+    setEditingId(null);
+  }
+
+  async function handleSaveCommunity() {
+    const name = communityName.trim();
+    if (!name) return;
+    setSavingCommunity(true);
+    try {
+      if (communityModal === "create") {
+        await createCommunity({ name, emoji: communityEmoji });
+      } else if (communityModal === "edit" && editingId) {
+        await renameCommunity({ id: editingId, name, emoji: communityEmoji });
+      }
+      closeCommunityModal();
+    } finally {
+      setSavingCommunity(false);
+    }
+  }
+
+  function handleCommunityCardPress(id: Id<"communities">, name: string, emoji: string) {
+    const community = (communities ?? []).find((c) => c._id === id);
+    Alert.alert(name, undefined, [
+      {
+        text: "Manage Members",
+        onPress: () => {
+          setPendingMembers(new Set(community?.memberIds ?? []));
+          setMembersModalId(id);
+        },
+      },
+      { text: "Rename", onPress: () => openEditCommunity(id, name, emoji) },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () =>
+          Alert.alert("Delete Group", `Delete "${name}"? This cannot be undone.`, [
+            { text: "Cancel", style: "cancel" },
+            { text: "Delete", style: "destructive", onPress: () => removeCommunity({ id }) },
+          ]),
+      },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  }
+
+  async function handleSaveMembers() {
+    if (!membersModalId) return;
+    setSavingCommunity(true);
+    try {
+      await setMembers({ id: membersModalId, memberIds: Array.from(pendingMembers) });
+      setMembersModalId(null);
+    } finally {
+      setSavingCommunity(false);
+    }
+  }
+
+  function toggleMember(id: Id<"emergencyContacts">) {
+    setPendingMembers((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  // ── Derived state ─────────────────────────────────────────────────────────
+
+  const loadingContacts = storedContacts === undefined;
+  const displayedContacts = showAllContacts
     ? (storedContacts ?? [])
     : (storedContacts ?? []).slice(0, 3);
-  const hasMore = (storedContacts?.length ?? 0) > 3;
+  const hasMoreContacts = (storedContacts?.length ?? 0) > 3;
 
   const filteredPhone = search
     ? phoneContacts.filter(
@@ -126,6 +232,25 @@ export default function ContactsScreen() {
           c.phoneNumbers?.some((p) => p.number?.includes(search))
       )
     : phoneContacts;
+
+  const displayedCommunities = showAllComm
+    ? (communities ?? [])
+    : (communities ?? []).slice(0, 4);
+  const hasMoreCommunities = (communities?.length ?? 0) > 4;
+
+  // contactId → group name for contacts already in another group
+  const lockedContacts = useMemo(() => {
+    const map = new Map<Id<"emergencyContacts">, string>();
+    for (const c of communities ?? []) {
+      if (c._id === membersModalId) continue;
+      for (const mid of c.memberIds) {
+        map.set(mid, c.name);
+      }
+    }
+    return map;
+  }, [communities, membersModalId]);
+
+  // ── Render ────────────────────────────────────────────────────────────────
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -154,17 +279,17 @@ export default function ContactsScreen() {
             <TouchableOpacity style={styles.addCircle} onPress={openPicker}>
               <Ionicons name="add" size={14} color="#fff" />
             </TouchableOpacity>
-            {hasMore && (
-              <TouchableOpacity onPress={() => setShowAll((v) => !v)}>
+            {hasMoreContacts && (
+              <TouchableOpacity onPress={() => setShowAllContacts((v) => !v)}>
                 <Text style={styles.viewAll}>
-                  {showAll ? "Show Less" : "View All"}
+                  {showAllContacts ? "Show Less" : "View All"}
                 </Text>
               </TouchableOpacity>
             )}
           </View>
         </View>
 
-        {loading ? (
+        {loadingContacts ? (
           <ActivityIndicator color={RED} style={{ marginVertical: 20 }} />
         ) : (storedContacts?.length ?? 0) === 0 ? (
           <View style={styles.emptyState}>
@@ -186,32 +311,52 @@ export default function ContactsScreen() {
 
         {/* ── My Communities ──────────────────────────────────────── */}
         <View style={[styles.sectionRow, { marginTop: 28 }]}>
+          <Text style={styles.sectionLabel}>My Communities</Text>
           <View style={styles.rowRight}>
-            <Text style={styles.sectionLabel}>My Communities</Text>
-            <TouchableOpacity style={styles.addCircle}>
+            <TouchableOpacity style={styles.addCircle} onPress={openCreateCommunity}>
               <Ionicons name="add" size={14} color="#fff" />
             </TouchableOpacity>
+            {hasMoreCommunities && (
+              <TouchableOpacity onPress={() => setShowAllComm((v) => !v)}>
+                <Text style={styles.viewAll}>
+                  {showAllComm ? "Show Less" : "View All"}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
-          <Text style={styles.viewAll}>View All</Text>
         </View>
 
-        <View style={styles.communityGrid}>
-          <CommunityCard emoji="👨‍👩‍👧‍👦" name="Family" count={5} />
-          <CommunityCard emoji="🥂" name="BFF" count={2} />
-        </View>
+        {communities === undefined ? (
+          <ActivityIndicator color={RED} style={{ marginVertical: 20 }} />
+        ) : communities.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Ionicons name="people-outline" size={40} color="rgba(3,2,2,0.15)" />
+            <Text style={styles.emptyText}>
+              No groups yet.{"\n"}Tap + to create your first group.
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.communityGrid}>
+            {displayedCommunities.map((c) => (
+              <CommunityCard
+                key={c._id}
+                emoji={c.emoji}
+                name={c.name}
+                count={c.memberIds.length}
+                onPress={() => handleCommunityCardPress(c._id, c.name, c.emoji)}
+              />
+            ))}
+          </View>
+        )}
 
         <View style={{ height: 24 }} />
       </ScrollView>
 
       {/* ── Phone contacts picker modal ──────────────────────────── */}
-      <Modal
-        visible={modalVisible}
-        animationType="slide"
-        onRequestClose={closeModal}
-      >
-        <SafeAreaView style={styles.modalSafe} edges={["top"]}>
+      <Modal visible={pickerVisible} animationType="slide" onRequestClose={closePicker}>
+        <View style={[styles.modalSafe, { paddingTop: insets.top }]}>
           <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={closeModal}>
+            <TouchableOpacity onPress={closePicker}>
               <Ionicons name="close" size={24} color={DARK} />
             </TouchableOpacity>
             <Text style={styles.modalTitle}>Add Emergency Contact</Text>
@@ -263,7 +408,136 @@ export default function ContactsScreen() {
               }}
             />
           )}
-        </SafeAreaView>
+        </View>
+      </Modal>
+
+      {/* ── Create / Rename community modal ─────────────────────── */}
+      <Modal
+        visible={communityModal !== null}
+        animationType="slide"
+        onRequestClose={closeCommunityModal}
+      >
+        <View style={[styles.modalSafe, { paddingTop: insets.top }]}>
+          <View style={styles.modalHeader}>
+            <TouchableOpacity onPress={closeCommunityModal}>
+              <Ionicons name="close" size={24} color={DARK} />
+            </TouchableOpacity>
+            <Text style={styles.modalTitle}>
+              {communityModal === "create" ? "New Group" : "Rename Group"}
+            </Text>
+            <TouchableOpacity onPress={handleSaveCommunity} disabled={!communityName.trim() || savingCommunity}>
+              {savingCommunity ? (
+                <ActivityIndicator size="small" color={RED} />
+              ) : (
+                <Text style={[styles.saveBtn, !communityName.trim() && styles.saveBtnDisabled]}>
+                  Save
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.communityFormContent} keyboardShouldPersistTaps="handled">
+            <Text style={styles.formLabel}>Group Name</Text>
+            <TextInput
+              style={styles.nameInput}
+              value={communityName}
+              onChangeText={setCommunityName}
+              placeholder="e.g. Family, BFF, Workmates…"
+              placeholderTextColor="rgba(3,2,2,0.3)"
+              maxLength={50}
+              autoFocus
+            />
+
+            <Text style={[styles.formLabel, { marginTop: 24 }]}>Choose Emoji</Text>
+            <View style={styles.emojiGrid}>
+              {EMOJI_OPTIONS.map((em) => (
+                <TouchableOpacity
+                  key={em}
+                  style={[
+                    styles.emojiCell,
+                    communityEmoji === em && styles.emojiCellSelected,
+                  ]}
+                  onPress={() => setCommunityEmoji(em)}
+                >
+                  <Text style={styles.emojiOption}>{em}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </ScrollView>
+        </View>
+      </Modal>
+
+      {/* ── Manage members modal ─────────────────────────────────── */}
+      <Modal
+        visible={membersModalId !== null}
+        animationType="slide"
+        onRequestClose={() => setMembersModalId(null)}
+      >
+        <View style={[styles.modalSafe, { paddingTop: insets.top }]}>
+          <View style={styles.modalHeader}>
+            <TouchableOpacity onPress={() => setMembersModalId(null)}>
+              <Ionicons name="close" size={24} color={DARK} />
+            </TouchableOpacity>
+            <Text style={styles.modalTitle}>Manage Members</Text>
+            <TouchableOpacity onPress={handleSaveMembers} disabled={savingCommunity}>
+              {savingCommunity ? (
+                <ActivityIndicator size="small" color={RED} />
+              ) : (
+                <Text style={styles.saveBtn}>Save</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+
+          {(storedContacts?.length ?? 0) === 0 ? (
+            <View style={styles.emptyState}>
+              <Ionicons name="person-add-outline" size={40} color="rgba(3,2,2,0.15)" />
+              <Text style={styles.emptyText}>
+                Add emergency contacts first before creating a group.
+              </Text>
+            </View>
+          ) : (
+            <FlatList
+              data={storedContacts ?? []}
+              keyExtractor={(item) => item._id}
+              contentContainerStyle={styles.modalList}
+              renderItem={({ item }) => {
+                const selected = pendingMembers.has(item._id);
+                const lockedIn = lockedContacts.get(item._id);
+                return (
+                  <TouchableOpacity
+                    style={[styles.memberRow, lockedIn ? styles.memberRowLocked : null]}
+                    onPress={() => !lockedIn && toggleMember(item._id)}
+                    activeOpacity={lockedIn ? 1 : 0.7}
+                  >
+                    <Ionicons
+                      name="person-circle-outline"
+                      size={42}
+                      color={lockedIn ? "rgba(3,2,2,0.1)" : "rgba(3,2,2,0.2)"}
+                      style={styles.cardAvatar}
+                    />
+                    <View style={styles.cardInfo}>
+                      <Text style={[styles.contactName, lockedIn && styles.lockedText]} numberOfLines={1}>
+                        {item.name}
+                      </Text>
+                      <Text style={styles.contactPhone} numberOfLines={1}>
+                        {lockedIn ? `In "${lockedIn}"` : item.phoneNumber}
+                      </Text>
+                    </View>
+                    {lockedIn ? (
+                      <Ionicons name="lock-closed" size={18} color="rgba(3,2,2,0.2)" />
+                    ) : (
+                      <Ionicons
+                        name={selected ? "checkbox" : "square-outline"}
+                        size={24}
+                        color={selected ? RED : "rgba(3,2,2,0.25)"}
+                      />
+                    )}
+                  </TouchableOpacity>
+                );
+              }}
+            />
+          )}
+        </View>
       </Modal>
     </SafeAreaView>
   );
@@ -282,19 +556,10 @@ function ContactCard({
 }) {
   return (
     <View style={styles.card}>
-      <Ionicons
-        name="person-circle-outline"
-        size={44}
-        color={RED}
-        style={styles.cardAvatar}
-      />
+      <Ionicons name="person-circle-outline" size={44} color={RED} style={styles.cardAvatar} />
       <View style={styles.cardInfo}>
-        <Text style={styles.contactName} numberOfLines={1}>
-          {name}
-        </Text>
-        <Text style={styles.contactPhone} numberOfLines={1}>
-          {phone}
-        </Text>
+        <Text style={styles.contactName} numberOfLines={1}>{name}</Text>
+        <Text style={styles.contactPhone} numberOfLines={1}>{phone}</Text>
       </View>
       <TouchableOpacity onPress={onRemove} style={styles.removeBtn} hitSlop={8}>
         <Ionicons name="trash-outline" size={18} color="rgba(3,2,2,0.3)" />
@@ -329,12 +594,8 @@ function PhoneContactRow({
         style={styles.cardAvatar}
       />
       <View style={styles.cardInfo}>
-        <Text style={styles.contactName} numberOfLines={1}>
-          {contact.name ?? "Unknown"}
-        </Text>
-        <Text style={styles.contactPhone} numberOfLines={1}>
-          {phone}
-        </Text>
+        <Text style={styles.contactName} numberOfLines={1}>{contact.name ?? "Unknown"}</Text>
+        <Text style={styles.contactPhone} numberOfLines={1}>{phone}</Text>
       </View>
       {loading ? (
         <ActivityIndicator size="small" color={RED} />
@@ -351,26 +612,22 @@ function CommunityCard({
   emoji,
   name,
   count,
+  onPress,
 }: {
   emoji: string;
   name: string;
   count: number;
+  onPress: () => void;
 }) {
   return (
-    <View style={styles.communityCard}>
+    <TouchableOpacity style={styles.communityCard} onPress={onPress} activeOpacity={0.75}>
       <Text style={styles.communityEmoji}>{emoji}</Text>
-      <Text style={styles.communityName}>{name}</Text>
+      <Text style={styles.communityName} numberOfLines={1}>{name}</Text>
       <View style={styles.communityFooter}>
-        <Ionicons name="people-outline" size={18} color={DARK} />
-        <Ionicons
-          name="people-outline"
-          size={16}
-          color={DARK}
-          style={{ marginLeft: -5 }}
-        />
-        <Text style={styles.communityCount}>+ {count}</Text>
+        <Ionicons name="people-outline" size={16} color={DARK} />
+        <Text style={styles.communityCount}>{count} member{count !== 1 ? "s" : ""}</Text>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 }
 
@@ -393,12 +650,7 @@ const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: CREAM },
   scrollContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16 },
 
-  pageTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: DARK,
-    marginBottom: 20,
-  },
+  pageTitle: { fontSize: 24, fontWeight: "bold", color: DARK, marginBottom: 20 },
 
   sectionRow: {
     flexDirection: "row",
@@ -418,7 +670,6 @@ const styles = StyleSheet.create({
   },
   viewAll: { fontSize: 16, color: DARK },
 
-  // Saved contact card
   card: {
     backgroundColor: "#fff",
     borderRadius: 10,
@@ -434,35 +685,24 @@ const styles = StyleSheet.create({
   contactPhone: { fontSize: 14, color: "rgba(3,2,2,0.5)", marginTop: 2 },
   removeBtn: { padding: 6 },
 
-  // Empty / loading states
-  emptyState: {
-    alignItems: "center",
-    paddingVertical: 36,
-    gap: 10,
-  },
-  emptyText: {
-    fontSize: 14,
-    color: "rgba(3,2,2,0.4)",
-    textAlign: "center",
-    lineHeight: 21,
-  },
+  emptyState: { alignItems: "center", paddingVertical: 36, gap: 10 },
+  emptyText: { fontSize: 14, color: "rgba(3,2,2,0.4)", textAlign: "center", lineHeight: 21 },
 
-  // Community cards
-  communityGrid: { flexDirection: "row", gap: 8 },
+  communityGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   communityCard: {
-    flex: 1,
+    width: "48%",
     backgroundColor: "#fff",
     borderRadius: 10,
     padding: 14,
-    minHeight: 154,
+    minHeight: 120,
     justifyContent: "space-between",
   },
   communityEmoji: { fontSize: 28 },
-  communityName: { fontSize: 16, color: DARK },
-  communityFooter: { flexDirection: "row", alignItems: "center" },
-  communityCount: { fontSize: 14, color: DARK, marginLeft: 6 },
+  communityName: { fontSize: 16, color: DARK, marginTop: 6 },
+  communityFooter: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 8 },
+  communityCount: { fontSize: 13, color: "rgba(3,2,2,0.5)" },
 
-  // Modal
+  // Shared modal container
   modalSafe: { flex: 1, backgroundColor: "#fff" },
   modalHeader: {
     flexDirection: "row",
@@ -474,6 +714,9 @@ const styles = StyleSheet.create({
     borderBottomColor: "#eee",
   },
   modalTitle: { fontSize: 16, fontWeight: "bold", color: DARK },
+  saveBtn: { fontSize: 16, fontWeight: "600", color: RED },
+  saveBtnDisabled: { color: "rgba(3,2,2,0.25)" },
+
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -488,7 +731,6 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 15, color: DARK },
   modalList: { paddingHorizontal: 16, paddingBottom: 32 },
 
-  // Phone contact row (inside modal)
   phoneRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -496,4 +738,37 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#f0f0f0",
   },
+
+  memberRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#f0f0f0",
+  },
+  memberRowLocked: { opacity: 0.5 },
+  lockedText: { color: "rgba(3,2,2,0.35)" },
+
+  // Community create/edit form
+  communityFormContent: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 40 },
+  formLabel: { fontSize: 13, fontWeight: "600", color: "rgba(3,2,2,0.5)", marginBottom: 8, textTransform: "uppercase", letterSpacing: 0.5 },
+  nameInput: {
+    backgroundColor: "#f2f2f2",
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: DARK,
+  },
+  emojiGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  emojiCell: {
+    width: 52,
+    height: 52,
+    borderRadius: 12,
+    backgroundColor: "#f2f2f2",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emojiCellSelected: { backgroundColor: "#FFD6D6", borderWidth: 2, borderColor: RED },
+  emojiOption: { fontSize: 26 },
 });
