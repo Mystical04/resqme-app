@@ -1,6 +1,20 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 
+const VALID_BLOOD_TYPES = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+const MAX_FIELD_CHARS = 300;
+const MAX_NOTES_CHARS = 250;
+
+// Strip control characters (null bytes, unprintable ASCII) except tab/newline.
+function sanitize(value: string | undefined, maxChars: number): string | undefined {
+  if (value === undefined) return undefined;
+  const cleaned = value
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
+    .trim();
+  return cleaned.slice(0, maxChars) || undefined;
+}
+
+
 export const getMedicalProfile = query({
   args: {},
   handler: async (ctx) => {
@@ -34,6 +48,24 @@ export const upsertMedicalProfile = mutation({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Not authenticated.");
 
+    // Validate blood type against allowed enum.
+    if (args.bloodType !== undefined && !VALID_BLOOD_TYPES.includes(args.bloodType)) {
+      throw new Error("Invalid blood type.");
+    }
+
+    const notes = sanitize(args.emergencyMedicalNotes, MAX_NOTES_CHARS);
+    if (notes && notes.length > MAX_NOTES_CHARS) {
+      throw new Error(`Emergency medical notes must not exceed ${MAX_NOTES_CHARS} characters.`);
+    }
+
+    const sanitized = {
+      bloodType:             args.bloodType,
+      allergy:               sanitize(args.allergy, MAX_FIELD_CHARS),
+      medicalCondition:      sanitize(args.medicalCondition, MAX_FIELD_CHARS),
+      currentMedications:    sanitize(args.currentMedications, MAX_FIELD_CHARS),
+      emergencyMedicalNotes: notes,
+    };
+
     const user = await ctx.db
       .query("users")
       .withIndex("by_tokenIdentifier", (q) =>
@@ -48,9 +80,9 @@ export const upsertMedicalProfile = mutation({
       .unique();
 
     if (existing) {
-      await ctx.db.patch(existing._id, args);
+      await ctx.db.patch(existing._id, sanitized);
     } else {
-      await ctx.db.insert("medicalProfiles", { userId: user._id, ...args });
+      await ctx.db.insert("medicalProfiles", { userId: user._id, ...sanitized });
     }
   },
 });
