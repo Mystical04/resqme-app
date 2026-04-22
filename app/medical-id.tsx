@@ -23,6 +23,7 @@ const CREAM = "#FFEDED";
 const DARK = "#070707";
 
 const BLOOD_TYPES = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+const MAX_NOTES_CHARS = 250;
 
 export default function MedicalIdScreen() {
   const router = useRouter();
@@ -36,6 +37,14 @@ export default function MedicalIdScreen() {
   const [emergencyMedicalNotes, setEmergencyMedicalNotes] = useState("");
   const [bloodTypeModalVisible, setBloodTypeModalVisible] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  function handleNotesChange(text: string) {
+    if (text.length > MAX_NOTES_CHARS) {
+      setEmergencyMedicalNotes(text.slice(0, MAX_NOTES_CHARS));
+    } else {
+      setEmergencyMedicalNotes(text);
+    }
+  }
 
   useEffect(() => {
     if (!profile) return;
@@ -145,7 +154,7 @@ export default function MedicalIdScreen() {
           <TextInput
             style={[styles.input, styles.textarea]}
             value={emergencyMedicalNotes}
-            onChangeText={setEmergencyMedicalNotes}
+            onChangeText={handleNotesChange}
             placeholder={loading ? "Loading..." : "Enter medical notes (optional)"}
             placeholderTextColor="rgba(3,2,2,0.3)"
             multiline
@@ -153,6 +162,16 @@ export default function MedicalIdScreen() {
             textAlignVertical="top"
             editable={!loading}
           />
+          <Text style={[
+            styles.wordCount,
+            emergencyMedicalNotes.length >= MAX_NOTES_CHARS
+              ? { color: RED }
+              : emergencyMedicalNotes.length >= 220
+              ? { color: "#E5A000" }
+              : null,
+          ]}>
+            {emergencyMedicalNotes.length} / {MAX_NOTES_CHARS}
+          </Text>
         </View>
 
         <TouchableOpacity
@@ -266,6 +285,7 @@ const styles = StyleSheet.create({
     color: DARK,
   },
   textarea: { height: 90, textAlignVertical: "top" },
+  wordCount: { fontSize: 12, textAlign: "right", marginTop: 4, color: "rgba(3,2,2,0.4)" },
 
   saveBtn: {
     backgroundColor: RED,
