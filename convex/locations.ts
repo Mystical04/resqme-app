@@ -1,0 +1,91 @@
+import { mutation, query } from "./_generated/server";
+import { v } from "convex/values";
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * (Math.PI / 180);
+  const dLon = (lon2 - lon1) * (Math.PI / 180);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * (Math.PI / 180)) *
+      Math.cos(lat2 * (Math.PI / 180)) *
+      Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export const upsert = mutation({
+  args: {
+    latitude:  v.number(),
+    longitude: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier),
+      )
+      .unique();
+    if (!user) throw new Error("User not found.");
+
+    const existing = await ctx.db
+      .query("locations")
+      .withIndex("by_userId", (q) => q.eq("userId", user._id))
+      .unique();
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        latitude:  args.latitude,
+        longitude: args.longitude,
+        updatedAt: Date.now(),
+      });
+    } else {
+      await ctx.db.insert("locations", {
+        userId:    user._id,
+        latitude:  args.latitude,
+        longitude: args.longitude,
+        updatedAt: Date.now(),
+      });
+    }
+  },
+});
+
+export const getNearby = query({
+  args: {
+    latitude:  v.number(),
+    longitude: v.number(),
+    radiusKm:  v.number(),
+  },
+  handler: async (ctx, { latitude, longitude, radiusKm }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return [];
+
+    const me = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier),
+      )
+      .unique();
+
+    const allLocations = await ctx.db.query("locations").take(200);
+    const staleThreshold = Date.now() - 5 * 60 * 1000;
+
+    const results: { userId: string; name: string; distanceKm: number }[] = [];
+
+    for (const loc of allLocations) {
+      if (me && loc.userId === me._id) continue;
+      if (loc.updatedAt < staleThreshold) continue;
+
+      const dist = haversineKm(latitude, longitude, loc.latitude, loc.longitude);
+      if (dist > radiusKm) continue;
+
+      const user = await ctx.db.get(loc.userId);
+      if (!user) continue;
+
+      results.push({ userId: loc.userId, name: user.name, distanceKm: dist });
+    }
+
+    return results.sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 20);
+  },
+});
