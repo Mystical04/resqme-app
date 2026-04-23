@@ -1,8 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
+import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useSosTimer } from "@/context/sos-timer-context";
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
 import {
   Image,
   ScrollView,
@@ -52,26 +55,59 @@ const CATEGORIES = [
   },
 ] as const;
 
+type CategoryKey = (typeof CATEGORIES)[number]["key"];
+
 export default function SosConfirmScreen() {
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const router    = useRouter();
+  const insets    = useSafeAreaInsets();
   const { sosTimer } = useSosTimer();
   const [count, setCount] = useState<number>(sosTimer);
 
+  const createAlert = useMutation(api.alerts.create);
+
+  // Stable ref so the useEffect doesn't need createAlert/router in its deps
+  const broadcastRef = useRef<(category?: CategoryKey) => Promise<void>>(async () => {});
+  broadcastRef.current = async (category?: CategoryKey) => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      const pos = status === "granted"
+        ? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })
+        : null;
+      const alertId = await createAlert({
+        type:      "manual",
+        category,
+        latitude:  pos?.coords.latitude  ?? 0,
+        longitude: pos?.coords.longitude ?? 0,
+      });
+      // pathname typed via cast — Expo Router typed routes regenerate on next `expo start`
+      router.replace({
+        pathname: "/sos-broadcast" as any,
+        params: { alertId, ...(category ? { category } : {}) },
+      });
+    } catch {
+      router.back();
+    }
+  };
+
+  const hasFiredRef = useRef(false);
+
   useEffect(() => {
     if (count <= 0) {
-      // TODO: broadcast SOS with no category selected
-      router.back();
+      if (!hasFiredRef.current) {
+        hasFiredRef.current = true;
+        broadcastRef.current(undefined);
+      }
       return;
     }
-    const timer = setTimeout(() => setCount((c: number) => c - 1), 1000);
+    const timer = setTimeout(() => setCount((c) => c - 1), 1000);
     return () => clearTimeout(timer);
   }, [count]);
 
-  const handleSelect = (_category: string) => {
-    // TODO: broadcast SOS with selected category
-    router.back();
-  };
+  const handleSelect = useCallback((category: CategoryKey) => {
+    if (hasFiredRef.current) return;
+    hasFiredRef.current = true;
+    broadcastRef.current(category);
+  }, []);
 
   return (
     <View style={styles.root}>
