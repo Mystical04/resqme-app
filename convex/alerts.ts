@@ -1,9 +1,18 @@
-import { query } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
+import { v } from "convex/values";
 
-/**
- * Returns all active alerts, joined with the victim's display name.
- * Capped at 50 — active alerts should never grow unbounded in practice.
- */
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * (Math.PI / 180);
+  const dLon = (lon2 - lon1) * (Math.PI / 180);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * (Math.PI / 180)) *
+      Math.cos(lat2 * (Math.PI / 180)) *
+      Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 export const listActive = query({
   args: {},
   handler: async (ctx) => {
@@ -22,5 +31,161 @@ export const listActive = query({
         };
       }),
     );
+  },
+});
+
+export const create = mutation({
+  args: {
+    type: v.union(v.literal("manual"), v.literal("fall_detected")),
+    category: v.optional(
+      v.union(
+        v.literal("medical"),
+        v.literal("physical"),
+        v.literal("security"),
+        v.literal("fire_hazard"),
+        v.literal("unsure"),
+      ),
+    ),
+    latitude:  v.number(),
+    longitude: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier),
+      )
+      .unique();
+    if (!user) throw new Error("User not found.");
+
+    // Cancel any existing active alert for this user
+    const recent = await ctx.db
+      .query("alerts")
+      .withIndex("by_victimId", (q) => q.eq("victimId", user._id))
+      .take(10);
+    for (const a of recent) {
+      if (a.status === "active") {
+        await ctx.db.patch(a._id, { status: "cancelled", cancelledAt: Date.now() });
+      }
+    }
+
+    return await ctx.db.insert("alerts", {
+      victimId:    user._id,
+      type:        args.type,
+      category:    args.category,
+      status:      "active",
+      latitude:    args.latitude,
+      longitude:   args.longitude,
+      triggeredAt: Date.now(),
+    });
+  },
+});
+
+export const cancel = mutation({
+  args: { id: v.id("alerts") },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier),
+      )
+      .unique();
+    if (!user) throw new Error("User not found.");
+
+    const alert = await ctx.db.get(args.id);
+    if (!alert || alert.victimId !== user._id) throw new Error("Not authorized.");
+    if (alert.status !== "active") return;
+
+    await ctx.db.patch(args.id, { status: "cancelled", cancelledAt: Date.now() });
+  },
+});
+
+// Returns all non-declined responders for a given alert, with name + distance from victim.
+export const getResponders = query({
+  args: { alertId: v.id("alerts") },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return [];
+
+    const alert = await ctx.db.get(args.alertId);
+    if (!alert) return [];
+
+    const responses = await ctx.db
+      .query("alertResponses")
+      .withIndex("by_alertId", (q) => q.eq("alertId", args.alertId))
+      .take(50);
+
+    const results: { responderId: string; name: string; status: string; distanceKm: number | null }[] = [];
+    for (const resp of responses) {
+      if (resp.status === "declined") continue;
+      const user = await ctx.db.get(resp.responderId);
+      if (!user) continue;
+      const loc = await ctx.db
+        .query("locations")
+        .withIndex("by_userId", (q) => q.eq("userId", resp.responderId))
+        .unique();
+      const distanceKm = loc
+        ? haversineKm(alert.latitude, alert.longitude, loc.latitude, loc.longitude)
+        : null;
+      results.push({ responderId: resp.responderId, name: user.name, status: resp.status, distanceKm });
+    }
+    return results;
+  },
+});
+
+// Responder calls this to accept an alert. Saves their location at time of response.
+export const respond = mutation({
+  args: {
+    alertId:   v.id("alerts"),
+    latitude:  v.number(),
+    longitude: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier),
+      )
+      .unique();
+    if (!user) throw new Error("User not found.");
+
+    const alert = await ctx.db.get(args.alertId);
+    if (!alert || alert.status !== "active") throw new Error("Alert not active.");
+    if (alert.victimId === user._id) throw new Error("Cannot respond to your own alert.");
+
+    const existing = await ctx.db
+      .query("alertResponses")
+      .withIndex("by_alertId_and_responderId", (q) =>
+        q.eq("alertId", args.alertId).eq("responderId", user._id),
+      )
+      .unique();
+
+    if (existing) {
+      await ctx.db.patch(existing._id, { status: "accepted", respondedAt: Date.now() });
+    } else {
+      await ctx.db.insert("alertResponses", {
+        alertId:     args.alertId,
+        responderId: user._id,
+        status:      "accepted",
+        respondedAt: Date.now(),
+      });
+    }
+
+    // Upsert responder location so victim's getNearby picks them up immediately
+    const existingLoc = await ctx.db
+      .query("locations")
+      .withIndex("by_userId", (q) => q.eq("userId", user._id))
+      .unique();
+    if (existingLoc) {
+      await ctx.db.patch(existingLoc._id, { latitude: args.latitude, longitude: args.longitude, updatedAt: Date.now() });
+    } else {
+      await ctx.db.insert("locations", { userId: user._id, latitude: args.latitude, longitude: args.longitude, updatedAt: Date.now() });
+    }
   },
 });
