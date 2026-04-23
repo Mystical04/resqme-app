@@ -18,7 +18,8 @@ import MapView, { type Region } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/convex/_generated/api";
-import { useQuery } from "convex/react";
+import type { Id } from "@/convex/_generated/dataModel";
+import { useMutation, useQuery } from "convex/react";
 
 const RED = "#DE2B2B";
 const DARK = "#070707";
@@ -55,15 +56,38 @@ type ActiveAlert = {
 
 function AlertCard({ item }: { item: ActiveAlert }) {
   const isfall = item.type === "fall_detected";
+  const respond = useMutation(api.alerts.respond);
+  const [responding, setResponding] = useState(false);
+  const [responded, setResponded] = useState(false);
+
+  async function handleRespond() {
+    if (responding || responded) return;
+    setResponding(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission Required", "Location access is needed to respond.");
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      await respond({
+        alertId:   item._id as Id<"alerts">,
+        latitude:  pos.coords.latitude,
+        longitude: pos.coords.longitude,
+      });
+      setResponded(true);
+    } catch {
+      Alert.alert("Error", "Could not respond. Please try again.");
+    } finally {
+      setResponding(false);
+    }
+  }
+
   return (
     <View style={cardStyles.card}>
       <View style={cardStyles.badgeRow}>
         <View style={[cardStyles.typeBadge, isfall && cardStyles.typeBadgeFall]}>
-          <Ionicons
-            name={isfall ? "alert-circle" : "warning"}
-            size={14}
-            color="#fff"
-          />
+          <Ionicons name={isfall ? "alert-circle" : "warning"} size={14} color="#fff" />
           <Text style={cardStyles.typeBadgeText}>
             {isfall ? "Fall Detected" : "Manual SOS"}
           </Text>
@@ -82,18 +106,18 @@ function AlertCard({ item }: { item: ActiveAlert }) {
         <Text style={cardStyles.metaText}>
           {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}
         </Text>
-        <Ionicons
-          name="time-outline"
-          size={13}
-          color="#888"
-          style={{ marginLeft: 8 }}
-        />
-        <Text style={cardStyles.metaText}>
-          {relativeTime(item.triggeredAt)}
-        </Text>
+        <Ionicons name="time-outline" size={13} color="#888" style={{ marginLeft: 8 }} />
+        <Text style={cardStyles.metaText}>{relativeTime(item.triggeredAt)}</Text>
       </View>
-      <TouchableOpacity style={cardStyles.respondBtn} activeOpacity={0.8}>
-        <Text style={cardStyles.respondBtnText}>Respond</Text>
+      <TouchableOpacity
+        style={[cardStyles.respondBtn, responded && cardStyles.respondBtnDone]}
+        activeOpacity={0.8}
+        onPress={handleRespond}
+        disabled={responding || responded}
+      >
+        <Text style={cardStyles.respondBtnText}>
+          {responding ? "Responding…" : responded ? "Responded ✓" : "Respond"}
+        </Text>
       </TouchableOpacity>
     </View>
   );
@@ -114,6 +138,7 @@ export default function AlertsScreen() {
   const insets = useSafeAreaInsets();
 
   const activeAlerts = useQuery(api.alerts.listActive) ?? [];
+  const upsertLocation = useMutation(api.locations.upsert);
 
   const filteredAlerts =
     selectedFilter === "all"
@@ -166,6 +191,7 @@ export default function AlertsScreen() {
       const pos = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.High,
       });
+      upsertLocation({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }).catch(() => {});
       await updateLocationName(pos.coords.latitude, pos.coords.longitude);
       mapRef.current?.animateToRegion(
         {
@@ -455,6 +481,9 @@ const cardStyles = StyleSheet.create({
     borderRadius: 8,
     paddingVertical: 10,
     alignItems: "center",
+  },
+  respondBtnDone: {
+    backgroundColor: "#4CAF50",
   },
   respondBtnText: {
     color: "#fff",
