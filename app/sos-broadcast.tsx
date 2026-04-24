@@ -13,7 +13,8 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import MapView, { Marker, type Region } from "react-native-maps";
+import MapView, { Circle, type Region } from "react-native-maps";
+import { PingMarker } from "@/components/ping-marker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/convex/_generated/api";
@@ -169,10 +170,15 @@ export default function SosBroadcastScreen() {
         showsUserLocation={false}
         onRegionChangeComplete={(r) => { currentRegion.current = r; }}
       >
+        {coords && <PingMarker coordinate={coords} />}
         {coords && (
-          <Marker coordinate={coords}>
-            <Ionicons name="location" size={38} color="#1A73E8" />
-          </Marker>
+          <Circle
+            center={coords}
+            radius={5000}
+            strokeColor="rgba(26,115,232,0.35)"
+            fillColor="rgba(26,115,232,0.06)"
+            strokeWidth={1.5}
+          />
         )}
       </MapView>
 
