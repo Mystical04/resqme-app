@@ -17,7 +17,7 @@ import { FallTimerProvider } from '@/context/fall-timer-context';
 import { FallDetectionProvider } from '@/context/fall-detection-context';
 import { FallDetectionAlert } from '@/components/fall-detection-alert';
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -94,6 +94,8 @@ function InitialLayout({ hasSeenOnboarding, rememberMe }: { hasSeenOnboarding: b
     }
   }, [isSignedIn, isLoaded, segments, hasSeenOnboarding, rememberMe]);
 
+  const isReady = isLoaded && hasSeenOnboarding !== null && rememberMe !== null;
+
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack>
@@ -110,6 +112,11 @@ function InitialLayout({ hasSeenOnboarding, rememberMe }: { hasSeenOnboarding: b
         <Stack.Screen name="sos-broadcast"             options={{ presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="medical-id"                options={{ headerShown: false }} />
       </Stack>
+      {!isReady && (
+        <View style={loadingStyles.overlay}>
+          <ActivityIndicator color="#DE2B2B" size="large" />
+        </View>
+      )}
       <FallDetectionAlert />
       <StatusBar style="auto" />
     </ThemeProvider>
@@ -188,3 +195,12 @@ export default function RootLayout() {
     </ClerkProvider>
   );
 }
+
+const loadingStyles = StyleSheet.create({
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
