@@ -15,6 +15,7 @@ import {
   View,
 } from "react-native";
 import MapView, { type Region } from "react-native-maps";
+import { PingMarker } from "@/components/ping-marker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/convex/_generated/api";
@@ -133,12 +134,15 @@ export default function AlertsScreen() {
   });
   const [locating, setLocating] = useState(false);
   const [locationName, setLocationName] = useState("Locating...");
+  const [userCoords, setUserCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState<AlertCategory | "all">("all");
   const insets = useSafeAreaInsets();
 
   const { isAuthenticated: isConvexAuthenticated } = useConvexAuth();
   const activeAlerts = useQuery(api.alerts.listActive) ?? [];
+  const convexUser = useQuery(api.users.getCurrentUser);
+  const isOnDuty = convexUser?.isAvailable ?? false;
   const upsertLocation = useMutation(api.locations.upsert);
 
   const filteredAlerts =
@@ -194,6 +198,7 @@ export default function AlertsScreen() {
         accuracy: Location.Accuracy.High,
       });
       upsertLocation({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }).catch(() => {});
+      setUserCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
       await updateLocationName(pos.coords.latitude, pos.coords.longitude);
       mapRef.current?.animateToRegion(
         {
@@ -269,9 +274,10 @@ export default function AlertsScreen() {
       <MapView
         ref={mapRef}
         style={styles.mapBg}
-        showsUserLocation
         onRegionChangeComplete={(r) => { currentRegion.current = r; }}
-      />
+      >
+        {userCoords && <PingMarker coordinate={userCoords} />}
+      </MapView>
 
       <View style={styles.overlay} pointerEvents="box-none">
         <View style={[styles.header, { paddingTop: 12 + insets.top }]}>
@@ -290,15 +296,22 @@ export default function AlertsScreen() {
 
         <View style={styles.content} pointerEvents="box-none">
           <TouchableOpacity
-            style={styles.alertBanner}
-            activeOpacity={0.85}
-            onPress={openDrawer}
+            style={[styles.alertBanner, !isOnDuty && styles.alertBannerDisabled]}
+            activeOpacity={isOnDuty ? 0.85 : 1}
+            onPress={isOnDuty ? openDrawer : undefined}
+            disabled={!isOnDuty}
           >
-            <Text style={styles.alertBannerText}>
-              <Text style={styles.alertBannerBold}>{alertCount} </Text>
-              {alertCount === 1 ? "Emergency Case" : "Emergency Cases"} found.
-              Click to show.
-            </Text>
+            {isOnDuty ? (
+              <Text style={styles.alertBannerText}>
+                <Text style={styles.alertBannerBold}>{alertCount} </Text>
+                {alertCount === 1 ? "Emergency Case" : "Emergency Cases"} found.
+                Click to show.
+              </Text>
+            ) : (
+              <Text style={styles.alertBannerText}>
+                To Enable → Account → Responder Duty
+              </Text>
+            )}
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -547,6 +560,7 @@ const styles = StyleSheet.create({
   },
   alertBannerText: { color: "#fff", fontSize: 14 },
   alertBannerBold: { fontWeight: "bold", fontSize: 14 },
+  alertBannerDisabled: { opacity: 0.45 },
 
   locationCard: {
     backgroundColor: "#fff",
