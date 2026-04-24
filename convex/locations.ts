@@ -83,7 +83,10 @@ export const getNearby = query({
       const user = await ctx.db.get(loc.userId);
       if (!user) continue;
 
-      results.push({ userId: loc.userId, name: user.name, distanceKm: dist });
+      const displayName = (!user.name || user.name === "Unknown")
+        ? (user.email?.split("@")[0] ?? "Unknown")
+        : user.name;
+      results.push({ userId: loc.userId, name: displayName, distanceKm: dist });
     }
 
     return results.sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 20);
