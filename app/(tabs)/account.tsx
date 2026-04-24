@@ -282,6 +282,7 @@ export default function AccountScreen() {
   const convexUser = useQuery(api.users.getCurrentUser);
   const isLoading = convexUser === undefined;
   const updateProfile = useMutation(api.users.updateProfile);
+  const setAvailability = useMutation(api.users.setAvailability);
   const { sosTimer, setSosTimer } = useSosTimer();
   const { fallTimer, setFallTimer } = useFallTimer();
   const { appNotificationsEnabled, setAppNotificationsEnabled, isFallDetectionEnabled, setIsFallDetectionEnabled } = useFallDetection();
@@ -295,7 +296,6 @@ export default function AccountScreen() {
     router.replace("/login");
   }
 
-  const [responderDuty, setResponderDuty] = useState(true);
   const [contacts, setContacts] = useState(false);
 
   async function handleContactsToggle(value: boolean) {
@@ -519,10 +519,10 @@ export default function AccountScreen() {
         <SectionHeader title="Apps Preferences" />
 
         <ToggleRow
-          label="Responder Duty Toggle"
+          label="Responder Duty"
           description="Turn off if you don't want to receive help broadcast."
-          value={responderDuty}
-          onValueChange={setResponderDuty}
+          value={convexUser?.isAvailable ?? false}
+          onValueChange={(v) => setAvailability({ isAvailable: v })}
         />
         <ToggleRow
           label="Fall Detection Sensor"
