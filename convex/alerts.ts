@@ -25,10 +25,11 @@ export const listActive = query({
     return await Promise.all(
       alerts.map(async (alert) => {
         const victim = await ctx.db.get(alert.victimId);
-        return {
-          ...alert,
-          victimName: victim?.name ?? "Unknown",
-        };
+        const rawName = victim?.name;
+        const victimName = (!rawName || rawName === "Unknown")
+          ? (victim?.email?.split("@")[0] ?? "Unknown")
+          : rawName;
+        return { ...alert, victimName };
       }),
     );
   },
@@ -131,7 +132,10 @@ export const getResponders = query({
       const distanceKm = loc
         ? haversineKm(alert.latitude, alert.longitude, loc.latitude, loc.longitude)
         : null;
-      results.push({ responderId: resp.responderId, name: user.name, status: resp.status, distanceKm });
+      const respName = (!user.name || user.name === "Unknown")
+        ? (user.email?.split("@")[0] ?? "Unknown")
+        : user.name;
+      results.push({ responderId: resp.responderId, name: respName, status: resp.status, distanceKm });
     }
     return results;
   },
