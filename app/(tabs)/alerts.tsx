@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 
 const RED = "#DE2B2B";
 const DARK = "#070707";
@@ -89,7 +89,7 @@ function AlertCard({ item }: { item: ActiveAlert }) {
         <View style={[cardStyles.typeBadge, isfall && cardStyles.typeBadgeFall]}>
           <Ionicons name={isfall ? "alert-circle" : "warning"} size={14} color="#fff" />
           <Text style={cardStyles.typeBadgeText}>
-            {isfall ? "Fall Detected" : "Manual SOS"}
+            {isfall ? "Fall Detected SOS" : "Manual SOS"}
           </Text>
         </View>
         {item.category && (
@@ -137,6 +137,7 @@ export default function AlertsScreen() {
   const [selectedFilter, setSelectedFilter] = useState<AlertCategory | "all">("all");
   const insets = useSafeAreaInsets();
 
+  const { isAuthenticated: isConvexAuthenticated } = useConvexAuth();
   const activeAlerts = useQuery(api.alerts.listActive) ?? [];
   const upsertLocation = useMutation(api.locations.upsert);
 
@@ -182,6 +183,7 @@ export default function AlertsScreen() {
   }
 
   useEffect(() => {
+    if (!isConvexAuthenticated) return;
     (async () => {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") {
@@ -203,7 +205,7 @@ export default function AlertsScreen() {
         800,
       );
     })();
-  }, []);
+  }, [isConvexAuthenticated]);
 
   async function updateLocationName(lat: number, lon: number) {
     const results = await Location.reverseGeocodeAsync({
