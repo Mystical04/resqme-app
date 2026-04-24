@@ -402,9 +402,12 @@ export default function AccountScreen() {
   }
   const [dateDraft, setDateDraft] = useState(new Date());
   const [addressDraft, setAddressDraft] = useState("");
+  const [nameDraft, setNameDraft] = useState("");
 
   function openField(field: string) {
-    if (field === "dateOfBirth") {
+    if (field === "name") {
+      setNameDraft(convexUser?.name ?? "");
+    } else if (field === "dateOfBirth") {
       const stored = convexUser?.dateOfBirth;
       if (stored) {
         const [y, m, d] = stored.split("-").map(Number);
@@ -422,6 +425,9 @@ export default function AccountScreen() {
 
   async function saveField(field: string, value: string) {
     switch (field) {
+      case "name":
+        await updateProfile({ name: value.trim() || undefined });
+        break;
       case "citizenship":
         await updateProfile({ citizenship: value });
         break;
@@ -477,6 +483,11 @@ export default function AccountScreen() {
               </Text>
             </View>
           }
+        />
+        <InfoRow
+          label="Display Name"
+          value={fieldValue(isLoading, convexUser?.name)}
+          onEdit={() => openField("name")}
         />
         <InfoRow
           label="Citizenship"
@@ -628,47 +639,101 @@ export default function AccountScreen() {
         onClose={() => setPickerField(null)}
       />
 
-      {/* Date of Birth picker — Modal so it covers tab bar and SOS button */}
-      <Modal
-        visible={pickerField === "dateOfBirth"}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setPickerField(null)}
-      >
-        <Pressable style={styles.modalOverlay} onPress={() => setPickerField(null)}>
-          <Pressable>
-            <View style={styles.dateCard}>
-              <View style={styles.modalHeader}>
-                <TouchableOpacity onPress={() => setPickerField(null)}>
-                  <Text style={styles.cancelText}>Cancel</Text>
-                </TouchableOpacity>
-                <Text style={styles.modalTitle}>Date of Birth</Text>
-                <TouchableOpacity
-                  onPress={() => {
-                    const y = dateDraft.getFullYear();
-                    const m = String(dateDraft.getMonth() + 1).padStart(2, "0");
-                    const d = String(dateDraft.getDate()).padStart(2, "0");
-                    saveField("dateOfBirth", `${y}-${m}-${d}`);
+      {/* Date of Birth picker — iOS: inline modal; Android: bare native dialog */}
+      {Platform.OS === "ios" ? (
+        <Modal
+          visible={pickerField === "dateOfBirth"}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setPickerField(null)}
+        >
+          <Pressable style={styles.modalOverlay} onPress={() => setPickerField(null)}>
+            <Pressable>
+              <View style={styles.dateCard}>
+                <View style={styles.modalHeader}>
+                  <TouchableOpacity onPress={() => setPickerField(null)}>
+                    <Text style={styles.cancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <Text style={styles.modalTitle}>Date of Birth</Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      const y = dateDraft.getFullYear();
+                      const m = String(dateDraft.getMonth() + 1).padStart(2, "0");
+                      const d = String(dateDraft.getDate()).padStart(2, "0");
+                      saveField("dateOfBirth", `${y}-${m}-${d}`);
+                    }}
+                  >
+                    <Text style={styles.doneText}>Done</Text>
+                  </TouchableOpacity>
+                </View>
+                <DateTimePicker
+                  value={dateDraft}
+                  mode="date"
+                  display="inline"
+                  themeVariant="light"
+                  onChange={(_, date) => {
+                    if (date) setDateDraft(date);
                   }}
-                >
-                  <Text style={styles.doneText}>Done</Text>
-                </TouchableOpacity>
+                  maximumDate={new Date()}
+                  style={{ width: "100%" }}
+                />
               </View>
-              <DateTimePicker
-                value={dateDraft}
-                mode="date"
-                display="inline"
-                themeVariant="light"
-                onChange={(_, date) => {
-                  if (date) setDateDraft(date);
-                }}
-                maximumDate={new Date()}
-                style={{ width: "100%" }}
-              />
-            </View>
+            </Pressable>
           </Pressable>
-        </Pressable>
-      </Modal>
+        </Modal>
+      ) : (
+        pickerField === "dateOfBirth" && (
+          <DateTimePicker
+            value={dateDraft}
+            mode="date"
+            display="default"
+            onChange={(event, date) => {
+              if (event.type === "set" && date) {
+                const y = date.getFullYear();
+                const m = String(date.getMonth() + 1).padStart(2, "0");
+                const d = String(date.getDate()).padStart(2, "0");
+                saveField("dateOfBirth", `${y}-${m}-${d}`);
+              } else {
+                setPickerField(null);
+              }
+            }}
+            maximumDate={new Date()}
+          />
+        )
+      )}
+
+      {/* Name overlay */}
+      {pickerField === "name" && (
+        <KeyboardAvoidingView
+          style={styles.dateOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
+          <Pressable
+            style={styles.dateOverlayBackdrop}
+            onPress={() => { Keyboard.dismiss(); setPickerField(null); }}
+          />
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity onPress={() => { Keyboard.dismiss(); setPickerField(null); }}>
+                <Ionicons name="close" size={22} color={DARK} />
+              </TouchableOpacity>
+              <Text style={styles.modalTitle}>Display Name</Text>
+              <TouchableOpacity onPress={() => saveField("name", nameDraft)}>
+                <Text style={styles.doneText}>Save</Text>
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              style={[styles.addressInput, { minHeight: 48 }]}
+              value={nameDraft}
+              onChangeText={setNameDraft}
+              placeholder="Enter your name"
+              placeholderTextColor="#aaa"
+              autoCapitalize="words"
+              autoFocus
+            />
+          </View>
+        </KeyboardAvoidingView>
+      )}
 
       {/* Address overlay — absolute like date picker, KeyboardAvoidingView pushes card above keyboard */}
       {pickerField === "address" && (
