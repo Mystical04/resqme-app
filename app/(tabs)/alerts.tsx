@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useRouter } from "expo-router";
 
 const RED = "#DE2B2B";
 const DARK = "#070707";
@@ -58,11 +59,11 @@ type ActiveAlert = {
 function AlertCard({ item }: { item: ActiveAlert }) {
   const isfall = item.type === "fall_detected";
   const respond = useMutation(api.alerts.respond);
+  const router = useRouter();
   const [responding, setResponding] = useState(false);
-  const [responded, setResponded] = useState(false);
 
   async function handleRespond() {
-    if (responding || responded) return;
+    if (responding) return;
     setResponding(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
@@ -76,7 +77,17 @@ function AlertCard({ item }: { item: ActiveAlert }) {
         latitude:  pos.coords.latitude,
         longitude: pos.coords.longitude,
       });
-      setResponded(true);
+      router.push({
+        pathname: "/responder-accepted" as any,
+        params: {
+          alertId:    item._id,
+          victimName: item.victimName,
+          category:   item.category ?? "",
+          type:       item.type,
+          victimLat:  item.latitude.toString(),
+          victimLng:  item.longitude.toString(),
+        },
+      });
     } catch {
       Alert.alert("Error", "Could not respond. Please try again.");
     } finally {
@@ -111,13 +122,13 @@ function AlertCard({ item }: { item: ActiveAlert }) {
         <Text style={cardStyles.metaText}>{relativeTime(item.triggeredAt)}</Text>
       </View>
       <TouchableOpacity
-        style={[cardStyles.respondBtn, responded && cardStyles.respondBtnDone]}
+        style={cardStyles.respondBtn}
         activeOpacity={0.8}
         onPress={handleRespond}
-        disabled={responding || responded}
+        disabled={responding}
       >
         <Text style={cardStyles.respondBtnText}>
-          {responding ? "Responding…" : responded ? "Responded ✓" : "Respond"}
+          {responding ? "Responding…" : "Respond"}
         </Text>
       </TouchableOpacity>
     </View>
