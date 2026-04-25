@@ -13,6 +13,13 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+export const getById = query({
+  args: { id: v.id("alerts") },
+  handler: async (ctx, args) => {
+    return await ctx.db.get(args.id);
+  },
+});
+
 export const listActive = query({
   args: {},
   handler: async (ctx) => {
@@ -138,6 +145,31 @@ export const getResponders = query({
       results.push({ responderId: resp.responderId, name: respName, status: resp.status, distanceKm });
     }
     return results;
+  },
+});
+
+export const cancelResponse = mutation({
+  args: { alertId: v.id("alerts") },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier),
+      )
+      .unique();
+    if (!user) throw new Error("User not found.");
+
+    const response = await ctx.db
+      .query("alertResponses")
+      .withIndex("by_alertId_and_responderId", (q) =>
+        q.eq("alertId", args.alertId).eq("responderId", user._id),
+      )
+      .unique();
+    if (response) {
+      await ctx.db.patch(response._id, { status: "declined" });
+    }
   },
 });
 
