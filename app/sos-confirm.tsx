@@ -7,6 +7,7 @@ import { useSosTimer } from "@/context/sos-timer-context";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import {
+  ActivityIndicator,
   Image,
   ScrollView,
   StyleSheet,
@@ -62,12 +63,14 @@ export default function SosConfirmScreen() {
   const insets    = useSafeAreaInsets();
   const { sosTimer } = useSosTimer();
   const [count, setCount] = useState<number>(sosTimer);
+  const [loading, setLoading] = useState(false);
 
   const createAlert = useMutation(api.alerts.create);
 
   // Stable ref so the useEffect doesn't need createAlert/router in its deps
   const broadcastRef = useRef<(category?: CategoryKey) => Promise<void>>(async () => {});
   broadcastRef.current = async (category?: CategoryKey) => {
+    setLoading(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       const pos = status === "granted"
@@ -85,6 +88,7 @@ export default function SosConfirmScreen() {
         params: { alertId, ...(category ? { category } : {}) },
       });
     } catch {
+      setLoading(false);
       router.back();
     }
   };
@@ -92,6 +96,7 @@ export default function SosConfirmScreen() {
   const hasFiredRef = useRef(false);
 
   useEffect(() => {
+    if (loading) return;
     if (count <= 0) {
       if (!hasFiredRef.current) {
         hasFiredRef.current = true;
@@ -101,7 +106,7 @@ export default function SosConfirmScreen() {
     }
     const timer = setTimeout(() => setCount((c) => c - 1), 1000);
     return () => clearTimeout(timer);
-  }, [count]);
+  }, [count, loading]);
 
   const handleSelect = useCallback((category: CategoryKey) => {
     if (hasFiredRef.current) return;
@@ -152,6 +157,7 @@ export default function SosConfirmScreen() {
             style={styles.card}
             onPress={() => handleSelect(cat.key)}
             activeOpacity={0.7}
+            disabled={loading}
           >
             <Image
               source={cat.icon}
@@ -175,6 +181,11 @@ export default function SosConfirmScreen() {
           <Text style={styles.cancelText}>Cancel SOS</Text>
         </TouchableOpacity>
       </ScrollView>
+      {loading && (
+        <View style={styles.loadingOverlay}>
+          <ActivityIndicator color={RED} size="large" />
+        </View>
+      )}
     </View>
   );
 }
@@ -276,5 +287,12 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 20,
     fontWeight: "700",
+  },
+  loadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(255,255,255,0.75)",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 99,
   },
 });
