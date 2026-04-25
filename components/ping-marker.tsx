@@ -28,7 +28,7 @@ function PingRing({ delay }: { delay: number }) {
 
 export function PingMarker({ coordinate }: { coordinate: Coords }) {
   return (
-    <Marker coordinate={coordinate} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges>
+    <Marker coordinate={coordinate} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges zIndex={2}>
       <View style={styles.container}>
         <PingRing delay={0} />
         <PingRing delay={800} />
@@ -47,6 +47,7 @@ const styles = StyleSheet.create({
     height: RING_SIZE,
     alignItems: "center",
     justifyContent: "center",
+    elevation: 5,
   },
   ring: {
     position: "absolute",
