@@ -48,10 +48,10 @@ function VictimMarker({ coordinate, category, type }: {
   return (
     <Marker coordinate={coordinate} anchor={{ x: 0.5, y: 1 }} tracksViewChanges zIndex={1}>
       <View style={markerStyles.container}>
-        <View style={[markerStyles.circle, { backgroundColor: asset.color }]}>
-          <Image source={asset.source} style={markerStyles.icon} resizeMode="contain" />
+        <View style={[markerStyles.circle, { backgroundColor: "#fff" }]}>
+          <Image source={asset.source} style={[markerStyles.icon, { tintColor: RED }]} resizeMode="contain" />
         </View>
-        <View style={[markerStyles.pin, { borderTopColor: asset.color }]} />
+        <View style={markerStyles.pin} />
       </View>
     </Marker>
   );
