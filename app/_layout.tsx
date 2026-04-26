@@ -81,6 +81,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe }: { hasSeenOnboarding: b
     }
 
     const inTabsGroup = segments[0] === '(tabs)';
+    const inAuthGroup = segments[0] === '(auth)';
     const inRootModal = ['sos-confirm', 'sos-broadcast', 'medical-id', 'responder-accepted'].includes(segments[0] ?? '');
 
     if (isSignedIn && !inTabsGroup && !inRootModal) {
@@ -89,7 +90,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe }: { hasSeenOnboarding: b
       // If the user was already inside the app (tabs), they've seen onboarding —
       // always send them to the login page, not getstarted.
       router.replace('/login');
-    } else if (!isSignedIn && !inTabsGroup && hasSeenOnboarding === false) {
+    } else if (!isSignedIn && !inTabsGroup && !inAuthGroup && hasSeenOnboarding === false) {
       router.replace('/get-started');
     }
   }, [isSignedIn, isLoaded, segments, hasSeenOnboarding, rememberMe]);
@@ -163,8 +164,17 @@ export default function RootLayout() {
       });
   }, []);
 
-  // Set up Android notification channel + action category once on mount
+  // Request notification permissions + set up channel/category once on mount
   useEffect(() => {
+    Notifications.requestPermissionsAsync({
+      ios: {
+        allowAlert: true,
+        allowBadge: true,
+        allowSound: true,
+        allowCriticalAlerts: false,
+      },
+    }).catch(() => {});
+
     if (Platform.OS === 'android') {
       Notifications.setNotificationChannelAsync('fall_detection', {
         name: 'Fall Detection',
