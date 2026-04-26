@@ -2,6 +2,7 @@ import { api } from "@/convex/_generated/api";
 import { Accelerometer } from "expo-sensors";
 import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
+import { Platform } from "react-native";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import React, {
   createContext,
@@ -137,7 +138,10 @@ export function FallDetectionProvider({
 
       if (appNotificationsEnabled) {
         try {
-          const { granted } = await Notifications.getPermissionsAsync();
+          let { granted } = await Notifications.getPermissionsAsync();
+          if (!granted) {
+            ({ granted } = await Notifications.requestPermissionsAsync());
+          }
           if (granted) {
             const id = await Notifications.scheduleNotificationAsync({
               content: {
@@ -145,6 +149,7 @@ export function FallDetectionProvider({
                 body: "ResQMe detected a fall. Are you in a dire situation?",
                 categoryIdentifier: "fall_detection",
                 sound: true,
+                ...(Platform.OS === "android" && { channelId: "fall_detection" }),
               },
               trigger: null,
             });
