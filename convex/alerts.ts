@@ -36,7 +36,12 @@ export const listActive = query({
         const victimName = (!rawName || rawName === "Unknown")
           ? (victim?.email?.split("@")[0] ?? "Unknown")
           : rawName;
-        return { ...alert, victimName };
+        const responses = await ctx.db
+          .query("alertResponses")
+          .withIndex("by_alertId", (q) => q.eq("alertId", alert._id))
+          .take(10);
+        const hasAcceptedResponder = responses.some((r) => r.status === "accepted" || r.status === "arrived");
+        return { ...alert, victimName, hasAcceptedResponder };
       }),
     );
   },
@@ -170,6 +175,51 @@ export const cancelResponse = mutation({
     if (response) {
       await ctx.db.patch(response._id, { status: "declined" });
     }
+  },
+});
+
+// Returns the first accepted responder's name + real-time location for the victim's accepted screen.
+export const getAcceptedResponder = query({
+  args: { alertId: v.id("alerts") },
+  handler: async (ctx, args) => {
+    const responses = await ctx.db
+      .query("alertResponses")
+      .withIndex("by_alertId", (q) => q.eq("alertId", args.alertId))
+      .take(50);
+
+    const accepted = responses.filter((r) => r.status === "accepted");
+    if (accepted.length === 0) return null;
+
+    const resp = accepted[0];
+    const user = await ctx.db.get(resp.responderId);
+    if (!user) return null;
+
+    const loc = await ctx.db
+      .query("locations")
+      .withIndex("by_userId", (q) => q.eq("userId", resp.responderId))
+      .unique();
+
+    const name = (!user.name || user.name === "Unknown")
+      ? (user.email?.split("@")[0] ?? "Unknown")
+      : user.name;
+
+    return {
+      name,
+      latitude:  loc?.latitude  ?? null,
+      longitude: loc?.longitude ?? null,
+    };
+  },
+});
+
+// Responder calls this to mark an alert as resolved (case complete).
+export const resolve = mutation({
+  args: { id: v.id("alerts") },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+    const alert = await ctx.db.get(args.id);
+    if (!alert || alert.status !== "active") return;
+    await ctx.db.patch(args.id, { status: "resolved", resolvedAt: Date.now() });
   },
 });
 
