@@ -1,0 +1,387 @@
+import { Ionicons } from "@expo/vector-icons";
+import * as Location from "expo-location";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useMutation, useQuery } from "convex/react";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Alert,
+  Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import MapView, { Marker, Polyline, type Region } from "react-native-maps";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import { PingMarker } from "@/components/ping-marker";
+
+const RED = "#DE2B2B";
+const DARK = "#070707";
+const DRAWER_HEIGHT = 260;
+
+type Coords = { latitude: number; longitude: number };
+
+function haversineKm(a: Coords, b: Coords): number {
+  const R = 6371;
+  const dLat = ((b.latitude - a.latitude) * Math.PI) / 180;
+  const dLon = ((b.longitude - a.longitude) * Math.PI) / 180;
+  const x =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((a.latitude * Math.PI) / 180) *
+      Math.cos((b.latitude * Math.PI) / 180) *
+      Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+}
+
+function formatDistance(km: number): string {
+  return km < 1 ? `~${Math.round(km * 1000)}m away` : `~${km.toFixed(1)}km away`;
+}
+
+function ResponderMarker({ coordinate }: { coordinate: Coords }) {
+  return (
+    <Marker coordinate={coordinate} anchor={{ x: 0.5, y: 1 }} tracksViewChanges zIndex={1}>
+      <View style={markerStyles.container}>
+        <View style={markerStyles.circle}>
+          <Image
+            source={require("@/assets/images/person_icon.png")}
+            style={markerStyles.icon}
+            resizeMode="contain"
+          />
+        </View>
+        <View style={markerStyles.pin} />
+      </View>
+    </Marker>
+  );
+}
+
+export default function SosAcceptedScreen() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ alertId: string }>();
+  const alertId = params.alertId as Id<"alerts"> | undefined;
+
+  const cancelAlert = useMutation(api.alerts.cancel);
+  const alert = useQuery(api.alerts.getById, alertId ? { id: alertId } : "skip");
+  const responder = useQuery(
+    api.alerts.getAcceptedResponder,
+    alertId ? { alertId } : "skip",
+  );
+
+  const mapRef = useRef<MapView>(null);
+  const currentRegion = useRef<Region | null>(null);
+  const hasFitRef = useRef(false);
+
+  const [victimLocationName, setVictimLocationName] = useState("Locating…");
+
+  const victimCoords: Coords | null =
+    alert?.latitude != null && alert?.longitude != null
+      ? { latitude: alert.latitude, longitude: alert.longitude }
+      : null;
+
+  const responderCoords: Coords | null =
+    responder?.latitude != null && responder?.longitude != null
+      ? { latitude: responder.latitude, longitude: responder.longitude }
+      : null;
+
+  // Reverse-geocode victim's SOS location
+  useEffect(() => {
+    if (!victimCoords) return;
+    Location.reverseGeocodeAsync(victimCoords)
+      .then((results) => {
+        if (results.length > 0) {
+          const r = results[0];
+          setVictimLocationName(
+            r.name ?? r.street ?? r.district ?? r.city ?? "Unknown location",
+          );
+        }
+      })
+      .catch(() => {});
+  }, [alert?.latitude, alert?.longitude]);
+
+  // Centre map on victim first fix
+  useEffect(() => {
+    if (!victimCoords || currentRegion.current) return;
+    const region: Region = { ...victimCoords, latitudeDelta: 0.01, longitudeDelta: 0.01 };
+    currentRegion.current = region;
+    mapRef.current?.animateToRegion(region, 600);
+  }, [victimCoords]);
+
+  // Fit both markers once responder location is known
+  useEffect(() => {
+    if (hasFitRef.current || !victimCoords || !responderCoords) return;
+    hasFitRef.current = true;
+    mapRef.current?.fitToCoordinates([victimCoords, responderCoords], {
+      edgePadding: { top: 120, right: 50, bottom: DRAWER_HEIGHT + 60, left: 50 },
+      animated: true,
+    });
+  }, [victimCoords, responderCoords]);
+
+  // Auto-exit when alert is no longer active (cancelled by either party)
+  useEffect(() => {
+    if (alert && alert.status !== "active") {
+      router.replace("/(tabs)" as any);
+    }
+  }, [alert?.status]);
+
+  function zoomIn() {
+    const r = currentRegion.current;
+    if (!r) return;
+    mapRef.current?.animateToRegion(
+      { ...r, latitudeDelta: r.latitudeDelta / 2, longitudeDelta: r.longitudeDelta / 2 },
+      300,
+    );
+  }
+
+  function zoomOut() {
+    const r = currentRegion.current;
+    if (!r) return;
+    mapRef.current?.animateToRegion(
+      { ...r, latitudeDelta: r.latitudeDelta * 2, longitudeDelta: r.longitudeDelta * 2 },
+      300,
+    );
+  }
+
+  function handleCancelSos() {
+    Alert.alert(
+      "Cancel SOS",
+      "Are you sure you want to cancel your SOS?",
+      [
+        { text: "Keep Broadcasting", style: "cancel" },
+        {
+          text: "Cancel SOS",
+          style: "destructive",
+          onPress: async () => {
+            if (alertId) {
+              try { await cancelAlert({ id: alertId }); } catch { /* ignore */ }
+            }
+            router.replace("/(tabs)");
+          },
+        },
+      ],
+    );
+  }
+
+  const distanceKm =
+    victimCoords && responderCoords
+      ? haversineKm(victimCoords, responderCoords)
+      : null;
+
+  const routeCoords =
+    victimCoords && responderCoords ? [responderCoords, victimCoords] : null;
+
+  return (
+    <View style={styles.root}>
+      <StatusBar style="light" />
+
+      {/* Map */}
+      <MapView
+        ref={mapRef}
+        style={StyleSheet.absoluteFill}
+        onRegionChangeComplete={(r) => { currentRegion.current = r; }}
+      >
+        {victimCoords && <PingMarker coordinate={victimCoords} />}
+        {responderCoords && <ResponderMarker coordinate={responderCoords} />}
+        {routeCoords && (
+          <Polyline
+            coordinates={routeCoords}
+            strokeColor="#1A73E8"
+            strokeWidth={4}
+            lineDashPattern={[0]}
+          />
+        )}
+      </MapView>
+
+      {/* Header */}
+      <View style={[styles.header, { paddingTop: insets.top + 14 }]}>
+        <Text style={styles.headerTitle}>Emergency</Text>
+      </View>
+
+      {/* Location card */}
+      <TouchableOpacity
+        style={[styles.locationCard, { top: insets.top + 68 }]}
+        activeOpacity={0.8}
+        onPress={() =>
+          victimCoords &&
+          mapRef.current?.animateToRegion(
+            { ...victimCoords, latitudeDelta: 0.005, longitudeDelta: 0.005 },
+            600,
+          )
+        }
+      >
+        <View style={styles.locationText}>
+          <Text style={styles.locationLabel}>Current Broadcast Location</Text>
+          <Text style={styles.locationValue} numberOfLines={1}>{victimLocationName}</Text>
+        </View>
+        <Ionicons name="location" size={22} color={RED} />
+      </TouchableOpacity>
+
+      {/* Zoom controls */}
+      <View style={[styles.zoomCard, { bottom: DRAWER_HEIGHT + 20 }]}>
+        <TouchableOpacity style={styles.zoomBtn} onPress={zoomIn} activeOpacity={0.7}>
+          <Ionicons name="add" size={22} color={DARK} />
+        </TouchableOpacity>
+        <View style={styles.zoomSep} />
+        <TouchableOpacity style={styles.zoomBtn} onPress={zoomOut} activeOpacity={0.7}>
+          <Ionicons name="remove" size={22} color={DARK} />
+        </TouchableOpacity>
+      </View>
+
+      {/* Bottom drawer */}
+      <View style={[styles.drawer, { paddingBottom: insets.bottom + 12 }]}>
+        <Text style={styles.acceptedLabel}>Accepted</Text>
+
+        <View style={styles.infoPill}>
+          <Ionicons name="person-circle-outline" size={44} color="rgba(7,7,7,0.2)" />
+          <View style={styles.infoText}>
+            <Text style={styles.infoName} numberOfLines={1}>
+              {responder?.name ?? "Locating responder…"}
+            </Text>
+            <Text style={styles.infoStatus} numberOfLines={1}>
+              {distanceKm != null
+                ? `Accepted, ${formatDistance(distanceKm)}`
+                : "Accepted, on route…"}
+            </Text>
+          </View>
+          <View style={styles.infoRight}>
+            <Ionicons name="navigate" size={18} color={DARK} />
+            <Text style={styles.infoLocation} numberOfLines={1}>{victimLocationName}</Text>
+          </View>
+        </View>
+
+        <TouchableOpacity style={styles.cancelBtn} onPress={handleCancelSos} activeOpacity={0.85}>
+          <Text style={styles.cancelText}>Cancel SOS</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
+const markerStyles = StyleSheet.create({
+  container: { alignItems: "center" },
+  circle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: RED,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 3,
+    elevation: 4,
+  },
+  icon: { width: 26, height: 26, tintColor: "#fff" },
+  pin: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 7,
+    borderRightWidth: 7,
+    borderTopWidth: 10,
+    borderLeftColor: "transparent",
+    borderRightColor: "transparent",
+    borderTopColor: RED,
+    marginTop: -1,
+  },
+});
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: "#E8E2D9" },
+
+  header: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: RED,
+    alignItems: "center",
+    paddingBottom: 14,
+    zIndex: 10,
+  },
+  headerTitle: { color: "#fff", fontSize: 20, fontWeight: "700" },
+
+  locationCard: {
+    position: "absolute",
+    left: 16,
+    right: 88,
+    backgroundColor: "#fff",
+    borderRadius: 11,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 4,
+    zIndex: 10,
+  },
+  locationText: { flex: 1 },
+  locationLabel: { fontSize: 13, fontWeight: "600", color: DARK, marginBottom: 2 },
+  locationValue: { fontSize: 13, color: DARK },
+
+  zoomCard: {
+    position: "absolute",
+    right: 16,
+    backgroundColor: "#fff",
+    borderRadius: 10,
+    overflow: "hidden",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
+    zIndex: 10,
+  },
+  zoomBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  zoomSep: { height: 1, backgroundColor: "#E0E0E0", marginHorizontal: 6 },
+
+  drawer: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: "#fff",
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    paddingTop: 20,
+    paddingHorizontal: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 10,
+  },
+
+  acceptedLabel: { fontSize: 18, fontWeight: "600", color: DARK, marginBottom: 14 },
+
+  infoPill: {
+    backgroundColor: "#ECECEC",
+    borderRadius: 48,
+    height: 65,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    marginBottom: 14,
+    gap: 8,
+  },
+  infoText: { flex: 1 },
+  infoName: { fontSize: 16, color: DARK, fontWeight: "500" },
+  infoStatus: { fontSize: 13, color: "rgba(7,7,7,0.45)", marginTop: 2 },
+  infoRight: { alignItems: "flex-end", gap: 2, maxWidth: 80 },
+  infoLocation: { fontSize: 11, color: "rgba(7,7,7,0.5)", textAlign: "right" },
+
+  cancelBtn: {
+    backgroundColor: RED,
+    borderRadius: 48,
+    height: 60,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cancelText: { color: "#fff", fontSize: 18, fontWeight: "700" },
+});
