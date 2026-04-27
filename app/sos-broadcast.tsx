@@ -50,6 +50,7 @@ export default function SosBroadcastScreen() {
   const [selectedFilters, setSelectedFilters] = useState<Set<string>>(new Set());
 
   const hasCentredRef = useRef(false);
+  const hasNavigatedRef = useRef(false);
 
   // Watch position in real-time for the duration of the broadcast
   useEffect(() => {
@@ -101,6 +102,16 @@ export default function SosBroadcastScreen() {
     alertId ? { alertId } : "skip",
   );
   const respondedIds = new Set((alertResponders ?? []).map((r) => r.responderId));
+
+  // Navigate to sos-accepted once any responder accepts
+  useEffect(() => {
+    if (!alertId || hasNavigatedRef.current) return;
+    const accepted = (alertResponders ?? []).find((r) => r.status === "accepted");
+    if (accepted) {
+      hasNavigatedRef.current = true;
+      router.replace({ pathname: "/sos-accepted", params: { alertId } } as any);
+    }
+  }, [alertResponders]);
 
   const responderCount = nearbyUsers?.length ?? 0;
 
