@@ -79,6 +79,7 @@ export default function ResponderAcceptedScreen() {
   };
 
   const cancelResponse = useMutation(api.alerts.cancelResponse);
+  const markArrived    = useMutation(api.alerts.markArrived);
   const alert = useQuery(api.alerts.getById, alertId ? { id: alertId } : "skip");
 
   // Auto-exit when victim cancels the SOS
@@ -154,6 +155,9 @@ export default function ResponderAcceptedScreen() {
   }
 
   function handleArrivedAtScene() {
+    if (alertId) {
+      markArrived({ alertId }).catch(() => {});
+    }
     router.replace({
       pathname: "/responder-arrived" as any,
       params: {
