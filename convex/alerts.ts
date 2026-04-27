@@ -178,7 +178,7 @@ export const cancelResponse = mutation({
   },
 });
 
-// Returns the first accepted responder's name + real-time location for the victim's accepted screen.
+// Returns the first accepted/arrived responder's name + real-time location for the victim's accepted screen.
 export const getAcceptedResponder = query({
   args: { alertId: v.id("alerts") },
   handler: async (ctx, args) => {
@@ -187,7 +187,7 @@ export const getAcceptedResponder = query({
       .withIndex("by_alertId", (q) => q.eq("alertId", args.alertId))
       .take(50);
 
-    const accepted = responses.filter((r) => r.status === "accepted");
+    const accepted = responses.filter((r) => r.status === "accepted" || r.status === "arrived");
     if (accepted.length === 0) return null;
 
     const resp = accepted[0];
@@ -220,6 +220,81 @@ export const resolve = mutation({
     const alert = await ctx.db.get(args.id);
     if (!alert || alert.status !== "active") return;
     await ctx.db.patch(args.id, { status: "resolved", resolvedAt: Date.now() });
+  },
+});
+
+// Responder calls this when they physically arrive at the victim's location.
+export const markArrived = mutation({
+  args: { alertId: v.id("alerts") },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier),
+      )
+      .unique();
+    if (!user) throw new Error("User not found.");
+
+    const response = await ctx.db
+      .query("alertResponses")
+      .withIndex("by_alertId_and_responderId", (q) =>
+        q.eq("alertId", args.alertId).eq("responderId", user._id),
+      )
+      .unique();
+
+    if (response && response.status === "accepted") {
+      await ctx.db.patch(response._id, { status: "arrived", arrivedAt: Date.now() });
+    }
+  },
+});
+
+// Returns all data needed to render the victim's post-resolution case report.
+export const getCaseReport = query({
+  args: { alertId: v.id("alerts") },
+  handler: async (ctx, args) => {
+    const alert = await ctx.db.get(args.alertId);
+    if (!alert) return null;
+
+    const responses = await ctx.db
+      .query("alertResponses")
+      .withIndex("by_alertId", (q) => q.eq("alertId", args.alertId))
+      .take(50);
+
+    const response = responses.find(
+      (r) => r.status === "accepted" || r.status === "arrived",
+    );
+
+    let responderName: string | null = null;
+    let respondedAt: number | null = null;
+    let arrivedAt: number | null = null;
+
+    if (response) {
+      const responder = await ctx.db.get(response.responderId);
+      if (responder) {
+        responderName =
+          !responder.name || responder.name === "Unknown"
+            ? (responder.email?.split("@")[0] ?? null)
+            : responder.name;
+      }
+      respondedAt = response.respondedAt;
+      arrivedAt = response.arrivedAt ?? null;
+    }
+
+    return {
+      type:       alert.type,
+      category:   alert.category ?? null,
+      status:     alert.status,
+      latitude:   alert.latitude,
+      longitude:  alert.longitude,
+      triggeredAt: alert.triggeredAt,
+      resolvedAt:  alert.resolvedAt ?? null,
+      cancelledAt: alert.cancelledAt ?? null,
+      responderName,
+      respondedAt,
+      arrivedAt,
+    };
   },
 });
 
