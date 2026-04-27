@@ -120,9 +120,12 @@ export default function SosAcceptedScreen() {
     });
   }, [victimCoords, responderCoords]);
 
-  // Auto-exit when alert is no longer active (cancelled by either party)
+  // Auto-exit when alert is no longer active
   useEffect(() => {
-    if (alert && alert.status !== "active") {
+    if (!alert || alert.status === "active") return;
+    if (alert.status === "resolved") {
+      router.replace({ pathname: "/case-report" as any, params: { alertId: alertId ?? "" } });
+    } else {
       router.replace("/(tabs)" as any);
     }
   }, [alert?.status]);
