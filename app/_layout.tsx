@@ -82,7 +82,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe }: { hasSeenOnboarding: b
 
     const inTabsGroup = segments[0] === '(tabs)';
     const inAuthGroup = segments[0] === '(auth)';
-    const inRootModal = ['sos-confirm', 'sos-broadcast', 'medical-id', 'responder-accepted', 'responder-arrived', 'sos-accepted'].includes(segments[0] ?? '');
+    const inRootModal = ['sos-confirm', 'sos-broadcast', 'medical-id', 'responder-accepted', 'responder-arrived', 'sos-accepted', 'case-report'].includes(segments[0] ?? '');
 
     if (isSignedIn && !inTabsGroup && !inRootModal) {
       router.replace('/(tabs)');
@@ -115,6 +115,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe }: { hasSeenOnboarding: b
         <Stack.Screen name="responder-accepted"        options={{ presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="responder-arrived"         options={{ presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="sos-accepted"             options={{ presentation: 'fullScreenModal', headerShown: false }} />
+        <Stack.Screen name="case-report"              options={{ headerShown: false }} />
       </Stack>
       {!isReady && (
         <View style={loadingStyles.overlay}>
