@@ -154,9 +154,17 @@ export default function ResponderAcceptedScreen() {
   }
 
   function handleArrivedAtScene() {
-    Alert.alert("Arrived at Scene", "You have arrived at the victim's location.", [
-      { text: "OK" },
-    ]);
+    router.replace({
+      pathname: "/responder-arrived" as any,
+      params: {
+        alertId:    alertId ?? "",
+        victimName: victimName,
+        category:   category,
+        type:       alertType,
+        victimLat:  params.victimLat ?? "1.8584",
+        victimLng:  params.victimLng ?? "103.0806",
+      },
+    });
   }
 
   function handleCancelResponse() {
