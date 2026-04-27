@@ -54,6 +54,7 @@ type ActiveAlert = {
   latitude: number;
   longitude: number;
   triggeredAt: number;
+  hasAcceptedResponder: boolean;
 };
 
 function AlertCard({ item }: { item: ActiveAlert }) {
@@ -122,13 +123,17 @@ function AlertCard({ item }: { item: ActiveAlert }) {
         <Text style={cardStyles.metaText}>{relativeTime(item.triggeredAt)}</Text>
       </View>
       <TouchableOpacity
-        style={cardStyles.respondBtn}
-        activeOpacity={0.8}
-        onPress={handleRespond}
-        disabled={responding}
+        style={[cardStyles.respondBtn, item.hasAcceptedResponder && cardStyles.respondBtnDispatched]}
+        activeOpacity={item.hasAcceptedResponder ? 1 : 0.8}
+        onPress={item.hasAcceptedResponder ? undefined : handleRespond}
+        disabled={item.hasAcceptedResponder || responding}
       >
         <Text style={cardStyles.respondBtnText}>
-          {responding ? "Responding…" : "Respond"}
+          {item.hasAcceptedResponder
+            ? "Another responder dispatched"
+            : responding
+            ? "Responding…"
+            : "Respond"}
         </Text>
       </TouchableOpacity>
     </View>
@@ -510,6 +515,9 @@ const cardStyles = StyleSheet.create({
   },
   respondBtnDone: {
     backgroundColor: "#4CAF50",
+  },
+  respondBtnDispatched: {
+    backgroundColor: "#9E9E9E",
   },
   respondBtnText: {
     color: "#fff",
