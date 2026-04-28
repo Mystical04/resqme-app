@@ -74,6 +74,7 @@ export default function SosAcceptedScreen() {
   const mapRef = useRef<MapView>(null);
   const currentRegion = useRef<Region | null>(null);
   const hasFitRef = useRef(false);
+  const hasSeenResponderRef = useRef(false);
 
   const [victimLocationName, setVictimLocationName] = useState("Locating…");
 
@@ -129,6 +130,20 @@ export default function SosAcceptedScreen() {
       router.replace("/(tabs)" as any);
     }
   }, [alert?.status]);
+
+  // Go back to broadcast if responder cancels while alert is still active
+  useEffect(() => {
+    if (responder) {
+      hasSeenResponderRef.current = true;
+      return;
+    }
+    if (hasSeenResponderRef.current && responder === null && alert?.status === "active") {
+      router.replace({
+        pathname: "/sos-broadcast",
+        params: { alertId: alertId ?? "", category: alert.category ?? "" },
+      } as any);
+    }
+  }, [responder, alert?.status]);
 
   function zoomIn() {
     const r = currentRegion.current;
