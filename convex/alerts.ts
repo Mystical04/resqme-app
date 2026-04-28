@@ -298,6 +298,75 @@ export const getCaseReport = query({
   },
 });
 
+// Returns all data needed to render the responder's post-resolution case report.
+export const getResponderReport = query({
+  args: { alertId: v.id("alerts") },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+
+    const responder = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier),
+      )
+      .unique();
+    if (!responder) return null;
+
+    const alert = await ctx.db.get(args.alertId);
+    if (!alert) return null;
+
+    const victim = await ctx.db.get(alert.victimId);
+    const victimName =
+      !victim?.name || victim.name === "Unknown"
+        ? (victim?.email?.split("@")[0] ?? "Unknown")
+        : victim.name;
+
+    const response = await ctx.db
+      .query("alertResponses")
+      .withIndex("by_alertId_and_responderId", (q) =>
+        q.eq("alertId", args.alertId).eq("responderId", responder._id),
+      )
+      .unique();
+
+    // All non-declined responses by this responder for record stats
+    const allResponses = await ctx.db
+      .query("alertResponses")
+      .withIndex("by_responderId", (q) => q.eq("responderId", responder._id))
+      .take(200);
+
+    const activeResponses = allResponses.filter(
+      (r) => r.status === "accepted" || r.status === "arrived",
+    );
+    const totalCases = activeResponses.length;
+
+    const responseTimes: number[] = [];
+    for (const r of activeResponses) {
+      const a = await ctx.db.get(r.alertId);
+      if (a) responseTimes.push(r.respondedAt - a.triggeredAt);
+    }
+    const avgResponseMs =
+      responseTimes.length > 0
+        ? responseTimes.reduce((s, v) => s + v, 0) / responseTimes.length
+        : null;
+
+    return {
+      type:        alert.type,
+      category:    alert.category ?? null,
+      status:      alert.status,
+      latitude:    alert.latitude,
+      longitude:   alert.longitude,
+      triggeredAt: alert.triggeredAt,
+      resolvedAt:  alert.resolvedAt ?? null,
+      victimName,
+      respondedAt: response?.respondedAt ?? null,
+      arrivedAt:   response?.arrivedAt ?? null,
+      totalCases,
+      avgResponseMs,
+    };
+  },
+});
+
 // Responder calls this to accept an alert. Saves their location at time of response.
 export const respond = mutation({
   args: {
