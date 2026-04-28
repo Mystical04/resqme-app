@@ -1,5 +1,6 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371;
@@ -417,5 +418,89 @@ export const respond = mutation({
     } else {
       await ctx.db.insert("locations", { userId: user._id, latitude: args.latitude, longitude: args.longitude, updatedAt: Date.now() });
     }
+  },
+});
+
+export const getVictimHistory = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return [];
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .unique();
+    if (!user) return [];
+
+    const alerts = await ctx.db
+      .query("alerts")
+      .withIndex("by_victimId", (q) => q.eq("victimId", user._id))
+      .order("desc")
+      .take(50);
+
+    return alerts
+      .filter((a) => a.status !== "active")
+      .map((a) => ({
+        _id: a._id as Id<"alerts">,
+        category: a.category ?? null,
+        type: a.type,
+        status: a.status,
+        latitude: a.latitude,
+        longitude: a.longitude,
+        triggeredAt: a.triggeredAt,
+        resolvedAt: a.resolvedAt ?? null,
+        cancelledAt: a.cancelledAt ?? null,
+      }));
+  },
+});
+
+export const getResponderHistory = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return [];
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .unique();
+    if (!user) return [];
+
+    const responses = await ctx.db
+      .query("alertResponses")
+      .withIndex("by_responderId", (q) => q.eq("responderId", user._id))
+      .order("desc")
+      .take(50);
+
+    const results: Array<{
+      _id: Id<"alerts">;
+      category: string | null;
+      type: string;
+      status: string;
+      latitude: number;
+      longitude: number;
+      triggeredAt: number;
+      resolvedAt: number | null;
+      respondedAt: number;
+      arrivedAt: number | null;
+    }> = [];
+
+    for (const resp of responses) {
+      if (resp.status === "declined") continue;
+      const alert = await ctx.db.get(resp.alertId);
+      if (!alert || alert.status === "active") continue;
+      results.push({
+        _id: alert._id,
+        category: alert.category ?? null,
+        type: alert.type,
+        status: alert.status,
+        latitude: alert.latitude,
+        longitude: alert.longitude,
+        triggeredAt: alert.triggeredAt,
+        resolvedAt: alert.resolvedAt ?? null,
+        respondedAt: resp.respondedAt,
+        arrivedAt: resp.arrivedAt ?? null,
+      });
+    }
+    return results;
   },
 });
