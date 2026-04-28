@@ -453,9 +453,7 @@ export default function AccountScreen() {
 
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.headerBtn}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
+        <View style={styles.headerBtn} />
         <Text style={styles.headerTitle}>Account</Text>
         <TouchableOpacity style={styles.headerBtn}>
           <Ionicons name="notifications" size={24} color="#fff" />
