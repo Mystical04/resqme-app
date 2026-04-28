@@ -122,9 +122,10 @@ export default function HomeScreen() {
                   key={item.key}
                   style={styles.menuItem}
                   onPress={() => {
-                    if (item.key === "medid")      router.push("/medical-id");
-                    else if (item.key === "contacts") router.push("/(tabs)/contacts");
-                    else if (item.key === "firstaid") router.push("/(tabs)/first-aid");
+                    if (item.key === "medid")          router.push("/medical-id");
+                    else if (item.key === "contacts")  router.push("/(tabs)/contacts");
+                    else if (item.key === "firstaid")  router.push("/(tabs)/first-aid");
+                    else if (item.key === "history")   router.push("/emergency-history");
                   }}
                 >
                   <Image
