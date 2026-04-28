@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -127,9 +128,10 @@ function TimelineRow({
 export default function ResponderReportScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ alertId: string; distanceKm: string }>();
+  const params = useLocalSearchParams<{ alertId: string; distanceKm: string; back?: string }>();
   const alertId = params.alertId as Id<"alerts"> | undefined;
   const distanceKm = parseFloat(params.distanceKm ?? "0") || null;
+  const back = params.back === "1";
 
   const report = useQuery(api.alerts.getResponderReport, alertId ? { alertId } : "skip");
   const [locationName, setLocationName] = useState("Locating…");
@@ -190,7 +192,15 @@ export default function ResponderReportScreen() {
       <StatusBar style="light" />
 
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        {back ? (
+          <TouchableOpacity onPress={() => router.back()} style={styles.headerSide} activeOpacity={0.7}>
+            <Ionicons name="arrow-back" size={24} color="#fff" />
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.headerSide} />
+        )}
         <Text style={styles.headerTitle}>Case Report</Text>
+        <View style={styles.headerSide} />
       </View>
 
       <ScrollView
@@ -358,13 +368,15 @@ export default function ResponderReportScreen() {
         </View>
 
         {/* Back to Home */}
-        <TouchableOpacity
-          style={styles.homeBtn}
-          onPress={() => router.replace("/(tabs)")}
-          activeOpacity={0.85}
-        >
-          <Text style={styles.homeBtnText}>Back to Home</Text>
-        </TouchableOpacity>
+        {!back && (
+          <TouchableOpacity
+            style={styles.homeBtn}
+            onPress={() => router.replace("/(tabs)")}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.homeBtnText}>Back to Home</Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
     </View>
   );
@@ -403,9 +415,13 @@ const styles = StyleSheet.create({
 
   header: {
     backgroundColor: RED,
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
     paddingBottom: 14,
   },
+  headerSide:  { width: 36, alignItems: "center" },
   headerTitle: { color: "#fff", fontSize: 20, fontWeight: "700" },
 
   scroll:        { flex: 1 },
