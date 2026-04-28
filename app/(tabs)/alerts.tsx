@@ -297,9 +297,7 @@ export default function AlertsScreen() {
 
       <View style={styles.overlay} pointerEvents="box-none">
         <View style={[styles.header, { paddingTop: 12 + insets.top }]}>
-          <TouchableOpacity style={styles.headerBtn}>
-            <Ionicons name="arrow-back" size={24} color="#fff" />
-          </TouchableOpacity>
+          <View style={styles.headerBtn} />
           <Text style={styles.headerTitle}>Active Alerts</Text>
           <View style={styles.headerRight}>
             <TouchableOpacity style={styles.headerBtn}>
