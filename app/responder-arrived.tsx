@@ -79,9 +79,9 @@ export default function ResponderArrivedScreen() {
   const resolveAlert   = useMutation(api.alerts.resolve);
   const alert          = useQuery(api.alerts.getById, alertId ? { id: alertId } : "skip");
 
-  // Auto-exit when victim cancels SOS
+  // Auto-exit when victim cancels SOS (skip if responder is completing the case themselves)
   useEffect(() => {
-    if (alert && alert.status !== "active") {
+    if (alert && alert.status !== "active" && !isCompletingRef.current) {
       router.replace("/(tabs)" as any);
     }
   }, [alert?.status]);
@@ -96,7 +96,8 @@ export default function ResponderArrivedScreen() {
 
   const [responderCoords, setResponderCoords] = useState<Coords | null>(null);
   const [victimLocation, setVictimLocation]   = useState("Locating…");
-  const hasFitRef = useRef(false);
+  const hasFitRef       = useRef(false);
+  const isCompletingRef = useRef(false);
 
   // Watch responder position during on-scene
   useEffect(() => {
@@ -151,6 +152,18 @@ export default function ResponderArrivedScreen() {
     );
   }
 
+  function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * (Math.PI / 180);
+    const dLon = (lon2 - lon1) * (Math.PI / 180);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(lat1 * (Math.PI / 180)) *
+        Math.cos(lat2 * (Math.PI / 180)) *
+        Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
   function handleCompleteCase() {
     Alert.alert(
       "Complete Case",
@@ -161,10 +174,22 @@ export default function ResponderArrivedScreen() {
           text: "Complete",
           style: "default",
           onPress: async () => {
+            isCompletingRef.current = true;
             if (alertId) {
               try { await resolveAlert({ id: alertId }); } catch { /* ignore */ }
             }
-            router.replace("/(tabs)");
+            const distanceKm = responderCoords
+              ? haversineKm(
+                  responderCoords.latitude,
+                  responderCoords.longitude,
+                  victimCoords.latitude,
+                  victimCoords.longitude,
+                ).toFixed(2)
+              : "0";
+            router.replace({
+              pathname: "/responder-report",
+              params: { alertId: alertId ?? "", distanceKm },
+            } as any);
           },
         },
       ],
