@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery, useConvexAuth } from "convex/react";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -35,6 +35,7 @@ export default function SosBroadcastScreen() {
   const params    = useLocalSearchParams<{ alertId: string; category?: string }>();
   const alertId   = params.alertId as Id<"alerts"> | undefined;
 
+  const { isAuthenticated: isConvexAuthenticated } = useConvexAuth();
   const cancelAlert    = useMutation(api.alerts.cancel);
   const upsertLocation = useMutation(api.locations.upsert);
   const communities    = useQuery(api.communities.list);
@@ -68,7 +69,7 @@ export default function SosBroadcastScreen() {
         async (pos) => {
           const c = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
           setCoords(c);
-          upsertLocation(c).catch(() => {});
+          if (isConvexAuthenticated) upsertLocation(c).catch(() => {});
 
           // Centre map only on first fix
           if (!hasCentredRef.current) {
