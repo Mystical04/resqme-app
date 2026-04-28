@@ -121,7 +121,11 @@ export default function HomeScreen() {
                 <TouchableOpacity
                   key={item.key}
                   style={styles.menuItem}
-                  onPress={() => item.key === "medid" ? router.push("/medical-id") : undefined}
+                  onPress={() => {
+                    if (item.key === "medid")      router.push("/medical-id");
+                    else if (item.key === "contacts") router.push("/(tabs)/contacts");
+                    else if (item.key === "firstaid") router.push("/(tabs)/first-aid");
+                  }}
                 >
                   <Image
                     source={item.icon}
