@@ -141,6 +141,7 @@ function AlertCard({ item }: { item: ActiveAlert }) {
 }
 
 export default function AlertsScreen() {
+  const router = useRouter();
   const mapRef = useRef<MapView>(null);
   const currentRegion = useRef<Region>({
     latitude: 1.8584,
@@ -345,6 +346,15 @@ export default function AlertsScreen() {
               color={locating ? "#aaa" : RED}
             />
           </TouchableOpacity>
+
+          <View style={styles.noticeBanner}>
+            <Ionicons name="alert-circle" size={14} color={RED} style={{ marginRight: 6, marginTop: 1 }} />
+            <Text style={styles.noticeText}>
+              ResQMe does <Text style={styles.noticeBold}>not</Text> replace emergency services.
+              Call <Text style={styles.noticeBold}>999</Text> for life-threatening situations.{" "}
+              <Text style={styles.noticeLink} onPress={() => router.push("/terms")}>Read more</Text>
+            </Text>
+          </View>
 
           <View style={styles.zoomCard} pointerEvents="box-none">
             <TouchableOpacity
@@ -578,6 +588,33 @@ const styles = StyleSheet.create({
   alertBannerText: { color: "#fff", fontSize: 14 },
   alertBannerBold: { fontWeight: "bold", fontSize: 14 },
   alertBannerDisabled: { opacity: 0.45 },
+
+  noticeBanner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    backgroundColor: "rgba(255,255,255,0.88)",
+    borderLeftWidth: 3,
+    borderLeftColor: RED,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    marginTop: 6,
+  },
+  noticeText: {
+    flex: 1,
+    fontSize: 11,
+    color: "#444",
+    lineHeight: 16,
+  },
+  noticeBold: {
+    fontWeight: "700",
+    color: RED,
+  },
+  noticeLink: {
+    fontWeight: "700",
+    color: RED,
+    textDecorationLine: "underline",
+  },
 
   locationCard: {
     backgroundColor: "#fff",
