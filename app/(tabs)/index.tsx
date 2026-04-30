@@ -2,19 +2,24 @@ import { useAuth } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
 import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
+  FlatList,
   Image,
+  Linking,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { api } from "@/convex/_generated/api";
-import { useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 
 import emergencyIcon from "@/assets/images/emergency_icon.png";
 import emergencyPersonIcon from "@/assets/images/emergency_person_icon.png";
@@ -25,7 +30,7 @@ import socialIcon from "@/assets/images/social_icon.png";
 
 function relativeTime(ts: number | undefined | null): string {
   if (!ts) return "Never";
-  const diff = Math.floor((Date.now() - ts) / 1000); // seconds ago
+  const diff = Math.floor((Date.now() - ts) / 1000);
   if (diff < 60) return "Just now";
   if (diff < 3600) {
     const m = Math.floor(diff / 60);
@@ -39,24 +44,77 @@ function relativeTime(ts: number | undefined | null): string {
   return `${d} day${d !== 1 ? "s" : ""} ago`;
 }
 
+function formatNewsDate(ms: number): string {
+  return new Date(ms).toLocaleDateString("en-MY", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 const RED = "#DE2B2B";
 const CREAM = "#FFEDED";
 const DARK = "#361717";
 
+const CARD_COLORS = ["#DE2B2B", "#1A7FC1", "#2E9E6B", "#D67321", "#8B44AC"];
+
+const CATEGORY_COLORS: Record<string, string> = {
+  medical:    "#C0392B",
+  physical:   "#D67321",
+  security:   "#1A4A7C",
+  fire_hazard:"#E65100",
+  unsure:     "#555555",
+};
+
+const CATEGORY_LABELS: Record<string, string> = {
+  medical:    "Medical Emergency",
+  physical:   "Physical Distress",
+  security:   "Security Threat",
+  fire_hazard:"Fire Hazard",
+  unsure:     "Emergency",
+};
+
 const QUICK_ITEMS = [
-  { key: "faq", label: "FAQ", icon: faqIcon },
-  { key: "contacts", label: "Emergency\nContacts", icon: emergencyPersonIcon },
-  { key: "firstaid", label: "First Aid\nGuides", icon: firstAidIcon },
-  { key: "facility", label: "Health\nFacilities", icon: socialIcon },
-  { key: "medid", label: "Medical ID", icon: medicalCardIcon },
-  { key: "history", label: "Emergency\nHistory", icon: emergencyIcon },
+  { key: "contacts", label: "Emergency contacts", subtitle: "Manage your contacts",  icon: emergencyPersonIcon, iconBg: "#FFE4E4" },
+  { key: "firstaid", label: "First aid guides",   subtitle: "Step-by-step help",     icon: firstAidIcon,        iconBg: "#E4F5EC" },
+  { key: "medid",    label: "Medical ID",          subtitle: "Your health profile",   icon: medicalCardIcon,     iconBg: "#E4EEFF" },
+  { key: "facility", label: "Health facilities",   subtitle: "Nearby hospitals",      icon: socialIcon,          iconBg: "#EEE4FF" },
+  { key: "faq",      label: "FAQ",                 subtitle: "Common questions",      icon: faqIcon,             iconBg: "#FFF5E4" },
+  { key: "history",  label: "Emergency history",   subtitle: "Past SOS cases",        icon: emergencyIcon,       iconBg: "#F0F0F0" },
 ];
 
 export default function HomeScreen() {
   const { signOut } = useAuth();
   const router = useRouter();
+  const { width: screenWidth } = useWindowDimensions();
+  const cardWidth = screenWidth - 28;
+
   const convexUser = useQuery(api.users.getCurrentUser);
   const displayEmail = convexUser?.email ?? "User";
+
+  const news = useQuery(api.news.getLatestNews);
+  const doRefreshNews = useAction(api.news.refreshNews);
+  const activeAlerts = useQuery(api.alerts.listActive);
+
+  const [alertsIdx, setAlertsIdx] = useState(0);
+  const [fetchTriggered, setFetchTriggered] = useState(false);
+  const [showAllBulletins, setShowAllBulletins] = useState(false);
+
+  // Seed news on first load if the DB is empty
+  useEffect(() => {
+    if (!fetchTriggered && news !== undefined && news.length === 0) {
+      setFetchTriggered(true);
+      doRefreshNews().catch(() => {});
+    }
+  }, [news, fetchTriggered, doRefreshNews]);
+
+  const allBulletins = news ?? [];
+  const bulletinNewsList = showAllBulletins ? allBulletins : allBulletins.slice(0, 4);
+
+  const onAlertsScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const idx = Math.round(e.nativeEvent.contentOffset.x / cardWidth);
+    setAlertsIdx(Math.max(0, Math.min(idx, (activeAlerts?.length ?? 1) - 1)));
+  };
 
   return (
     <SafeAreaView style={styles.safeAreaTop} edges={["top"]}>
@@ -104,55 +162,163 @@ export default function HomeScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Carousel placeholder */}
-          <View style={styles.carouselCard} />
+          {/* ── Active Alerts Banner ── */}
+          <View style={styles.alertsBannerCard}>
+            {activeAlerts === undefined ? (
+              <View style={styles.alertsClear}>
+                <Ionicons name="shield-checkmark-outline" size={36} color="#BBB8B8" />
+                <Text style={[styles.alertsClearTitle, { color: "#BBB8B8" }]}>Loading…</Text>
+              </View>
+            ) : activeAlerts.length === 0 ? (
+              <View style={styles.alertsClear}>
+                <Ionicons name="shield-checkmark" size={40} color="#2E9E6B" />
+                <Text style={styles.alertsClearTitle}>All Clear</Text>
+                <Text style={styles.alertsClearSub}>No active emergencies on campus</Text>
+              </View>
+            ) : (
+              <FlatList
+                data={activeAlerts}
+                keyExtractor={(item) => item._id}
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                style={StyleSheet.absoluteFill}
+                onMomentumScrollEnd={onAlertsScrollEnd}
+                getItemLayout={(_, index) => ({
+                  length: cardWidth,
+                  offset: cardWidth * index,
+                  index,
+                })}
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={[
+                      styles.alertCardItem,
+                      { width: cardWidth, backgroundColor: CATEGORY_COLORS[item.category ?? "unsure"] },
+                    ]}
+                    onPress={() => router.push("/(tabs)/alerts")}
+                    activeOpacity={0.9}
+                  >
+                    <View style={styles.alertCardContent}>
+                      <View style={styles.alertTopRow}>
+                        <View style={styles.alertBadge}>
+                          <Text style={styles.alertBadgeText}>ACTIVE ALERT</Text>
+                        </View>
+                        <Text style={styles.alertTimeAgo}>{relativeTime(item.triggeredAt)}</Text>
+                      </View>
+                      <Text style={styles.alertVictimName} numberOfLines={1}>
+                        {item.victimName}
+                      </Text>
+                      <View style={styles.alertBottomRow}>
+                        <Text style={styles.alertCategoryLabel}>
+                          {CATEGORY_LABELS[item.category ?? "unsure"]}
+                        </Text>
+                        <View style={[styles.alertResponderPill, item.hasAcceptedResponder && styles.alertResponderPillActive]}>
+                          <Text style={styles.alertResponderPillText}>
+                            {item.hasAcceptedResponder ? "Help on the way" : "Awaiting responder"}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                )}
+              />
+            )}
+          </View>
 
-          {/* Carousel dots */}
+          {/* Dots — only when multiple active alerts */}
           <View style={styles.dotsRow}>
-            {[0, 1, 2, 3, 4].map((i) => (
-              <View key={i} style={[styles.dot, i === 0 && styles.dotActive]} />
-            ))}
+            {(activeAlerts?.length ?? 0) > 1
+              ? activeAlerts!.map((_, i) => (
+                  <View key={i} style={[styles.dot, i === alertsIdx && styles.dotActive]} />
+                ))
+              : null}
           </View>
 
           {/* Quick-access grid */}
-          <View style={styles.gridCard}>
-            <View style={styles.menuGrid}>
-              {QUICK_ITEMS.map((item) => (
-                <TouchableOpacity
-                  key={item.key}
-                  style={styles.menuItem}
-                  onPress={() => {
-                    if (item.key === "medid")          router.push("/medical-id");
-                    else if (item.key === "contacts")  router.push("/(tabs)/contacts");
-                    else if (item.key === "firstaid")  router.push("/(tabs)/first-aid");
-                    else if (item.key === "history")   router.push("/emergency-history");
-                  }}
-                >
-                  <Image
-                    source={item.icon}
-                    style={styles.menuIcon}
-                    resizeMode="contain"
-                  />
-                  <Text style={styles.menuLabel}>{item.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            <View style={styles.divider} />
-            <TouchableOpacity style={styles.seeAllBtn}>
-              <Text style={styles.seeAllText}>See All</Text>
-            </TouchableOpacity>
+          <View style={styles.quickGrid}>
+            {QUICK_ITEMS.map((item) => (
+              <TouchableOpacity
+                key={item.key}
+                style={styles.quickCard}
+                onPress={() => {
+                  if (item.key === "medid")         router.push("/medical-id");
+                  else if (item.key === "contacts") router.push("/(tabs)/contacts");
+                  else if (item.key === "firstaid") router.push("/(tabs)/first-aid");
+                  else if (item.key === "history")  router.push("/emergency-history");
+                }}
+              >
+                <View style={[styles.quickIconBg, { backgroundColor: item.iconBg }]}>
+                  <Image source={item.icon} style={styles.quickIcon} resizeMode="contain" />
+                </View>
+                <Text style={styles.quickLabel}>{item.label}</Text>
+                <Text style={styles.quickSub}>{item.subtitle}</Text>
+              </TouchableOpacity>
+            ))}
           </View>
 
-          {/* Health Bulletins */}
+          {/* ── Health Bulletins ── */}
           <Text style={styles.sectionTitle}>Health Bulletins</Text>
-          <View style={styles.bulletinsCard}>
-            <View style={styles.bulletinsPlaceholder} />
-            <View style={styles.readMoreRow}>
-              <TouchableOpacity>
-                <Text style={styles.readMoreText}>Read More</Text>
-              </TouchableOpacity>
+          {bulletinNewsList.length > 0 ? (
+            bulletinNewsList.map((item, index) => (
+              <View key={item._id} style={[styles.bulletinsCard, index < bulletinNewsList.length - 1 && { marginBottom: 12 }]}>
+                <View
+                  style={[
+                    styles.bulletinsPlaceholder,
+                    { backgroundColor: CARD_COLORS[(index + 1) % CARD_COLORS.length] },
+                  ]}
+                >
+                  {item.imageUrl ? (
+                    <Image
+                      source={{ uri: item.imageUrl }}
+                      style={StyleSheet.absoluteFill}
+                      resizeMode="cover"
+                    />
+                  ) : null}
+                  <View style={[styles.bulletinsHeaderContent, item.imageUrl ? styles.bulletinsHeaderOverlay : null]}>
+                    <Text style={styles.bulletinsHeaderLabel}>MOH Malaysia</Text>
+                    <Text style={styles.bulletinsHeaderDate}>
+                      {formatNewsDate(item.pubDateMs)}
+                    </Text>
+                  </View>
+                </View>
+                <View style={{ padding: 12 }}>
+                  <Text style={styles.bulletinTitle} numberOfLines={2}>
+                    {item.title}
+                  </Text>
+                  {item.description ? (
+                    <Text style={styles.bulletinDesc} numberOfLines={3}>
+                      {item.description}
+                    </Text>
+                  ) : null}
+                </View>
+                <View style={styles.readMoreRow}>
+                  <TouchableOpacity onPress={() => Linking.openURL(item.link).catch(() => {})}>
+                    <Text style={styles.readMoreText}>Read More</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))
+          ) : (
+            <View style={styles.bulletinsCard}>
+              <View style={styles.bulletinsPlaceholder} />
             </View>
-          </View>
+          )}
+
+          {allBulletins.length > 4 ? (
+            <TouchableOpacity
+              style={styles.seeMoreBtn}
+              onPress={() => setShowAllBulletins((v) => !v)}
+            >
+              <Text style={styles.seeMoreText}>
+                {showAllBulletins ? "See less" : "See more"}
+              </Text>
+              <Ionicons
+                name={showAllBulletins ? "chevron-up" : "chevron-down"}
+                size={16}
+                color={RED}
+              />
+            </TouchableOpacity>
+          ) : null}
 
           <View style={{ height: 16 }} />
         </ScrollView>
@@ -190,14 +356,95 @@ const styles = StyleSheet.create({
 
   // Scroll
   scroll: { flex: 1 },
-  scrollContent: { padding: 14 },
+  scrollContent: { padding: 14, paddingBottom: 100 },
 
-  // Carousel
-  carouselCard: {
+  // Active Alerts Banner
+  alertsBannerCard: {
     height: 160,
-    backgroundColor: "#BBB8B8",
     borderRadius: 11,
+    overflow: "hidden",
+    backgroundColor: "#1E1E1E",
   },
+  alertsClear: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: "#F0FAF5",
+  },
+  alertsClearTitle: {
+    fontSize: 16,
+    fontWeight: "bold",
+    color: "#2E9E6B",
+  },
+  alertsClearSub: {
+    fontSize: 12,
+    color: "#666",
+  },
+  alertCardItem: {
+    height: 160,
+    justifyContent: "flex-end",
+  },
+  alertCardContent: {
+    backgroundColor: "rgba(0,0,0,0.45)",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 4,
+  },
+  alertTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 2,
+  },
+  alertBadge: {
+    backgroundColor: "rgba(255,255,255,0.25)",
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  alertBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 0.8,
+  },
+  alertTimeAgo: {
+    color: "rgba(255,255,255,0.8)",
+    fontSize: 11,
+  },
+  alertVictimName: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontWeight: "bold",
+  },
+  alertBottomRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 4,
+  },
+  alertCategoryLabel: {
+    color: "rgba(255,255,255,0.85)",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  alertResponderPill: {
+    backgroundColor: "rgba(255,255,255,0.2)",
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  alertResponderPillActive: {
+    backgroundColor: "rgba(46,158,107,0.85)",
+  },
+  alertResponderPillText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "600",
+  },
+
+  // Dots
   dotsRow: {
     flexDirection: "row",
     justifyContent: "center",
@@ -221,34 +468,35 @@ const styles = StyleSheet.create({
     borderColor: RED,
   },
 
-  // Quick-access grid card
-  gridCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 11,
-    paddingTop: 8,
-    marginBottom: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  menuGrid: {
+  // Quick-access grid
+  quickGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    paddingHorizontal: 4,
-    paddingBottom: 4,
+    gap: 12,
+    marginBottom: 20,
   },
-  menuItem: {
-    width: "33.33%",
+  quickCard: {
+    width: "47.5%",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    padding: 14,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  quickIconBg: {
+    width: 50,
+    height: 50,
+    borderRadius: 13,
+    justifyContent: "center",
     alignItems: "center",
-    paddingVertical: 12,
+    marginBottom: 10,
   },
-  menuIcon: { width: 48, height: 48, marginBottom: 6 },
-  menuLabel: { color: DARK, fontSize: 12, textAlign: "center", lineHeight: 16 },
-  divider: { height: 1, backgroundColor: "#E0E0E0", marginHorizontal: 12 },
-  seeAllBtn: { alignItems: "center", paddingVertical: 12 },
-  seeAllText: { color: DARK, fontSize: 15, fontWeight: "bold" },
+  quickIcon: { width: 28, height: 28 },
+  quickLabel: { color: DARK, fontSize: 13, fontWeight: "bold", marginBottom: 2 },
+  quickSub: { color: "#888", fontSize: 11 },
 
   // Health Bulletins
   sectionTitle: {
@@ -262,11 +510,54 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     overflow: "hidden",
   },
-  bulletinsPlaceholder: { height: 120, backgroundColor: "#BBB8B8" },
+  bulletinsPlaceholder: {
+    height: 90,
+    backgroundColor: "#BBB8B8",
+    justifyContent: "flex-end",
+  },
+  bulletinsHeaderContent: {
+    paddingHorizontal: 12,
+    paddingBottom: 10,
+  },
+  bulletinsHeaderLabel: {
+    color: "rgba(255,255,255,0.8)",
+    fontSize: 10,
+    fontWeight: "600",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  bulletinsHeaderDate: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    marginTop: 2,
+  },
+  bulletinsHeaderOverlay: {
+    backgroundColor: "rgba(0,0,0,0.45)",
+  },
+  bulletinTitle: {
+    color: DARK,
+    fontSize: 13,
+    fontWeight: "bold",
+    lineHeight: 18,
+    marginBottom: 4,
+  },
+  bulletinDesc: {
+    color: "#666",
+    fontSize: 12,
+    lineHeight: 17,
+  },
   readMoreRow: {
     alignItems: "flex-end",
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
   readMoreText: { color: "#0077FF", fontSize: 15, fontWeight: "bold" },
+  seeMoreBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    paddingVertical: 12,
+  },
+  seeMoreText: { color: RED, fontSize: 14, fontWeight: "bold" },
 });
