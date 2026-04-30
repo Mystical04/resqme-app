@@ -1,7 +1,7 @@
 import { useAuth } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
-import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
 import {
   FlatList,
@@ -59,28 +59,64 @@ const DARK = "#361717";
 const CARD_COLORS = ["#DE2B2B", "#1A7FC1", "#2E9E6B", "#D67321", "#8B44AC"];
 
 const CATEGORY_COLORS: Record<string, string> = {
-  medical:    "#C0392B",
-  physical:   "#D67321",
-  security:   "#1A4A7C",
-  fire_hazard:"#E65100",
-  unsure:     "#555555",
+  medical: "#C0392B",
+  physical: "#D67321",
+  security: "#1A4A7C",
+  fire_hazard: "#E65100",
+  unsure: "#555555",
 };
 
 const CATEGORY_LABELS: Record<string, string> = {
-  medical:    "Medical Emergency",
-  physical:   "Physical Distress",
-  security:   "Security Threat",
-  fire_hazard:"Fire Hazard",
-  unsure:     "Emergency",
+  medical: "Medical Emergency",
+  physical: "Physical Distress",
+  security: "Security Threat",
+  fire_hazard: "Fire Hazard",
+  unsure: "Emergency",
 };
 
 const QUICK_ITEMS = [
-  { key: "contacts", label: "Emergency contacts", subtitle: "Manage your contacts",  icon: emergencyPersonIcon, iconBg: "#FFE4E4" },
-  { key: "firstaid", label: "First aid guides",   subtitle: "Step-by-step help",     icon: firstAidIcon,        iconBg: "#E4F5EC" },
-  { key: "medid",    label: "Medical ID",          subtitle: "Your health profile",   icon: medicalCardIcon,     iconBg: "#E4EEFF" },
-  { key: "facility", label: "Health facilities",   subtitle: "Nearby hospitals",      icon: socialIcon,          iconBg: "#EEE4FF" },
-  { key: "faq",      label: "FAQ",                 subtitle: "Common questions",      icon: faqIcon,             iconBg: "#FFF5E4" },
-  { key: "history",  label: "Emergency history",   subtitle: "Past SOS cases",        icon: emergencyIcon,       iconBg: "#F0F0F0" },
+  {
+    key: "contacts",
+    label: "Emergency contacts",
+    subtitle: "Manage your contacts",
+    icon: emergencyPersonIcon,
+    iconBg: "#FFE4E4",
+  },
+  {
+    key: "firstaid",
+    label: "First aid guides",
+    subtitle: "Step-by-step help",
+    icon: firstAidIcon,
+    iconBg: "#E4F5EC",
+  },
+  {
+    key: "medid",
+    label: "Medical ID",
+    subtitle: "Your health profile",
+    icon: medicalCardIcon,
+    iconBg: "#E4EEFF",
+  },
+  {
+    key: "facility",
+    label: "Health facilities",
+    subtitle: "Nearby hospitals",
+    icon: socialIcon,
+    iconBg: "#EEE4FF",
+  },
+  {
+    key: "faq",
+    label: "FAQ",
+    subtitle: "Common questions",
+    icon: faqIcon,
+    iconBg: "#FFF5E4",
+  },
+  {
+    key: "history",
+    label: "Emergency history",
+    subtitle: "Past SOS cases",
+    icon: emergencyIcon,
+    iconBg: "#F0F0F0",
+  },
 ];
 
 export default function HomeScreen() {
@@ -109,7 +145,9 @@ export default function HomeScreen() {
   }, [news, fetchTriggered, doRefreshNews]);
 
   const allBulletins = news ?? [];
-  const bulletinNewsList = showAllBulletins ? allBulletins : allBulletins.slice(0, 4);
+  const bulletinNewsList = showAllBulletins
+    ? allBulletins
+    : allBulletins.slice(0, 4);
 
   const onAlertsScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const idx = Math.round(e.nativeEvent.contentOffset.x / cardWidth);
@@ -166,14 +204,22 @@ export default function HomeScreen() {
           <View style={styles.alertsBannerCard}>
             {activeAlerts === undefined ? (
               <View style={styles.alertsClear}>
-                <Ionicons name="shield-checkmark-outline" size={36} color="#BBB8B8" />
-                <Text style={[styles.alertsClearTitle, { color: "#BBB8B8" }]}>Loading…</Text>
+                <Ionicons
+                  name="shield-checkmark-outline"
+                  size={36}
+                  color="#BBB8B8"
+                />
+                <Text style={[styles.alertsClearTitle, { color: "#BBB8B8" }]}>
+                  Loading…
+                </Text>
               </View>
             ) : activeAlerts.length === 0 ? (
               <View style={styles.alertsClear}>
                 <Ionicons name="shield-checkmark" size={40} color="#2E9E6B" />
                 <Text style={styles.alertsClearTitle}>All Clear</Text>
-                <Text style={styles.alertsClearSub}>No active emergencies on campus</Text>
+                <Text style={styles.alertsClearSub}>
+                  No active emergencies on your area
+                </Text>
               </View>
             ) : (
               <FlatList
@@ -193,7 +239,11 @@ export default function HomeScreen() {
                   <TouchableOpacity
                     style={[
                       styles.alertCardItem,
-                      { width: cardWidth, backgroundColor: CATEGORY_COLORS[item.category ?? "unsure"] },
+                      {
+                        width: cardWidth,
+                        backgroundColor:
+                          CATEGORY_COLORS[item.category ?? "unsure"],
+                      },
                     ]}
                     onPress={() => router.push("/(tabs)/alerts")}
                     activeOpacity={0.9}
@@ -201,9 +251,13 @@ export default function HomeScreen() {
                     <View style={styles.alertCardContent}>
                       <View style={styles.alertTopRow}>
                         <View style={styles.alertBadge}>
-                          <Text style={styles.alertBadgeText}>ACTIVE ALERT</Text>
+                          <Text style={styles.alertBadgeText}>
+                            ACTIVE ALERT
+                          </Text>
                         </View>
-                        <Text style={styles.alertTimeAgo}>{relativeTime(item.triggeredAt)}</Text>
+                        <Text style={styles.alertTimeAgo}>
+                          {relativeTime(item.triggeredAt)}
+                        </Text>
                       </View>
                       <Text style={styles.alertVictimName} numberOfLines={1}>
                         {item.victimName}
@@ -212,9 +266,17 @@ export default function HomeScreen() {
                         <Text style={styles.alertCategoryLabel}>
                           {CATEGORY_LABELS[item.category ?? "unsure"]}
                         </Text>
-                        <View style={[styles.alertResponderPill, item.hasAcceptedResponder && styles.alertResponderPillActive]}>
+                        <View
+                          style={[
+                            styles.alertResponderPill,
+                            item.hasAcceptedResponder &&
+                              styles.alertResponderPillActive,
+                          ]}
+                        >
                           <Text style={styles.alertResponderPillText}>
-                            {item.hasAcceptedResponder ? "Help on the way" : "Awaiting responder"}
+                            {item.hasAcceptedResponder
+                              ? "Help on the way"
+                              : "Awaiting responder"}
                           </Text>
                         </View>
                       </View>
@@ -229,7 +291,10 @@ export default function HomeScreen() {
           <View style={styles.dotsRow}>
             {(activeAlerts?.length ?? 0) > 1
               ? activeAlerts!.map((_, i) => (
-                  <View key={i} style={[styles.dot, i === alertsIdx && styles.dotActive]} />
+                  <View
+                    key={i}
+                    style={[styles.dot, i === alertsIdx && styles.dotActive]}
+                  />
                 ))
               : null}
           </View>
@@ -241,14 +306,23 @@ export default function HomeScreen() {
                 key={item.key}
                 style={styles.quickCard}
                 onPress={() => {
-                  if (item.key === "medid")         router.push("/medical-id");
-                  else if (item.key === "contacts") router.push("/(tabs)/contacts");
-                  else if (item.key === "firstaid") router.push("/(tabs)/first-aid");
-                  else if (item.key === "history")  router.push("/emergency-history");
+                  if (item.key === "medid") router.push("/medical-id");
+                  else if (item.key === "contacts")
+                    router.push("/(tabs)/contacts");
+                  else if (item.key === "firstaid")
+                    router.push("/(tabs)/first-aid");
+                  else if (item.key === "history")
+                    router.push("/emergency-history");
                 }}
               >
-                <View style={[styles.quickIconBg, { backgroundColor: item.iconBg }]}>
-                  <Image source={item.icon} style={styles.quickIcon} resizeMode="contain" />
+                <View
+                  style={[styles.quickIconBg, { backgroundColor: item.iconBg }]}
+                >
+                  <Image
+                    source={item.icon}
+                    style={styles.quickIcon}
+                    resizeMode="contain"
+                  />
                 </View>
                 <Text style={styles.quickLabel}>{item.label}</Text>
                 <Text style={styles.quickSub}>{item.subtitle}</Text>
@@ -260,11 +334,20 @@ export default function HomeScreen() {
           <Text style={styles.sectionTitle}>Health Bulletins</Text>
           {bulletinNewsList.length > 0 ? (
             bulletinNewsList.map((item, index) => (
-              <View key={item._id} style={[styles.bulletinsCard, index < bulletinNewsList.length - 1 && { marginBottom: 12 }]}>
+              <View
+                key={item._id}
+                style={[
+                  styles.bulletinsCard,
+                  index < bulletinNewsList.length - 1 && { marginBottom: 12 },
+                ]}
+              >
                 <View
                   style={[
                     styles.bulletinsPlaceholder,
-                    { backgroundColor: CARD_COLORS[(index + 1) % CARD_COLORS.length] },
+                    {
+                      backgroundColor:
+                        CARD_COLORS[(index + 1) % CARD_COLORS.length],
+                    },
                   ]}
                 >
                   {item.imageUrl ? (
@@ -274,8 +357,15 @@ export default function HomeScreen() {
                       resizeMode="cover"
                     />
                   ) : null}
-                  <View style={[styles.bulletinsHeaderContent, item.imageUrl ? styles.bulletinsHeaderOverlay : null]}>
-                    <Text style={styles.bulletinsHeaderLabel}>MOH Malaysia</Text>
+                  <View
+                    style={[
+                      styles.bulletinsHeaderContent,
+                      item.imageUrl ? styles.bulletinsHeaderOverlay : null,
+                    ]}
+                  >
+                    <Text style={styles.bulletinsHeaderLabel}>
+                      MOH Malaysia
+                    </Text>
                     <Text style={styles.bulletinsHeaderDate}>
                       {formatNewsDate(item.pubDateMs)}
                     </Text>
@@ -292,7 +382,9 @@ export default function HomeScreen() {
                   ) : null}
                 </View>
                 <View style={styles.readMoreRow}>
-                  <TouchableOpacity onPress={() => Linking.openURL(item.link).catch(() => {})}>
+                  <TouchableOpacity
+                    onPress={() => Linking.openURL(item.link).catch(() => {})}
+                  >
                     <Text style={styles.readMoreText}>Read More</Text>
                   </TouchableOpacity>
                 </View>
@@ -495,7 +587,12 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   quickIcon: { width: 28, height: 28 },
-  quickLabel: { color: DARK, fontSize: 13, fontWeight: "bold", marginBottom: 2 },
+  quickLabel: {
+    color: DARK,
+    fontSize: 13,
+    fontWeight: "bold",
+    marginBottom: 2,
+  },
   quickSub: { color: "#888", fontSize: 11 },
 
   // Health Bulletins
