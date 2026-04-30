@@ -571,7 +571,7 @@ export default function AccountScreen() {
           <MaterialIcons name="logout" size={20} color="#fff" />
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.actionBtn}>
+        <TouchableOpacity style={styles.actionBtn} onPress={() => router.push("/terms")}>
           <Text style={styles.actionBtnText}>
             Terms of Service &amp; Liability Waiver
           </Text>
@@ -839,7 +839,7 @@ const styles = StyleSheet.create({
   headerTitle: { color: "#fff", fontSize: 18, fontWeight: "bold" },
 
   scroll: { flex: 1, backgroundColor: CREAM },
-  scrollContent: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 },
+  scrollContent: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 100 },
 
   pageTitle: {
     fontSize: 22,
