@@ -10,9 +10,11 @@
 
 import type * as alerts from "../alerts.js";
 import type * as communities from "../communities.js";
+import type * as crons from "../crons.js";
 import type * as emergencyContacts from "../emergencyContacts.js";
 import type * as locations from "../locations.js";
 import type * as medicalProfile from "../medicalProfile.js";
+import type * as news from "../news.js";
 import type * as users from "../users.js";
 
 import type {
@@ -24,9 +26,11 @@ import type {
 declare const fullApi: ApiFromModules<{
   alerts: typeof alerts;
   communities: typeof communities;
+  crons: typeof crons;
   emergencyContacts: typeof emergencyContacts;
   locations: typeof locations;
   medicalProfile: typeof medicalProfile;
+  news: typeof news;
   users: typeof users;
 }>;
 
