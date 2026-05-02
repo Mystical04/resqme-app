@@ -1,5 +1,5 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import { useSosTimer, type TimerOption } from "@/context/sos-timer-context";
 import { useFallTimer } from "@/context/fall-timer-context";
 import { useFallDetection } from "@/context/fall-detection-context";
@@ -31,20 +31,15 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const RED = "#DE2B2B";
+const RED   = "#DE2B2B";
 const CREAM = "#FFEDED";
-const DARK = "#070707";
-const INDIGO = "#535FFF";
+const DARK  = "#070707";
 
 const GENDERS = ["Male", "Female"];
 
 const ETHNICITIES = [
-  "Malay",
-  "Chinese",
-  "Indian",
-  "Indigenous Sabah",
-  "Indigenous Sarawak",
-  "Others",
+  "Malay", "Chinese", "Indian",
+  "Indigenous Sabah", "Indigenous Sarawak", "Others",
 ];
 
 const COUNTRIES = [
@@ -68,6 +63,8 @@ const COUNTRIES = [
   "Yemen", "Zimbabwe",
 ];
 
+type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
+
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return "Not set";
   const [y, m, d] = iso.split("-").map(Number);
@@ -78,107 +75,15 @@ function formatDate(iso: string | null | undefined): string {
   return `${String(d).padStart(2, "0")} ${months[m - 1]} ${y}`;
 }
 
-function SectionHeader({ title }: { title: string }) {
-  return <Text style={styles.sectionHeader}>{title}</Text>;
+function strValue(
+  loading: boolean,
+  value: string | null | undefined,
+  formatter?: (v: string) => string
+): string {
+  if (loading) return "…";
+  if (!value) return "Not set";
+  return formatter ? formatter(value) : value;
 }
-
-function InfoRow({
-  label,
-  value,
-  onEdit,
-}: {
-  label: string;
-  value: React.ReactNode;
-  onEdit?: () => void;
-}) {
-  return (
-    <View style={styles.card}>
-      <View style={styles.cardContent}>
-        <Text style={styles.cardLabel}>{label}</Text>
-        {typeof value === "string" ? (
-          <Text style={styles.cardValue}>{value}</Text>
-        ) : (
-          value
-        )}
-      </View>
-      {onEdit && (
-        <TouchableOpacity style={styles.editBtn} onPress={onEdit}>
-          <MaterialIcons name="edit" size={20} color={DARK} />
-        </TouchableOpacity>
-      )}
-    </View>
-  );
-}
-
-function ToggleRow({
-  label,
-  description,
-  value,
-  onValueChange,
-}: {
-  label: string;
-  description?: string;
-  value: boolean;
-  onValueChange: (v: boolean) => void;
-}) {
-  return (
-    <View style={styles.card}>
-      <View style={styles.cardContent}>
-        <Text style={styles.cardValue}>{label}</Text>
-        {description && (
-          <Text style={styles.cardDescription}>{description}</Text>
-        )}
-      </View>
-      <Switch
-        value={value}
-        onValueChange={onValueChange}
-        trackColor={{ false: "#d5d5d5", true: RED }}
-        thumbColor="#fff"
-      />
-    </View>
-  );
-}
-
-function TimerRow({
-  label,
-  description,
-  value,
-  onPress,
-  disabled,
-}: {
-  label: string;
-  description?: string;
-  value: string;
-  onPress?: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <View style={[styles.card, disabled && { opacity: 0.45 }]}>
-      <View style={styles.cardContent}>
-        <Text style={styles.cardValue}>{label}</Text>
-        {description && (
-          <Text style={styles.cardDescription}>{description}</Text>
-        )}
-      </View>
-      <TouchableOpacity style={styles.timerBtn} onPress={onPress} disabled={disabled}>
-        <Text style={styles.timerText}>{value}</Text>
-        <Ionicons name="chevron-down" size={16} color={DARK} />
-      </TouchableOpacity>
-    </View>
-  );
-}
-
-const TIMER_OPTIONS = ["10 seconds", "20 seconds", "30 seconds"];
-const LABEL_TO_SECONDS: Record<string, TimerOption> = {
-  "10 seconds": 10,
-  "20 seconds": 20,
-  "30 seconds": 30,
-};
-const SECONDS_TO_LABEL: Record<number, string> = {
-  10: "10 seconds",
-  20: "20 seconds",
-  30: "30 seconds",
-};
 
 function SelectModal({
   visible,
@@ -264,31 +169,94 @@ function SelectModal({
   );
 }
 
-function LoadingValue() {
-  return <ActivityIndicator size="small" color="#aaa" />;
+function SectionLabel({ title }: { title: string }) {
+  return <Text style={styles.sectionLabel}>{title}</Text>;
 }
 
-function fieldValue(
-  loading: boolean,
-  value: string | null | undefined,
-  formatter?: (v: string) => string
-): React.ReactNode {
-  if (loading) return <LoadingValue />;
-  if (!value) return "Not set";
-  return formatter ? formatter(value) : value;
+function SettingsRow({
+  icon,
+  iconBg,
+  label,
+  description,
+  value,
+  toggle,
+  onPress,
+  disabled,
+  isLast,
+}: {
+  icon: IoniconName;
+  iconBg: string;
+  label: string;
+  description?: string;
+  value?: string;
+  toggle?: { value: boolean; onChange: (v: boolean) => void };
+  onPress?: () => void;
+  disabled?: boolean;
+  isLast?: boolean;
+}) {
+  const inner = (
+    <View style={[styles.settingsRow, disabled && { opacity: 0.4 }]}>
+      <View style={[styles.iconWrap, { backgroundColor: iconBg }]}>
+        <Ionicons name={icon} size={17} color="#fff" />
+      </View>
+      <View style={styles.rowContent}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        {description && <Text style={styles.rowDesc}>{description}</Text>}
+      </View>
+      {value !== undefined && (
+        <Text style={styles.rowValue} numberOfLines={1}>{value}</Text>
+      )}
+      {toggle ? (
+        <Switch
+          value={toggle.value}
+          onValueChange={toggle.onChange}
+          trackColor={{ false: "#d5d5d5", true: RED }}
+          thumbColor="#fff"
+          disabled={disabled}
+        />
+      ) : onPress ? (
+        <Ionicons name="chevron-forward" size={16} color="#bbb" />
+      ) : null}
+    </View>
+  );
+
+  return (
+    <>
+      {onPress ? (
+        <TouchableOpacity onPress={onPress} disabled={disabled} activeOpacity={0.7}>
+          {inner}
+        </TouchableOpacity>
+      ) : (
+        inner
+      )}
+      {!isLast && <View style={styles.rowDivider} />}
+    </>
+  );
 }
+
+const TIMER_OPTIONS = ["10 seconds", "20 seconds", "30 seconds"];
+const LABEL_TO_SECONDS: Record<string, TimerOption> = {
+  "10 seconds": 10,
+  "20 seconds": 20,
+  "30 seconds": 30,
+};
+const SECONDS_TO_LABEL: Record<number, string> = {
+  10: "10 seconds",
+  20: "20 seconds",
+  30: "30 seconds",
+};
 
 export default function AccountScreen() {
   const convexUser = useQuery(api.users.getCurrentUser);
-  const isLoading = convexUser === undefined;
-  const updateProfile = useMutation(api.users.updateProfile);
+  const isLoading  = convexUser === undefined;
+  const updateProfile  = useMutation(api.users.updateProfile);
   const setAvailability = useMutation(api.users.setAvailability);
-  const { sosTimer, setSosTimer } = useSosTimer();
+  const { sosTimer, setSosTimer }   = useSosTimer();
   const { fallTimer, setFallTimer } = useFallTimer();
   const { appNotificationsEnabled, setAppNotificationsEnabled, isFallDetectionEnabled, setIsFallDetectionEnabled } = useFallDetection();
   const { signOut } = useAuth();
-  const { user } = useUser();
-  const router = useRouter();
+  const { user }   = useUser();
+  const router     = useRouter();
 
   async function handleLogOut() {
     await SecureStore.deleteItemAsync("rememberMe");
@@ -317,7 +285,6 @@ export default function AccountScreen() {
 
   const [pickerField, setPickerField] = useState<string | null>(null);
 
-  // Sync toggles with actual OS permission state on mount.
   useEffect(() => {
     Notifications.getPermissionsAsync().then(({ granted }) => {
       if (!granted) setAppNotificationsEnabled(false);
@@ -329,9 +296,9 @@ export default function AccountScreen() {
 
   const [totpModalVisible, setTotpModalVisible] = useState(false);
   const [totpSecret, setTotpSecret] = useState("");
-  const [totpCode, setTotpCode] = useState("");
+  const [totpCode, setTotpCode]     = useState("");
   const [totpLoading, setTotpLoading] = useState(false);
-  const [totpError, setTotpError] = useState("");
+  const [totpError, setTotpError]   = useState("");
 
   async function handle2FAToggle(value: boolean) {
     if (!value) {
@@ -400,9 +367,10 @@ export default function AccountScreen() {
       setAppNotificationsEnabled(false);
     }
   }
-  const [dateDraft, setDateDraft] = useState(new Date());
+
+  const [dateDraft, setDateDraft]     = useState(new Date());
   const [addressDraft, setAddressDraft] = useState("");
-  const [nameDraft, setNameDraft] = useState("");
+  const [nameDraft, setNameDraft]     = useState("");
 
   function openField(field: string) {
     if (field === "name") {
@@ -425,27 +393,25 @@ export default function AccountScreen() {
 
   async function saveField(field: string, value: string) {
     switch (field) {
-      case "name":
-        await updateProfile({ name: value.trim() || undefined });
-        break;
-      case "citizenship":
-        await updateProfile({ citizenship: value });
-        break;
-      case "dateOfBirth":
-        await updateProfile({ dateOfBirth: value });
-        break;
-      case "gender":
-        await updateProfile({ gender: value });
-        break;
-      case "ethnicity":
-        await updateProfile({ ethnicity: value });
-        break;
-      case "address":
-        await updateProfile({ address: value });
-        break;
+      case "name":        await updateProfile({ name: value.trim() || undefined }); break;
+      case "citizenship": await updateProfile({ citizenship: value }); break;
+      case "dateOfBirth": await updateProfile({ dateOfBirth: value }); break;
+      case "gender":      await updateProfile({ gender: value }); break;
+      case "ethnicity":   await updateProfile({ ethnicity: value }); break;
+      case "address":     await updateProfile({ address: value }); break;
     }
     setPickerField(null);
   }
+
+  const displayName = convexUser?.name ?? user?.fullName ?? "";
+  const initials = displayName
+    .split(" ")
+    .filter(Boolean)
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase() || "?";
+  const email = user?.primaryEmailAddress?.emailAddress ?? "";
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -466,115 +432,165 @@ export default function AccountScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.pageTitle}>Account</Text>
-
-        {/* Personal Details */}
-        <SectionHeader title="Personal Details" />
-
-        <InfoRow
-          label="User Status"
-          value={
-            <View style={styles.verifiedRow}>
-              <Ionicons name="checkmark-circle" size={16} color="#07D000" />
-              <Text style={[styles.cardValue, { color: "#07D000" }]}>
-                Verified
-              </Text>
+        {/* Profile Card */}
+        <View style={styles.profileCard}>
+          <View style={styles.avatar}>
+            {isLoading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.avatarText}>{initials}</Text>
+            )}
+          </View>
+          <View style={styles.profileInfo}>
+            <Text style={styles.profileName} numberOfLines={1}>
+              {isLoading ? "Loading…" : displayName || "No name set"}
+            </Text>
+            <Text style={styles.profileEmail} numberOfLines={1}>{email}</Text>
+            <View style={styles.verifiedBadge}>
+              <Ionicons name="checkmark-circle" size={13} color="#07D000" />
+              <Text style={styles.verifiedText}>Verified</Text>
             </View>
-          }
-        />
-        <InfoRow
-          label="Display Name"
-          value={fieldValue(isLoading, convexUser?.name)}
-          onEdit={() => openField("name")}
-        />
-        <InfoRow
-          label="Citizenship"
-          value={fieldValue(isLoading, convexUser?.citizenship)}
-          onEdit={() => openField("citizenship")}
-        />
-        <InfoRow
-          label="Date of Birth"
-          value={fieldValue(isLoading, convexUser?.dateOfBirth, formatDate)}
-          onEdit={() => openField("dateOfBirth")}
-        />
-        <InfoRow
-          label="Gender"
-          value={fieldValue(isLoading, convexUser?.gender)}
-          onEdit={() => openField("gender")}
-        />
-        <InfoRow
-          label="Ethnicity"
-          value={fieldValue(isLoading, convexUser?.ethnicity)}
-          onEdit={() => openField("ethnicity")}
-        />
-        <InfoRow
-          label="Address"
-          value={fieldValue(isLoading, convexUser?.address)}
-          onEdit={() => openField("address")}
-        />
+          </View>
+        </View>
 
-        {/* Apps Preferences */}
-        <SectionHeader title="Apps Preferences" />
+        {/* Account */}
+        <SectionLabel title="Account" />
+        <View style={styles.group}>
+          <SettingsRow
+            icon="person-outline" iconBg="#344CB7"
+            label="Display Name"
+            value={strValue(isLoading, convexUser?.name)}
+            onPress={() => openField("name")}
+          />
+          <SettingsRow
+            icon="flag-outline" iconBg="#1A7FC1"
+            label="Citizenship"
+            value={strValue(isLoading, convexUser?.citizenship)}
+            onPress={() => openField("citizenship")}
+          />
+          <SettingsRow
+            icon="calendar-outline" iconBg="#7B4FD8"
+            label="Date of Birth"
+            value={strValue(isLoading, convexUser?.dateOfBirth, formatDate)}
+            onPress={() => openField("dateOfBirth")}
+          />
+          <SettingsRow
+            icon="male-female-outline" iconBg="#17A2A2"
+            label="Gender"
+            value={strValue(isLoading, convexUser?.gender)}
+            onPress={() => openField("gender")}
+          />
+          <SettingsRow
+            icon="earth-outline" iconBg="#E06C1A"
+            label="Ethnicity"
+            value={strValue(isLoading, convexUser?.ethnicity)}
+            onPress={() => openField("ethnicity")}
+          />
+          <SettingsRow
+            icon="location-outline" iconBg="#2BB56F"
+            label="Address"
+            value={strValue(isLoading, convexUser?.address)}
+            onPress={() => openField("address")}
+            isLast
+          />
+        </View>
 
-        <ToggleRow
-          label="Responder Duty"
-          description="Turn off if you don't want to receive help broadcast."
-          value={convexUser?.isAvailable ?? false}
-          onValueChange={(v) => setAvailability({ isAvailable: v })}
-        />
-        <ToggleRow
-          label="Fall Detection Sensor"
-          description="Enable this to reduce false alarms"
-          value={isFallDetectionEnabled}
-          onValueChange={setIsFallDetectionEnabled}
-        />
-        <TimerRow
-          label="Set emergency timer"
-          description="Countdown for broadcast"
-          value={SECONDS_TO_LABEL[sosTimer]}
-          onPress={() => setPickerField("emergencyTimer")}
-        />
-        <TimerRow
-          label="Set fall detection timer"
-          description="Indicates countdown for broadcast"
-          value={SECONDS_TO_LABEL[fallTimer]}
-          onPress={() => setPickerField("fallTimer")}
-          disabled={!isFallDetectionEnabled}
-        />
+        {/* Emergency Settings */}
+        <SectionLabel title="Emergency Settings" />
+        <View style={styles.group}>
+          <SettingsRow
+            icon="shield-checkmark-outline" iconBg={RED}
+            label="Responder Duty"
+            description="Turn off to stop receiving help broadcasts"
+            toggle={{
+              value: convexUser?.isAvailable ?? false,
+              onChange: (v) => setAvailability({ isAvailable: v }),
+            }}
+          />
+          <SettingsRow
+            icon="body-outline" iconBg="#E06C1A"
+            label="Fall Detection"
+            description="Detect falls via accelerometer"
+            toggle={{
+              value: isFallDetectionEnabled,
+              onChange: setIsFallDetectionEnabled,
+            }}
+          />
+          <SettingsRow
+            icon="timer-outline" iconBg={RED}
+            label="SOS Timer"
+            description="Countdown before broadcast"
+            value={SECONDS_TO_LABEL[sosTimer]}
+            onPress={() => setPickerField("emergencyTimer")}
+          />
+          <SettingsRow
+            icon="stopwatch-outline" iconBg="#E06C1A"
+            label="Fall Detection Timer"
+            description="Countdown before broadcast"
+            value={SECONDS_TO_LABEL[fallTimer]}
+            onPress={() => setPickerField("fallTimer")}
+            disabled={!isFallDetectionEnabled}
+            isLast
+          />
+        </View>
 
-        {/* Permission Settings */}
-        <SectionHeader title="Permission Settings" />
-
-        <ToggleRow
-          label="App notifications"
-          value={appNotificationsEnabled}
-          onValueChange={handleNotificationToggle}
-        />
-        <ToggleRow
-          label="Contacts"
-          value={contacts}
-          onValueChange={handleContactsToggle}
-        />
+        {/* Notifications & Permissions */}
+        <SectionLabel title="Notifications & Permissions" />
+        <View style={styles.group}>
+          <SettingsRow
+            icon="notifications-outline" iconBg="#1A7FC1"
+            label="App Notifications"
+            toggle={{
+              value: appNotificationsEnabled,
+              onChange: handleNotificationToggle,
+            }}
+          />
+          <SettingsRow
+            icon="people-outline" iconBg="#2BB56F"
+            label="Contacts Access"
+            toggle={{
+              value: contacts,
+              onChange: handleContactsToggle,
+            }}
+            isLast
+          />
+        </View>
 
         {/* Security */}
-        <SectionHeader title="Security" />
-        <ToggleRow
-          label="Two-Factor Authentication"
-          description={user?.twoFactorEnabled ? "TOTP authenticator enabled" : "Not enabled"}
-          value={user?.twoFactorEnabled ?? false}
-          onValueChange={handle2FAToggle}
-        />
+        <SectionLabel title="Security" />
+        <View style={styles.group}>
+          <SettingsRow
+            icon="lock-closed-outline" iconBg={RED}
+            label="Two-Factor Authentication"
+            description={user?.twoFactorEnabled ? "TOTP authenticator enabled" : "Not enabled"}
+            toggle={{
+              value: user?.twoFactorEnabled ?? false,
+              onChange: handle2FAToggle,
+            }}
+            isLast
+          />
+        </View>
 
-        {/* Action Buttons */}
-        <TouchableOpacity style={styles.actionBtn} onPress={handleLogOut}>
-          <Text style={styles.actionBtnText}>Log Out</Text>
-          <MaterialIcons name="logout" size={20} color="#fff" />
-        </TouchableOpacity>
+        {/* Support */}
+        <SectionLabel title="Support" />
+        <View style={styles.group}>
+          <SettingsRow
+            icon="help-circle-outline" iconBg="#1A7FC1"
+            label="FAQ"
+            onPress={() => router.push("/faq")}
+          />
+          <SettingsRow
+            icon="document-text-outline" iconBg="#888"
+            label="Terms of Service"
+            onPress={() => router.push("/terms")}
+            isLast
+          />
+        </View>
 
-        <TouchableOpacity style={styles.actionBtn} onPress={() => router.push("/terms")}>
-          <Text style={styles.actionBtnText}>
-            Terms of Service &amp; Liability Waiver
-          </Text>
+        {/* Log Out */}
+        <TouchableOpacity style={styles.logoutBtn} onPress={handleLogOut}>
+          <Ionicons name="log-out-outline" size={18} color={RED} style={{ marginRight: 8 }} />
+          <Text style={styles.logoutText}>Log Out</Text>
         </TouchableOpacity>
 
         <View style={{ height: 24 }} />
@@ -637,7 +653,7 @@ export default function AccountScreen() {
         onClose={() => setPickerField(null)}
       />
 
-      {/* Date of Birth picker — iOS: inline modal; Android: bare native dialog */}
+      {/* Date of Birth picker */}
       {Platform.OS === "ios" ? (
         <Modal
           visible={pickerField === "dateOfBirth"}
@@ -733,7 +749,7 @@ export default function AccountScreen() {
         </KeyboardAvoidingView>
       )}
 
-      {/* Address overlay — absolute like date picker, KeyboardAvoidingView pushes card above keyboard */}
+      {/* Address overlay */}
       {pickerField === "address" && (
         <KeyboardAvoidingView
           style={styles.dateOverlay}
@@ -835,81 +851,112 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
-  headerBtn: { width: 36, alignItems: "center" },
+  headerBtn:   { width: 36, alignItems: "center" },
   headerTitle: { color: "#fff", fontSize: 18, fontWeight: "bold" },
 
-  scroll: { flex: 1, backgroundColor: CREAM },
-  scrollContent: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 100 },
+  scroll:        { flex: 1, backgroundColor: CREAM },
+  scrollContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 100 },
 
-  pageTitle: {
-    fontSize: 22,
-    fontWeight: "bold",
-    color: DARK,
-    marginBottom: 12,
-  },
-
-  sectionHeader: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: DARK,
-    marginTop: 16,
-    marginBottom: 8,
-  },
-
-  card: {
+  /* Profile card */
+  profileCard: {
     backgroundColor: "#fff",
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderRadius: 16,
+    padding: 16,
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 6,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
+    marginBottom: 4,
   },
-  cardContent: { flex: 1 },
-  cardLabel: { fontSize: 11, color: DARK, opacity: 0.5, marginBottom: 2 },
-  cardValue: { fontSize: 13, color: DARK },
-  cardDescription: {
+  avatar: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: RED,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 14,
+    flexShrink: 0,
+  },
+  avatarText:   { color: "#fff", fontSize: 22, fontWeight: "bold" },
+  profileInfo:  { flex: 1 },
+  profileName:  { fontSize: 17, fontWeight: "700", color: DARK, marginBottom: 2 },
+  profileEmail: { fontSize: 12, color: "#666", marginBottom: 4 },
+  verifiedBadge: { flexDirection: "row", alignItems: "center", gap: 3 },
+  verifiedText:  { fontSize: 11, color: "#07D000", fontWeight: "600" },
+
+  /* Section label */
+  sectionLabel: {
     fontSize: 11,
-    color: DARK,
-    opacity: 0.5,
-    marginTop: 2,
-    flexShrink: 1,
+    fontWeight: "600",
+    color: "#888",
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
+    marginTop: 20,
+    marginBottom: 6,
+    paddingHorizontal: 2,
   },
 
-  verifiedRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  /* Settings group */
+  group: {
+    backgroundColor: "#fff",
+    borderRadius: 12,
+    overflow: "hidden",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 1,
+  },
 
-  editBtn: { padding: 4 },
-
-  timerBtn: {
-    backgroundColor: "#d5d5d5",
-    borderRadius: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+  /* Settings row */
+  settingsRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-  },
-  timerText: { fontSize: 13, color: DARK },
-
-  actionBtn: {
-    backgroundColor: INDIGO,
-    borderRadius: 10,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
+    backgroundColor: "#fff",
+  },
+  iconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+    flexShrink: 0,
+  },
+  rowContent: { flex: 1 },
+  rowLabel:   { fontSize: 14, color: DARK },
+  rowDesc:    { fontSize: 11, color: "#888", marginTop: 1 },
+  rowValue:   { fontSize: 13, color: "#888", maxWidth: 120, marginRight: 4, textAlign: "right" },
+  rowDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "#e0e0e0",
+    marginLeft: 58,
+  },
+
+  /* Log out */
+  logoutBtn: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 8,
+    justifyContent: "center",
+    marginTop: 24,
+    paddingVertical: 14,
+    backgroundColor: "#fff",
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: RED,
   },
-  actionBtnText: { fontSize: 13, color: "#fff" },
+  logoutText: { fontSize: 14, fontWeight: "600", color: RED },
 
-  // Date overlay (absolute, avoids iOS spinner-in-Modal bug)
+  /* Overlays */
   dateOverlay: {
     position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
+    top: 0, left: 0, right: 0, bottom: 0,
     justifyContent: "flex-end",
     zIndex: 100,
   },
@@ -918,7 +965,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.45)",
   },
 
-  // Modals
+  /* Modals */
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.45)",
@@ -947,9 +994,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#eee",
   },
-  modalTitle: { fontSize: 16, fontWeight: "bold", color: DARK },
-  cancelText: { fontSize: 14, color: "#888" },
-  doneText: { fontSize: 14, fontWeight: "bold", color: RED },
+  modalTitle:  { fontSize: 16, fontWeight: "bold", color: DARK },
+  cancelText:  { fontSize: 14, color: "#888" },
+  doneText:    { fontSize: 14, fontWeight: "bold", color: RED },
 
   searchInput: {
     marginHorizontal: 12,
@@ -972,13 +1019,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#f0f0f0",
   },
-  optionRowSelected: { backgroundColor: "#fff5f5" },
-  optionText: { fontSize: 14, color: DARK },
+  optionRowSelected:  { backgroundColor: "#fff5f5" },
+  optionText:         { fontSize: 14, color: DARK },
   optionTextSelected: { color: RED, fontWeight: "600" },
 
-  disableText: { fontSize: 13, fontWeight: "600", color: RED },
-
-  totpContent: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, gap: 8 },
+  totpContent:     { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, gap: 8 },
   totpInstruction: { fontSize: 13, color: DARK, lineHeight: 18 },
   totpSecretBox: {
     backgroundColor: "#f4f4f4",
@@ -987,7 +1032,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   totpSecret: { fontSize: 15, fontWeight: "600", color: DARK, letterSpacing: 2 },
-  totpError: { fontSize: 12, color: RED, marginTop: 4 },
+  totpError:  { fontSize: 12, color: RED, marginTop: 4 },
 
   addressInput: {
     marginHorizontal: 12,
