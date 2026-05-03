@@ -82,7 +82,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe }: { hasSeenOnboarding: b
 
     const inTabsGroup = segments[0] === '(tabs)';
     const inAuthGroup = segments[0] === '(auth)';
-    const inRootModal = ['sos-confirm', 'sos-broadcast', 'medical-id', 'responder-accepted', 'responder-arrived', 'sos-accepted', 'case-report', 'responder-report', 'emergency-history', 'faq', 'terms', 'cpr-guides', 'cpr-adult', 'cpr-child', 'citations'].includes(segments[0] ?? '');
+    const inRootModal = ['sos-confirm', 'sos-broadcast', 'medical-id', 'responder-accepted', 'responder-arrived', 'sos-accepted', 'case-report', 'responder-report', 'emergency-history', 'faq', 'terms', 'cpr-guides', 'cpr-adult', 'cpr-child', 'cpr-baby', 'citations'].includes(segments[0] ?? '');
 
     if (isSignedIn && !inTabsGroup && !inRootModal) {
       router.replace('/(tabs)');
@@ -123,6 +123,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe }: { hasSeenOnboarding: b
         <Stack.Screen name="cpr-guides"              options={{ headerShown: false }} />
         <Stack.Screen name="cpr-adult"               options={{ headerShown: false }} />
         <Stack.Screen name="cpr-child"               options={{ headerShown: false }} />
+        <Stack.Screen name="cpr-baby"                options={{ headerShown: false }} />
         <Stack.Screen name="citations"              options={{ headerShown: false }} />
       </Stack>
       {!isReady && (
