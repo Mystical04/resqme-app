@@ -71,6 +71,7 @@ export default function CprGuidesScreen() {
               onPress={() => {
                 if (guide.key === "adult") router.push("/cpr-adult");
                 if (guide.key === "child") router.push("/cpr-child");
+                if (guide.key === "baby") router.push("/cpr-baby");
               }}
             >
               <Image
