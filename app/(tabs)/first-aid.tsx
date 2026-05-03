@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React from "react";
 import {
@@ -54,7 +55,13 @@ const GUIDES = [
   },
 ] as const;
 
+const ROUTES: Partial<Record<string, string>> = {
+  cpr: "/cpr-guides",
+};
+
 export default function FirstAidScreen() {
+  const router = useRouter();
+
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <StatusBar style="light" backgroundColor={RED} />
@@ -63,9 +70,14 @@ export default function FirstAidScreen() {
         <View style={styles.header}>
           <View style={{ width: 24 }} />
           <Text style={styles.headerTitle}>First Aid Guides</Text>
-          <TouchableOpacity>
-            <Ionicons name="notifications" size={24} color="#fff" />
-          </TouchableOpacity>
+          <View style={styles.headerRight}>
+            <TouchableOpacity onPress={() => router.push("/citations")} hitSlop={8} style={styles.infoBtn}>
+              <Text style={styles.infoBtnText}>i</Text>
+            </TouchableOpacity>
+            <TouchableOpacity hitSlop={8}>
+              <Ionicons name="notifications" size={24} color="#fff" />
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Body */}
@@ -80,6 +92,10 @@ export default function FirstAidScreen() {
               key={guide.key}
               style={styles.card}
               activeOpacity={0.75}
+              onPress={() => {
+                const route = ROUTES[guide.key];
+                if (route) router.push(route as never);
+              }}
             >
               <Image
                 source={guide.icon}
@@ -120,6 +136,26 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     flex: 1,
     textAlign: "center",
+  },
+  headerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  infoBtn: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  infoBtnText: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "700",
+    lineHeight: 15,
   },
 
   body: {
