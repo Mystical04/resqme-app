@@ -40,6 +40,18 @@ const CITATIONS: Section[] = [
         year: "2023",
         url: "https://www.moh.gov.my/images/04-penerbitan/garis-panduan-kkm/BLS%20TRAINING%20MANUAL%20Second%20Edition%20PDF%202023.pdf",
       },
+      {
+        title: "CPR — Cardiopulmonary Resuscitation",
+        author: "Gleneagles Hospital Malaysia",
+        year: "2024",
+        url: "https://gleneagles.com.my/accident-emergency/cpr",
+      },
+      {
+        title: "Paediatric CPR — Core Feature",
+        author: "Institut Jantung Negara (National Heart Institute)",
+        year: "2025",
+        url: "https://www.ijn.com.my/wp-content/uploads/2025/06/4.-Core-Feature-Paediatric-CPR-_compressed.pdf",
+      },
     ],
   },
 ];
