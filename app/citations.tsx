@@ -54,6 +54,30 @@ const CITATIONS: Section[] = [
       },
     ],
   },
+  {
+    category: "Bleeding",
+    accent: RED,
+    items: [
+      {
+        title: "Wound Dressing, Bandaging & Soft Tissue Injuries",
+        author: "St John Ambulance Malaysia (Penang)",
+        year: "2018",
+        url: "http://nea.sjampenang.org.my/wp-content/uploads/2018/04/Wound-Dressing-Bandaging-Soft-Tissue-Injuries.pdf",
+      },
+    ],
+  },
+  {
+    category: "Seizures",
+    accent: RED,
+    items: [
+      {
+        title: "Guidelines for the Management of Epilepsy in Malaysia",
+        author: "Malaysian Neurological Association",
+        year: "2010",
+        url: "https://www.neuro.org.my/assets/guideline/2010Epilepsy.pdf",
+      },
+    ],
+  },
 ];
 
 export default function CitationsScreen() {
