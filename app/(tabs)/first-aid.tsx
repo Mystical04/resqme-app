@@ -57,6 +57,7 @@ const GUIDES = [
 
 const ROUTES: Partial<Record<string, string>> = {
   cpr: "/cpr-guides",
+  bleeding: "/bleeding-guides",
 };
 
 export default function FirstAidScreen() {
