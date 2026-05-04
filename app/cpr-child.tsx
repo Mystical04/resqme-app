@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import {
   Image,
   ImageSourcePropType,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -104,11 +105,13 @@ function StepCard({
   isOpen,
   onToggle,
   isLast,
+  onImagePress,
 }: {
   step: Step;
   isOpen: boolean;
   onToggle: () => void;
   isLast: boolean;
+  onImagePress: (img: ImageSourcePropType) => void;
 }) {
   return (
     <View style={styles.stepRow}>
@@ -136,11 +139,20 @@ function StepCard({
 
           {isOpen && (
             <View style={styles.expandContent}>
-              <Image
-                source={step.image}
-                style={styles.stepImage}
-                resizeMode="contain"
-              />
+              <TouchableOpacity
+                onPress={() => onImagePress(step.image)}
+                activeOpacity={0.85}
+                style={styles.imageWrapper}
+              >
+                <Image
+                  source={step.image}
+                  style={styles.stepImage}
+                  resizeMode="contain"
+                />
+                <View style={styles.zoomHint}>
+                  <Ionicons name="expand-outline" size={14} color="#fff" />
+                </View>
+              </TouchableOpacity>
               <Text style={styles.detail}>{step.detail}</Text>
             </View>
           )}
@@ -154,6 +166,7 @@ function StepCard({
 export default function CprChildScreen() {
   const router = useRouter();
   const [openStep, setOpenStep] = useState<number | null>(1);
+  const [fullscreenImage, setFullscreenImage] = useState<ImageSourcePropType | null>(null);
 
   function toggleStep(num: number) {
     setOpenStep((prev) => (prev === num ? null : num));
@@ -211,6 +224,7 @@ export default function CprChildScreen() {
                 isOpen={openStep === step.num}
                 onToggle={() => toggleStep(step.num)}
                 isLast={idx === STEPS.length - 1}
+                onImagePress={(img) => setFullscreenImage(img)}
               />
             ))}
           </View>
@@ -230,6 +244,26 @@ export default function CprChildScreen() {
           </View>
         </ScrollView>
       </View>
+
+      <Modal
+        visible={!!fullscreenImage}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setFullscreenImage(null)}
+      >
+        <View style={styles.fsOverlay}>
+          <TouchableOpacity
+            style={styles.fsClose}
+            onPress={() => setFullscreenImage(null)}
+            hitSlop={12}
+          >
+            <Ionicons name="close" size={28} color="#fff" />
+          </TouchableOpacity>
+          {fullscreenImage && (
+            <Image source={fullscreenImage} style={styles.fsImage} resizeMode="contain" />
+          )}
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -385,12 +419,22 @@ const styles = StyleSheet.create({
   expandContent: {
     marginTop: 12,
   },
+  imageWrapper: {
+    marginBottom: 10,
+  },
   stepImage: {
     width: "100%",
     height: 200,
     borderRadius: 8,
-    marginBottom: 10,
     backgroundColor: "#f8f8f8",
+  },
+  zoomHint: {
+    position: "absolute",
+    bottom: 8,
+    right: 8,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    borderRadius: 4,
+    padding: 4,
   },
   detail: {
     fontSize: 13,
@@ -414,5 +458,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: "#5A3500",
     lineHeight: 19,
+  },
+
+  fsOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.92)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fsClose: {
+    position: "absolute",
+    top: 48,
+    right: 20,
+    zIndex: 10,
+  },
+  fsImage: {
+    width: "100%",
+    height: "80%",
   },
 });

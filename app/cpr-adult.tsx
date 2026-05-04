@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import {
   Image,
   ImageSourcePropType,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -25,7 +26,6 @@ import step9 from "@/assets/images/Cpr_adult/step9.png";
 
 const RED = "#DE2B2B";
 const CREAM = "#FFEDED";
-
 
 type Step = {
   num: number;
@@ -105,15 +105,16 @@ function StepCard({
   isOpen,
   onToggle,
   isLast,
+  onImagePress,
 }: {
   step: Step;
   isOpen: boolean;
   onToggle: () => void;
   isLast: boolean;
+  onImagePress: (img: ImageSourcePropType) => void;
 }) {
   return (
     <View style={styles.stepRow}>
-      {/* Left column: badge + connector line */}
       <View style={styles.leftCol}>
         <View style={[styles.numBadge, isOpen && styles.numBadgeOpen]}>
           <Text style={styles.numText}>{step.num}</Text>
@@ -121,14 +122,12 @@ function StepCard({
         {!isLast && <View style={styles.connector} />}
       </View>
 
-      {/* Right column: card */}
       <View style={styles.rightCol}>
         <TouchableOpacity
           onPress={onToggle}
           style={[styles.card, isOpen && styles.cardOpen]}
           activeOpacity={0.85}
         >
-          {/* Card header row */}
           <View style={styles.cardHeader}>
             <Text style={[styles.stepTitle, { flex: 1, marginRight: 8 }]}>{step.title}</Text>
             <Ionicons
@@ -138,14 +137,22 @@ function StepCard({
             />
           </View>
 
-          {/* Expanded content */}
           {isOpen && (
             <View style={styles.expandContent}>
-              <Image
-                source={step.image}
-                style={styles.stepImage}
-                resizeMode="contain"
-              />
+              <TouchableOpacity
+                onPress={() => onImagePress(step.image)}
+                activeOpacity={0.85}
+                style={styles.imageWrapper}
+              >
+                <Image
+                  source={step.image}
+                  style={styles.stepImage}
+                  resizeMode="contain"
+                />
+                <View style={styles.zoomHint}>
+                  <Ionicons name="expand-outline" size={14} color="#fff" />
+                </View>
+              </TouchableOpacity>
               <Text style={styles.detail}>{step.detail}</Text>
             </View>
           )}
@@ -159,6 +166,7 @@ function StepCard({
 export default function CprAdultScreen() {
   const router = useRouter();
   const [openStep, setOpenStep] = useState<number | null>(1);
+  const [fullscreenImage, setFullscreenImage] = useState<ImageSourcePropType | null>(null);
 
   function toggleStep(num: number) {
     setOpenStep((prev) => (prev === num ? null : num));
@@ -168,7 +176,6 @@ export default function CprAdultScreen() {
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <StatusBar style="light" backgroundColor={RED} />
       <View style={styles.container}>
-        {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
             <Ionicons name="arrow-back" size={24} color="#fff" />
@@ -183,7 +190,6 @@ export default function CprAdultScreen() {
           contentContainerStyle={styles.body}
           showsVerticalScrollIndicator={false}
         >
-          {/* Hero section (extends from red header) */}
           <View style={styles.hero}>
             <Text style={styles.heroEyebrow}>Adult</Text>
             <Text style={styles.heroTitle}>CPR Steps</Text>
@@ -192,7 +198,6 @@ export default function CprAdultScreen() {
               adult victim
             </Text>
 
-            {/* Key facts strip */}
             <View style={styles.factsRow}>
               <View style={styles.factItem}>
                 <Text style={styles.factValue}>100–120</Text>
@@ -211,7 +216,6 @@ export default function CprAdultScreen() {
             </View>
           </View>
 
-          {/* Steps */}
           <View style={styles.stepsSection}>
             {STEPS.map((step, idx) => (
               <StepCard
@@ -220,11 +224,11 @@ export default function CprAdultScreen() {
                 isOpen={openStep === step.num}
                 onToggle={() => toggleStep(step.num)}
                 isLast={idx === STEPS.length - 1}
+                onImagePress={(img) => setFullscreenImage(img)}
               />
             ))}
           </View>
 
-          {/* Warning note */}
           <View style={styles.warningBox}>
             <Ionicons
               name="warning"
@@ -240,6 +244,26 @@ export default function CprAdultScreen() {
           </View>
         </ScrollView>
       </View>
+
+      <Modal
+        visible={!!fullscreenImage}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setFullscreenImage(null)}
+      >
+        <View style={styles.fsOverlay}>
+          <TouchableOpacity
+            style={styles.fsClose}
+            onPress={() => setFullscreenImage(null)}
+            hitSlop={12}
+          >
+            <Ionicons name="close" size={28} color="#fff" />
+          </TouchableOpacity>
+          {fullscreenImage && (
+            <Image source={fullscreenImage} style={styles.fsImage} resizeMode="contain" />
+          )}
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -269,7 +293,6 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
 
-  // Hero
   hero: {
     backgroundColor: RED,
     paddingHorizontal: 16,
@@ -322,14 +345,12 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
 
-  // Steps section
   stepsSection: {
     paddingHorizontal: 16,
     paddingTop: 20,
     paddingBottom: 8,
   },
 
-  // Timeline row
   stepRow: {
     flexDirection: "row",
   },
@@ -369,7 +390,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
-  // Card
   card: {
     backgroundColor: "#fff",
     borderRadius: 12,
@@ -396,16 +416,25 @@ const styles = StyleSheet.create({
     color: "#111",
   },
 
-  // Expanded
   expandContent: {
     marginTop: 12,
+  },
+  imageWrapper: {
+    marginBottom: 10,
   },
   stepImage: {
     width: "100%",
     height: 200,
     borderRadius: 8,
-    marginBottom: 10,
     backgroundColor: "#f8f8f8",
+  },
+  zoomHint: {
+    position: "absolute",
+    bottom: 8,
+    right: 8,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    borderRadius: 4,
+    padding: 4,
   },
   detail: {
     fontSize: 13,
@@ -413,7 +442,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // Warning
   warningBox: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -430,5 +458,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: "#5A3500",
     lineHeight: 19,
+  },
+
+  fsOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.92)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fsClose: {
+    position: "absolute",
+    top: 48,
+    right: 20,
+    zIndex: 10,
+  },
+  fsImage: {
+    width: "100%",
+    height: "80%",
   },
 });
