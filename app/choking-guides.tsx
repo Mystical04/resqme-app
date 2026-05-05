@@ -50,6 +50,7 @@ export default function ChokingGuidesScreen() {
               activeOpacity={0.75}
               onPress={() => {
                 if (opt.key === "partial") router.push("/choking-partial");
+                if (opt.key === "complete") router.push("/choking-complete");
               }}
             >
               <Text style={styles.cardLabel}>{opt.label}</Text>
