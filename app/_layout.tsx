@@ -82,7 +82,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe }: { hasSeenOnboarding: b
 
     const inTabsGroup = segments[0] === '(tabs)';
     const inAuthGroup = segments[0] === '(auth)';
-    const inRootModal = ['sos-confirm', 'sos-broadcast', 'medical-id', 'responder-accepted', 'responder-arrived', 'sos-accepted', 'case-report', 'responder-report', 'emergency-history', 'faq', 'terms', 'cpr-guides', 'cpr-adult', 'cpr-child', 'cpr-baby', 'bleeding-guides', 'citations', 'seizures-guides', 'choking-guides', 'choking-partial', 'choking-complete'].includes(segments[0] ?? '');
+    const inRootModal = ['sos-confirm', 'sos-broadcast', 'medical-id', 'responder-accepted', 'responder-arrived', 'sos-accepted', 'case-report', 'responder-report', 'emergency-history', 'faq', 'terms', 'cpr-guides', 'cpr-adult', 'cpr-child', 'cpr-baby', 'bleeding-guides', 'citations', 'seizures-guides', 'choking-guides', 'choking-partial', 'choking-complete', 'burns-guides'].includes(segments[0] ?? '');
 
     if (isSignedIn && !inTabsGroup && !inRootModal) {
       router.replace('/(tabs)');
@@ -130,6 +130,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe }: { hasSeenOnboarding: b
         <Stack.Screen name="choking-guides"         options={{ headerShown: false }} />
         <Stack.Screen name="choking-partial"        options={{ headerShown: false }} />
         <Stack.Screen name="choking-complete"       options={{ headerShown: false }} />
+        <Stack.Screen name="burns-guides"           options={{ headerShown: false }} />
       </Stack>
       {!isReady && (
         <View style={loadingStyles.overlay}>
@@ -198,6 +199,12 @@ export default function RootLayout() {
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
         lightColor: '#DE2B2B',
+      });
+      Notifications.setNotificationChannelAsync('fall_detection_monitor', {
+        name: 'Fall Detection Monitor',
+        importance: Notifications.AndroidImportance.MIN,
+        vibrationPattern: [0],
+        showBadge: false,
       });
     }
     Notifications.setNotificationCategoryAsync('fall_detection', [
