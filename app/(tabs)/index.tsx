@@ -313,6 +313,8 @@ export default function HomeScreen() {
                     router.push("/(tabs)/first-aid");
                   else if (item.key === "history")
                     router.push("/emergency-history");
+                  else if (item.key === "facility")
+                    router.push("/health-facilities")
                   else if (item.key === "faq")
                     router.push("/faq");
                 }}
