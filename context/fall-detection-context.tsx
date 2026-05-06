@@ -1,6 +1,7 @@
 import { api } from "@/convex/_generated/api";
 import { Accelerometer } from "expo-sensors";
 import * as Notifications from "expo-notifications";
+import * as TaskManager from "expo-task-manager";
 import { useRouter } from "expo-router";
 import { Platform } from "react-native";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
@@ -44,6 +45,40 @@ const IMPACT_THRESHOLD = 2.5;
 const IMPACT_WINDOW_MS = 600;
 // Cooldown (ms) after a trigger to suppress re-triggering
 const COOLDOWN_MS = 5000;
+
+// Task name for the Android foreground service that keeps the JS thread alive
+const FALL_DETECTION_TASK = "RESQME_FALL_DETECTION";
+
+// Must be defined at module level per expo-task-manager requirements.
+// The executor is a no-op — the real detection runs via the accelerometer
+// subscription in FallDetectionProvider. This task exists solely to start
+// the Android foreground service, which prevents the OS from suspending
+// the JS thread when the app is backgrounded.
+TaskManager.defineTask(FALL_DETECTION_TASK, () => {});
+
+async function startForegroundService() {
+  try {
+    await TaskManager.startForegroundServiceAsync(FALL_DETECTION_TASK, {
+      notificationTitle: "ResQMe — Fall Detection Active",
+      notificationBody: "Monitoring for falls in the background",
+      notificationColor: "#DE2B2B",
+    });
+  } catch {
+    // Foreground service unavailable (e.g. permissions not yet granted after
+    // a fresh install before rebuild). Fall detection still works in foreground.
+  }
+}
+
+async function stopForegroundService() {
+  try {
+    const running = await TaskManager.isTaskRegisteredAsync(FALL_DETECTION_TASK);
+    if (running) {
+      await TaskManager.stopForegroundServiceAsync(FALL_DETECTION_TASK);
+    }
+  } catch {
+    // ignore
+  }
+}
 
 export function FallDetectionProvider({
   children,
@@ -96,6 +131,22 @@ export function FallDetectionProvider({
     }
   }, [isAuthenticated, saveSettings]);
 
+  // Android foreground service: keeps the JS thread alive when the app is
+  // backgrounded so the accelerometer subscription continues to fire.
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+
+    if (isFallDetectionEnabled) {
+      startForegroundService();
+    } else {
+      stopForegroundService();
+    }
+
+    return () => {
+      stopForegroundService();
+    };
+  }, [isFallDetectionEnabled]);
+
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const notifIdRef = useRef<string | null>(null);
   const lastFreeFallRef = useRef<number | null>(null);
@@ -145,7 +196,7 @@ export function FallDetectionProvider({
           if (granted) {
             const id = await Notifications.scheduleNotificationAsync({
               content: {
-                title: "ResQMe",
+                title: "ResQMe — Fall Detected",
                 body: "ResQMe detected a fall. Are you in a dire situation?",
                 categoryIdentifier: "fall_detection",
                 sound: true,
