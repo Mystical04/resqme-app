@@ -286,9 +286,6 @@ export default function AccountScreen() {
   const [pickerField, setPickerField] = useState<string | null>(null);
 
   useEffect(() => {
-    Notifications.getPermissionsAsync().then(({ granted }) => {
-      if (!granted) setAppNotificationsEnabled(false);
-    });
     Contacts.getPermissionsAsync().then(({ granted }) => {
       setContacts(granted);
     });
