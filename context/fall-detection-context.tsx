@@ -114,8 +114,23 @@ export function FallDetectionProvider({
     prevUserRef.current = userSettings.tokenIdentifier;
 
     setIsFallDetectionEnabledState(userSettings.fallDetectionEnabled ?? true);
-    setAppNotificationsEnabledState(userSettings.appNotificationsEnabled ?? true);
-  }, [userSettings]);
+
+    const dbValue = userSettings.appNotificationsEnabled;
+    if (dbValue === false) {
+      // If DB says false, verify OS permission. If OS permission is granted the
+      // false was written by a bug (account screen mount effect) — auto-reset it.
+      Notifications.getPermissionsAsync().then(({ granted }) => {
+        if (granted) {
+          setAppNotificationsEnabledState(true);
+          saveSettings({ appNotificationsEnabled: true }).catch(() => {});
+        } else {
+          setAppNotificationsEnabledState(false);
+        }
+      });
+    } else {
+      setAppNotificationsEnabledState(dbValue ?? true);
+    }
+  }, [userSettings, saveSettings]);
 
   const setIsFallDetectionEnabled = useCallback((v: boolean) => {
     setIsFallDetectionEnabledState(v);
