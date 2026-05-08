@@ -48,7 +48,7 @@ export const unstable_settings = {
  *   - Signed out, first-time user   → /get-started
  *   - Signed out, returning user    → /login
  */
-function InitialLayout({ hasSeenOnboarding, rememberMe }: { hasSeenOnboarding: boolean | null; rememberMe: boolean | null }) {
+function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: { hasSeenOnboarding: boolean | null; rememberMe: boolean | null; setHasSeenOnboarding: (v: boolean) => void }) {
   const { isSignedIn, isLoaded, signOut } = useAuth();
   const rememberMeCheckDoneRef = useRef(false);
   const { isAuthenticated: isConvexAuthenticated } = useConvexAuth();
@@ -94,6 +94,16 @@ function InitialLayout({ hasSeenOnboarding, rememberMe }: { hasSeenOnboarding: b
       router.replace('/get-started');
     }
   }, [isSignedIn, isLoaded, segments, hasSeenOnboarding, rememberMe]);
+
+  // Re-read SecureStore on every navigation when state still says false.
+  // get-started.tsx awaits the SecureStore write before calling router.replace,
+  // so by the time segments change the new value is already on disk.
+  useEffect(() => {
+    if (hasSeenOnboarding !== false) return;
+    SecureStore.getItemAsync('hasSeenOnboarding').then((val) => {
+      if (val === 'true') setHasSeenOnboarding(true);
+    });
+  }, [segments]);
 
   const isReady = isLoaded && hasSeenOnboarding !== null && rememberMe !== null;
 
@@ -223,7 +233,7 @@ export default function RootLayout() {
         <SosTimerProvider>
           <FallTimerProvider>
             <FallDetectionProvider>
-              <InitialLayout hasSeenOnboarding={hasSeenOnboarding} rememberMe={rememberMe} />
+              <InitialLayout hasSeenOnboarding={hasSeenOnboarding} rememberMe={rememberMe} setHasSeenOnboarding={setHasSeenOnboarding} />
             </FallDetectionProvider>
           </FallTimerProvider>
         </SosTimerProvider>
