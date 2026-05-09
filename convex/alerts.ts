@@ -421,6 +421,189 @@ export const respond = mutation({
   },
 });
 
+export const adminDashboard = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+
+    const caller = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier)
+      )
+      .unique();
+    if (!caller?.isAdmin) throw new Error("Not authorised.");
+
+    const now = Date.now();
+    const todayStart = new Date(now);
+    todayStart.setHours(0, 0, 0, 0);
+    const todayMs = todayStart.getTime();
+    const sevenDaysAgo = now - 7 * 24 * 60 * 60 * 1000;
+
+    const activeAlerts = await ctx.db
+      .query("alerts")
+      .withIndex("by_status", (q) => q.eq("status", "active"))
+      .order("desc")
+      .take(50);
+
+    const recentAlerts = await ctx.db.query("alerts").order("desc").take(200);
+    const last7dAlerts = recentAlerts.filter((a) => a.triggeredAt >= sevenDaysAgo);
+
+    const resolvedToday = recentAlerts.filter(
+      (a) => a.status === "resolved" && (a.resolvedAt ?? 0) >= todayMs
+    ).length;
+    const totalAlertsToday = recentAlerts.filter((a) => a.triggeredAt >= todayMs).length;
+
+    const categoryCount = { medical: 0, physical: 0, security: 0, fire_hazard: 0, unsure: 0 };
+    for (const a of last7dAlerts) {
+      const cat = (a.category ?? "unsure") as keyof typeof categoryCount;
+      if (cat in categoryCount) categoryCount[cat]++;
+    }
+
+    const dayBuckets: Record<string, number[]> = {};
+    for (const alert of last7dAlerts.slice(0, 40)) {
+      const responses = await ctx.db
+        .query("alertResponses")
+        .withIndex("by_alertId", (q) => q.eq("alertId", alert._id))
+        .take(10);
+      const first = responses
+        .filter((r) => r.status !== "declined")
+        .sort((a, b) => a.respondedAt - b.respondedAt)[0];
+      if (!first) continue;
+      const mins = (first.respondedAt - alert.triggeredAt) / 60000;
+      if (mins <= 0 || mins > 120) continue;
+      const day = new Date(alert.triggeredAt).toLocaleDateString("en-MY", {
+        month: "short", day: "numeric",
+      });
+      (dayBuckets[day] ??= []).push(mins);
+    }
+
+    const responseTrend = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(now - (6 - i) * 86400000);
+      const key = d.toLocaleDateString("en-MY", { month: "short", day: "numeric" });
+      const times = dayBuckets[key] ?? [];
+      return {
+        day: key,
+        avgMinutes:
+          times.length > 0
+            ? Math.round((times.reduce((s, v) => s + v, 0) / times.length) * 10) / 10
+            : null,
+      };
+    });
+
+    const allTimes = Object.values(dayBuckets).flat();
+    const avgResponseMinutes =
+      allTimes.length > 0
+        ? Math.round((allTimes.reduce((s, v) => s + v, 0) / allTimes.length) * 10) / 10
+        : null;
+
+    const respondingMap: Record<string, string> = {};
+    for (const alert of activeAlerts) {
+      const responses = await ctx.db
+        .query("alertResponses")
+        .withIndex("by_alertId", (q) => q.eq("alertId", alert._id))
+        .take(20);
+      for (const r of responses) {
+        if ((r.status === "accepted" || r.status === "arrived") && !respondingMap[r.responderId]) {
+          respondingMap[r.responderId] = alert._id;
+        }
+      }
+    }
+
+    const liveAlerts = await Promise.all(
+      activeAlerts.map(async (alert) => {
+        const victim = await ctx.db.get(alert.victimId);
+        const victimName =
+          !victim?.name || victim.name === "Unknown"
+            ? (victim?.email?.split("@")[0] ?? "Unknown")
+            : victim.name;
+        const responses = await ctx.db
+          .query("alertResponses")
+          .withIndex("by_alertId", (q) => q.eq("alertId", alert._id))
+          .take(20);
+        const active = responses.filter((r) => r.status === "accepted" || r.status === "arrived");
+        let responderStatus: "waiting" | "en_route" | "arrived" = "waiting";
+        if (active.some((r) => r.status === "arrived")) responderStatus = "arrived";
+        else if (active.length > 0) responderStatus = "en_route";
+        return {
+          _id: alert._id as string,
+          victimName,
+          victimEmail: victim?.email ?? "",
+          category: alert.category ?? null,
+          type: alert.type,
+          triggeredAt: alert.triggeredAt,
+          elapsedMs: now - alert.triggeredAt,
+          responderStatus,
+          responderCount: active.length,
+        };
+      })
+    );
+
+    const availableUsers = await ctx.db
+      .query("users")
+      .filter((q) =>
+        q.and(q.eq(q.field("isAvailable"), true), q.eq(q.field("isAdmin"), false))
+      )
+      .take(15);
+
+    const responderAvailability = availableUsers.slice(0, 8).map((u) => ({
+      _id: u._id as string,
+      name: !u.name || u.name === "Unknown" ? u.email.split("@")[0] : u.name,
+      email: u.email,
+      status: (respondingMap[u._id] ? "responding" : "available") as "responding" | "available",
+      caseId: respondingMap[u._id]
+        ? (respondingMap[u._id] as string).slice(-5).toUpperCase()
+        : null,
+    }));
+
+    const historyAlerts = recentAlerts
+      .filter((a) => a.status === "resolved" || a.status === "cancelled")
+      .slice(0, 5);
+
+    const recentHistory = await Promise.all(
+      historyAlerts.map(async (alert) => {
+        const victim = await ctx.db.get(alert.victimId);
+        const victimName =
+          !victim?.name || victim.name === "Unknown"
+            ? (victim?.email?.split("@")[0] ?? "Unknown")
+            : victim.name;
+        const responses = await ctx.db
+          .query("alertResponses")
+          .withIndex("by_alertId", (q) => q.eq("alertId", alert._id))
+          .take(10);
+        return {
+          _id: alert._id as string,
+          category: alert.category ?? null,
+          type: alert.type,
+          status: alert.status as "resolved" | "cancelled",
+          triggeredAt: alert.triggeredAt,
+          resolvedAt: alert.resolvedAt ?? null,
+          victimName,
+          victimEmail: victim?.email ?? "",
+          responderCount: responses.filter((r) => r.status !== "declined").length,
+        };
+      })
+    );
+
+    return {
+      stats: {
+        activeEmergencies: activeAlerts.length,
+        activeResponders: Object.keys(respondingMap).length,
+        totalAvailable: availableUsers.length,
+        avgResponseMinutes,
+        resolvedToday,
+        totalAlertsToday,
+      },
+      categoryCount,
+      responseTrend,
+      liveAlerts,
+      responderAvailability,
+      recentHistory,
+    };
+  },
+});
+
 export const getVictimHistory = query({
   args: {},
   handler: async (ctx) => {
