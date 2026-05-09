@@ -540,12 +540,14 @@ export const adminDashboard = query({
       })
     );
 
-    const availableUsers = await ctx.db
-      .query("users")
-      .filter((q) =>
-        q.and(q.eq(q.field("isAvailable"), true), q.eq(q.field("isAdmin"), false))
-      )
-      .take(15);
+    const allUsers = await ctx.db.query("users").take(1000);
+    const allNonAdminUsers = allUsers.filter((u) => !u.isAdmin);
+    const totalNonAdminUsers = allNonAdminUsers.length;
+    const activeVictimIds = new Set(activeAlerts.map((a) => a.victimId as string));
+    const activeVictims = activeVictimIds.size;
+    const totalResponders = totalNonAdminUsers - activeVictims;
+
+    const availableUsers = allUsers.filter((u) => u.isAvailable);
 
     const responderAvailability = availableUsers.slice(0, 8).map((u) => ({
       _id: u._id as string,
@@ -591,6 +593,8 @@ export const adminDashboard = query({
         activeEmergencies: activeAlerts.length,
         activeResponders: Object.keys(respondingMap).length,
         totalAvailable: availableUsers.length,
+        totalResponders,
+        activeVictims,
         avgResponseMinutes,
         resolvedToday,
         totalAlertsToday,
@@ -685,5 +689,78 @@ export const getResponderHistory = query({
       });
     }
     return results;
+  },
+});
+
+export const getAlertDetails = query({
+  args: { alertId: v.id("alerts") },
+  handler: async (ctx, { alertId }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+    const caller = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .unique();
+    if (!caller?.isAdmin) throw new Error("Not authorised.");
+
+    const alert = await ctx.db.get(alertId);
+    if (!alert) return null;
+
+    const victim = await ctx.db.get(alert.victimId);
+    const medical = victim
+      ? await ctx.db.query("medicalProfiles").withIndex("by_userId", (q) => q.eq("userId", victim._id)).unique()
+      : null;
+    const contacts = victim
+      ? await ctx.db.query("emergencyContacts").withIndex("by_userId", (q) => q.eq("userId", victim._id)).take(10)
+      : [];
+
+    const rawResponses = await ctx.db
+      .query("alertResponses")
+      .withIndex("by_alertId", (q) => q.eq("alertId", alertId))
+      .collect();
+
+    const responders = await Promise.all(
+      rawResponses.map(async (r) => {
+        const u = await ctx.db.get(r.responderId);
+        const name = u ? (!u.name || u.name === "Unknown" ? u.email.split("@")[0] : u.name) : "Unknown";
+        return {
+          _id:         r._id as string,
+          name,
+          email:       u?.email ?? "",
+          status:      r.status,
+          respondedAt: r.respondedAt,
+          arrivedAt:   r.arrivedAt ?? null,
+        };
+      })
+    );
+
+    return {
+      _id:         alert._id as string,
+      type:        alert.type,
+      category:    alert.category ?? null,
+      status:      alert.status,
+      latitude:    alert.latitude,
+      longitude:   alert.longitude,
+      triggeredAt: alert.triggeredAt,
+      resolvedAt:  alert.resolvedAt ?? null,
+      cancelledAt: alert.cancelledAt ?? null,
+      victim: victim ? {
+        name:        victim.name,
+        email:       victim.email,
+        address:     victim.address     ?? null,
+        gender:      victim.gender      ?? null,
+        dateOfBirth: victim.dateOfBirth ?? null,
+        citizenship: victim.citizenship ?? null,
+      } : null,
+      medical: medical ? {
+        bloodType:             medical.bloodType             ?? null,
+        allergy:               medical.allergy               ?? null,
+        medicalCondition:      medical.medicalCondition      ?? null,
+        currentMedications:    medical.currentMedications    ?? null,
+        emergencyMedicalNotes: medical.emergencyMedicalNotes ?? null,
+      } : null,
+      emergencyContacts: contacts.map((c) => ({ name: c.name, phoneNumber: c.phoneNumber })),
+      responders,
+    };
   },
 });
