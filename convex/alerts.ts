@@ -626,7 +626,7 @@ export const getVictimHistory = query({
       .take(50);
 
     return alerts
-      .filter((a) => a.status !== "active")
+      .filter((a) => a.status !== "active" && !a.hiddenByVictim)
       .map((a) => ({
         _id: a._id as Id<"alerts">,
         category: a.category ?? null,
@@ -673,6 +673,7 @@ export const getResponderHistory = query({
 
     for (const resp of responses) {
       if (resp.status === "declined") continue;
+      if (resp.hiddenByResponder) continue;
       const alert = await ctx.db.get(resp.alertId);
       if (!alert || alert.status === "active") continue;
       results.push({
@@ -762,5 +763,43 @@ export const getAlertDetails = query({
       emergencyContacts: contacts.map((c) => ({ name: c.name, phoneNumber: c.phoneNumber })),
       responders,
     };
+  },
+});
+
+export const deleteVictimHistory = mutation({
+  args: { alertId: v.id("alerts") },
+  handler: async (ctx, { alertId }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .unique();
+    if (!user) throw new Error("User not found.");
+    const alert = await ctx.db.get(alertId);
+    if (!alert) throw new Error("Alert not found.");
+    if (alert.victimId !== user._id) throw new Error("Not authorised.");
+    await ctx.db.patch(alertId, { hiddenByVictim: true });
+  },
+});
+
+export const deleteResponderHistory = mutation({
+  args: { alertId: v.id("alerts") },
+  handler: async (ctx, { alertId }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .unique();
+    if (!user) throw new Error("User not found.");
+    const response = await ctx.db
+      .query("alertResponses")
+      .withIndex("by_alertId_and_responderId", (q) =>
+        q.eq("alertId", alertId).eq("responderId", user._id)
+      )
+      .unique();
+    if (!response) throw new Error("Response not found.");
+    await ctx.db.patch(response._id, { hiddenByResponder: true });
   },
 });
