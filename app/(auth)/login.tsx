@@ -7,9 +7,14 @@ import {
   Animated,
   Image,
   ImageBackground,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -245,12 +250,19 @@ export default function LoginPage() {
         </View>
 
         {/* ── Form card ── */}
-        <View
+        <KeyboardAvoidingView
           style={{
             flex: 0.68,
             backgroundColor: "#FFFFFF",
             borderTopLeftRadius: 32,
             borderTopRightRadius: 32,
+          }}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+        <View
+          style={{
+            flex: 1,
             paddingTop: 15,
             paddingBottom: 35,
             paddingHorizontal: 20,
@@ -284,10 +296,15 @@ export default function LoginPage() {
           </View>
 
           {/* Animated form area */}
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingBottom: 16 }}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
           <Animated.View
             style={{
-              flex: 1,
-              justifyContent: "space-between",
+              gap: 12,
               paddingTop: 16,
               opacity: animOpacity,
               transform: [{ translateX: animTranslateX }],
@@ -491,7 +508,10 @@ export default function LoginPage() {
               <View />
             )}
           </Animated.View>
+          </ScrollView>
         </View>
+        </TouchableWithoutFeedback>
+        </KeyboardAvoidingView>
       </View>
     </SafeAreaView>
   );
