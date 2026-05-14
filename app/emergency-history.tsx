@@ -2,10 +2,11 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Image,
   ScrollView,
   StyleSheet,
@@ -113,6 +114,7 @@ function HistoryCard({
   dateTs,
   role,
   onDetail,
+  onDelete,
 }: {
   category: string | null;
   type: string;
@@ -123,6 +125,7 @@ function HistoryCard({
   dateTs: number;
   role: "victim" | "responder";
   onDetail: () => void;
+  onDelete: () => void;
 }) {
   const locationName = useLocationName(latitude, longitude);
   const catKey  = type === "fall_detected" ? "unsure" : (category ?? "unsure");
@@ -163,6 +166,9 @@ function HistoryCard({
       </View>
 
       <View style={cardStyles.detailRow}>
+        <TouchableOpacity onPress={onDelete} activeOpacity={0.7} style={cardStyles.deleteBtn}>
+          <Ionicons name="trash-outline" size={18} color={RED} />
+        </TouchableOpacity>
         <TouchableOpacity onPress={onDetail} activeOpacity={0.7} style={cardStyles.detailBtn}>
           <Text style={cardStyles.detailText}>More detail</Text>
         </TouchableOpacity>
@@ -177,10 +183,23 @@ export default function EmergencyHistoryScreen() {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("victim");
 
-  const victimHistory   = useQuery(api.alerts.getVictimHistory);
+  const victimHistory    = useQuery(api.alerts.getVictimHistory);
   const responderHistory = useQuery(api.alerts.getResponderHistory);
+  const deleteVictim     = useMutation(api.alerts.deleteVictimHistory);
+  const deleteResponder  = useMutation(api.alerts.deleteResponderHistory);
 
   const loading = tab === "victim" ? victimHistory === undefined : responderHistory === undefined;
+
+  function confirmDelete(onConfirm: () => void) {
+    Alert.alert(
+      "Delete Record",
+      "Remove this emergency record from your history?",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete", style: "destructive", onPress: onConfirm },
+      ]
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
@@ -251,6 +270,7 @@ export default function EmergencyHistoryScreen() {
                       params: { alertId: String(item._id), back: "1" },
                     } as any)
                   }
+                  onDelete={() => confirmDelete(() => deleteVictim({ alertId: item._id }))}
                 />
               ))
             )
@@ -278,6 +298,7 @@ export default function EmergencyHistoryScreen() {
                       params: { alertId: String(item._id), back: "1" },
                     } as any)
                   }
+                  onDelete={() => confirmDelete(() => deleteResponder({ alertId: item._id }))}
                 />
               ))
             )
@@ -357,12 +378,15 @@ const cardStyles = StyleSheet.create({
   detailRow: {
     borderTopWidth: 1,
     borderTopColor: "#F0F0F0",
-    alignItems: "flex-end",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  detailBtn:     { paddingHorizontal: 4 },
-  detailText:    { fontSize: 13, color: RED, fontWeight: "600" },
+  deleteBtn:  { padding: 4 },
+  detailBtn:  { paddingHorizontal: 4 },
+  detailText: { fontSize: 13, color: RED, fontWeight: "600" },
   categoryIcon:  { width: 32, height: 32 },
 });
 
