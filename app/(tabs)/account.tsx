@@ -1,13 +1,13 @@
-import DateTimePicker from "@react-native-community/datetimepicker";
-import { Ionicons } from "@expo/vector-icons";
-import { useSosTimer, type TimerOption } from "@/context/sos-timer-context";
-import { useFallTimer } from "@/context/fall-timer-context";
 import { useFallDetection } from "@/context/fall-detection-context";
-import * as Contacts from "expo-contacts";
-import * as Notifications from "expo-notifications";
+import { useFallTimer } from "@/context/fall-timer-context";
+import { useSosTimer, type TimerOption } from "@/context/sos-timer-context";
 import { api } from "@/convex/_generated/api";
 import { useAuth, useUser } from "@clerk/clerk-expo";
+import { Ionicons } from "@expo/vector-icons";
+import DateTimePicker from "@react-native-community/datetimepicker";
 import { useMutation, useQuery } from "convex/react";
+import * as Contacts from "expo-contacts";
+import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { StatusBar } from "expo-status-bar";
@@ -16,6 +16,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -31,36 +32,104 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const RED   = "#DE2B2B";
+const RED = "#DE2B2B";
 const CREAM = "#FFEDED";
-const DARK  = "#070707";
+const DARK = "#070707";
 
 const GENDERS = ["Male", "Female"];
 
 const ETHNICITIES = [
-  "Malay", "Chinese", "Indian",
-  "Indigenous Sabah", "Indigenous Sarawak", "Others",
+  "Malay",
+  "Chinese",
+  "Indian",
+  "Indigenous Sabah",
+  "Indigenous Sarawak",
+  "Others",
 ];
 
 const COUNTRIES = [
   "Malaysia",
-  "Afghanistan", "Albania", "Algeria", "Argentina", "Australia", "Austria",
-  "Bangladesh", "Belgium", "Bolivia", "Brazil", "Brunei",
-  "Cambodia", "Canada", "Chile", "China", "Colombia", "Croatia",
-  "Czech Republic", "Denmark", "Egypt", "Ethiopia",
-  "Finland", "France", "Germany", "Ghana", "Greece",
-  "Hong Kong", "Hungary", "India", "Indonesia", "Iran", "Iraq", "Ireland",
-  "Israel", "Italy", "Japan", "Jordan", "Kazakhstan", "Kenya", "Kuwait",
-  "Laos", "Lebanon", "Libya", "Luxembourg",
-  "Mexico", "Morocco", "Myanmar", "Netherlands", "New Zealand",
-  "Nigeria", "Norway", "Pakistan", "Palestine", "Peru",
-  "Philippines", "Poland", "Portugal", "Qatar",
-  "Romania", "Russia", "Saudi Arabia", "Singapore",
-  "South Africa", "South Korea", "Spain", "Sri Lanka",
-  "Sweden", "Switzerland", "Taiwan", "Tanzania", "Thailand",
-  "Turkey", "Uganda", "Ukraine", "United Arab Emirates",
-  "United Kingdom", "United States", "Venezuela", "Vietnam",
-  "Yemen", "Zimbabwe",
+  "Afghanistan",
+  "Albania",
+  "Algeria",
+  "Argentina",
+  "Australia",
+  "Austria",
+  "Bangladesh",
+  "Belgium",
+  "Bolivia",
+  "Brazil",
+  "Brunei",
+  "Cambodia",
+  "Canada",
+  "Chile",
+  "China",
+  "Colombia",
+  "Croatia",
+  "Czech Republic",
+  "Denmark",
+  "Egypt",
+  "Ethiopia",
+  "Finland",
+  "France",
+  "Germany",
+  "Ghana",
+  "Greece",
+  "Hong Kong",
+  "Hungary",
+  "India",
+  "Indonesia",
+  "Iran",
+  "Iraq",
+  "Ireland",
+  "Israel",
+  "Italy",
+  "Japan",
+  "Jordan",
+  "Kazakhstan",
+  "Kenya",
+  "Kuwait",
+  "Laos",
+  "Lebanon",
+  "Libya",
+  "Luxembourg",
+  "Mexico",
+  "Morocco",
+  "Myanmar",
+  "Netherlands",
+  "New Zealand",
+  "Nigeria",
+  "Norway",
+  "Pakistan",
+  "Palestine",
+  "Peru",
+  "Philippines",
+  "Poland",
+  "Portugal",
+  "Qatar",
+  "Romania",
+  "Russia",
+  "Saudi Arabia",
+  "Singapore",
+  "South Africa",
+  "South Korea",
+  "Spain",
+  "Sri Lanka",
+  "Sweden",
+  "Switzerland",
+  "Taiwan",
+  "Tanzania",
+  "Thailand",
+  "Turkey",
+  "Uganda",
+  "Ukraine",
+  "United Arab Emirates",
+  "United Kingdom",
+  "United States",
+  "Venezuela",
+  "Vietnam",
+  "Yemen",
+  "Zimbabwe",
 ];
 
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -69,8 +138,18 @@ function formatDate(iso: string | null | undefined): string {
   if (!iso) return "Not set";
   const [y, m, d] = iso.split("-").map(Number);
   const months = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
   ];
   return `${String(d).padStart(2, "0")} ${months[m - 1]} ${y}`;
 }
@@ -78,7 +157,7 @@ function formatDate(iso: string | null | undefined): string {
 function strValue(
   loading: boolean,
   value: string | null | undefined,
-  formatter?: (v: string) => string
+  formatter?: (v: string) => string,
 ): string {
   if (loading) return "…";
   if (!value) return "Not set";
@@ -204,7 +283,9 @@ function SettingsRow({
         {description && <Text style={styles.rowDesc}>{description}</Text>}
       </View>
       {value !== undefined && (
-        <Text style={styles.rowValue} numberOfLines={1}>{value}</Text>
+        <Text style={styles.rowValue} numberOfLines={1}>
+          {value}
+        </Text>
       )}
       {toggle ? (
         <Switch
@@ -223,7 +304,11 @@ function SettingsRow({
   return (
     <>
       {onPress ? (
-        <TouchableOpacity onPress={onPress} disabled={disabled} activeOpacity={0.7}>
+        <TouchableOpacity
+          onPress={onPress}
+          disabled={disabled}
+          activeOpacity={0.7}
+        >
           {inner}
         </TouchableOpacity>
       ) : (
@@ -248,15 +333,20 @@ const SECONDS_TO_LABEL: Record<number, string> = {
 
 export default function AccountScreen() {
   const convexUser = useQuery(api.users.getCurrentUser);
-  const isLoading  = convexUser === undefined;
-  const updateProfile  = useMutation(api.users.updateProfile);
+  const isLoading = convexUser === undefined;
+  const updateProfile = useMutation(api.users.updateProfile);
   const setAvailability = useMutation(api.users.setAvailability);
-  const { sosTimer, setSosTimer }   = useSosTimer();
+  const { sosTimer, setSosTimer } = useSosTimer();
   const { fallTimer, setFallTimer } = useFallTimer();
-  const { appNotificationsEnabled, setAppNotificationsEnabled, isFallDetectionEnabled, setIsFallDetectionEnabled } = useFallDetection();
+  const {
+    appNotificationsEnabled,
+    setAppNotificationsEnabled,
+    isFallDetectionEnabled,
+    setIsFallDetectionEnabled,
+  } = useFallDetection();
   const { signOut } = useAuth();
-  const { user }   = useUser();
-  const router     = useRouter();
+  const { user } = useUser();
+  const router = useRouter();
 
   async function handleLogOut() {
     await SecureStore.deleteItemAsync("rememberMe");
@@ -275,7 +365,7 @@ export default function AccountScreen() {
         Alert.alert(
           "Permission Required",
           "Contacts access is blocked. Please enable it in your device Settings.",
-          [{ text: "OK" }]
+          [{ text: "OK" }],
         );
       }
     } else {
@@ -293,9 +383,9 @@ export default function AccountScreen() {
 
   const [totpModalVisible, setTotpModalVisible] = useState(false);
   const [totpSecret, setTotpSecret] = useState("");
-  const [totpCode, setTotpCode]     = useState("");
+  const [totpCode, setTotpCode] = useState("");
   const [totpLoading, setTotpLoading] = useState(false);
-  const [totpError, setTotpError]   = useState("");
+  const [totpError, setTotpError] = useState("");
 
   async function handle2FAToggle(value: boolean) {
     if (!value) {
@@ -311,11 +401,14 @@ export default function AccountScreen() {
               try {
                 await user?.disableTOTP();
               } catch {
-                Alert.alert("Error", "Could not disable 2FA. Please try again.");
+                Alert.alert(
+                  "Error",
+                  "Could not disable 2FA. Please try again.",
+                );
               }
             },
           },
-        ]
+        ],
       );
     } else {
       try {
@@ -357,7 +450,7 @@ export default function AccountScreen() {
         Alert.alert(
           "Permission Required",
           "Notifications are blocked. Please enable them in your device Settings to receive fall detection alerts.",
-          [{ text: "OK" }]
+          [{ text: "OK" }],
         );
       }
     } else {
@@ -365,49 +458,72 @@ export default function AccountScreen() {
     }
   }
 
-  const [dateDraft, setDateDraft]     = useState(new Date());
-  const [addressDraft, setAddressDraft] = useState("");
-  const [nameDraft, setNameDraft]     = useState("");
+  // Edit info modal state
+  const [editInfoVisible, setEditInfoVisible] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [draftName, setDraftName] = useState("");
+  const [draftPhone, setDraftPhone] = useState("");
+  const [draftDOB, setDraftDOB] = useState(new Date());
+  const [draftDOBStr, setDraftDOBStr] = useState("");
+  const [draftGender, setDraftGender] = useState("");
+  const [draftEthnicity, setDraftEthnicity] = useState("");
+  const [draftCitizenship, setDraftCitizenship] = useState("");
+  const [draftAddress, setDraftAddress] = useState("");
+  const [citizenshipSearch, setCitizenshipSearch] = useState("");
 
-  function openField(field: string) {
-    if (field === "name") {
-      setNameDraft(convexUser?.name ?? "");
-    } else if (field === "dateOfBirth") {
-      const stored = convexUser?.dateOfBirth;
-      if (stored) {
-        const [y, m, d] = stored.split("-").map(Number);
-        setDateDraft(new Date(y, m - 1, d));
-      } else {
-        const def = new Date();
-        def.setFullYear(def.getFullYear() - 18);
-        setDateDraft(def);
-      }
-    } else if (field === "address") {
-      setAddressDraft(convexUser?.address ?? "");
+  function openEditInfo() {
+    setDraftName(convexUser?.name ?? "");
+    setDraftPhone(convexUser?.phoneNumber ?? "");
+    const stored = convexUser?.dateOfBirth;
+    if (stored) {
+      const [y, m, d] = stored.split("-").map(Number);
+      setDraftDOB(new Date(y, m - 1, d));
+      setDraftDOBStr(stored);
+    } else {
+      const def = new Date();
+      def.setFullYear(def.getFullYear() - 18);
+      setDraftDOB(def);
+      setDraftDOBStr("");
     }
-    setPickerField(field);
+    setDraftGender(convexUser?.gender ?? "");
+    setDraftEthnicity(convexUser?.ethnicity ?? "");
+    setDraftCitizenship(convexUser?.citizenship ?? "");
+    setDraftAddress(convexUser?.address ?? "");
+    setCitizenshipSearch("");
+    setPickerField(null);
+    setEditInfoVisible(true);
   }
 
-  async function saveField(field: string, value: string) {
-    switch (field) {
-      case "name":        await updateProfile({ name: value.trim() || undefined }); break;
-      case "citizenship": await updateProfile({ citizenship: value }); break;
-      case "dateOfBirth": await updateProfile({ dateOfBirth: value }); break;
-      case "gender":      await updateProfile({ gender: value }); break;
-      case "ethnicity":   await updateProfile({ ethnicity: value }); break;
-      case "address":     await updateProfile({ address: value }); break;
+  async function saveAllFields() {
+    Keyboard.dismiss();
+    setSaving(true);
+    try {
+      await updateProfile({
+        name: draftName.trim() || undefined,
+        phoneNumber: draftPhone.trim() || undefined,
+        dateOfBirth: draftDOBStr || undefined,
+        gender: draftGender || undefined,
+        ethnicity: draftEthnicity || undefined,
+        citizenship: draftCitizenship || undefined,
+        address: draftAddress.trim() || undefined,
+      });
+      setEditInfoVisible(false);
+    } catch {
+      Alert.alert("Error", "Failed to save. Please try again.");
+    } finally {
+      setSaving(false);
     }
-    setPickerField(null);
   }
 
   const displayName = convexUser?.name ?? user?.fullName ?? "";
-  const initials = displayName
-    .split(" ")
-    .filter(Boolean)
-    .map((w) => w[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase() || "?";
+  const initials =
+    displayName
+      .split(" ")
+      .filter(Boolean)
+      .map((w) => w[0])
+      .slice(0, 2)
+      .join("")
+      .toUpperCase() || "?";
   const email = user?.primaryEmailAddress?.emailAddress ?? "";
 
   return (
@@ -434,6 +550,11 @@ export default function AccountScreen() {
           <View style={styles.avatar}>
             {isLoading ? (
               <ActivityIndicator color="#fff" />
+            ) : user?.imageUrl ? (
+              <Image
+                source={{ uri: user.imageUrl }}
+                style={styles.avatarImage}
+              />
             ) : (
               <Text style={styles.avatarText}>{initials}</Text>
             )}
@@ -442,11 +563,21 @@ export default function AccountScreen() {
             <Text style={styles.profileName} numberOfLines={1}>
               {isLoading ? "Loading…" : displayName || "No name set"}
             </Text>
-            <Text style={styles.profileEmail} numberOfLines={1}>{email}</Text>
+            <Text style={styles.profileEmail} numberOfLines={1}>
+              {email}
+            </Text>
             <View style={styles.verifiedBadge}>
               <Ionicons name="checkmark-circle" size={13} color="#07D000" />
               <Text style={styles.verifiedText}>Verified</Text>
             </View>
+            <TouchableOpacity
+              onPress={openEditInfo}
+              style={styles.editInfoBtn}
+              disabled={isLoading}
+            >
+              <Ionicons name="pencil-outline" size={12} color={RED} />
+              <Text style={styles.editInfoText}>Edit info</Text>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -454,40 +585,46 @@ export default function AccountScreen() {
         <SectionLabel title="Account" />
         <View style={styles.group}>
           <SettingsRow
-            icon="person-outline" iconBg="#344CB7"
+            icon="person-outline"
+            iconBg="#344CB7"
             label="Display Name"
             value={strValue(isLoading, convexUser?.name)}
-            onPress={() => openField("name")}
           />
           <SettingsRow
-            icon="flag-outline" iconBg="#1A7FC1"
+            icon="call-outline"
+            iconBg="#2BB56F"
+            label="Phone Number"
+            value={strValue(isLoading, convexUser?.phoneNumber)}
+          />
+          <SettingsRow
+            icon="flag-outline"
+            iconBg="#1A7FC1"
             label="Citizenship"
             value={strValue(isLoading, convexUser?.citizenship)}
-            onPress={() => openField("citizenship")}
           />
           <SettingsRow
-            icon="calendar-outline" iconBg="#7B4FD8"
+            icon="calendar-outline"
+            iconBg="#7B4FD8"
             label="Date of Birth"
             value={strValue(isLoading, convexUser?.dateOfBirth, formatDate)}
-            onPress={() => openField("dateOfBirth")}
           />
           <SettingsRow
-            icon="male-female-outline" iconBg="#17A2A2"
+            icon="male-female-outline"
+            iconBg="#17A2A2"
             label="Gender"
             value={strValue(isLoading, convexUser?.gender)}
-            onPress={() => openField("gender")}
           />
           <SettingsRow
-            icon="earth-outline" iconBg="#E06C1A"
+            icon="earth-outline"
+            iconBg="#E06C1A"
             label="Ethnicity"
             value={strValue(isLoading, convexUser?.ethnicity)}
-            onPress={() => openField("ethnicity")}
           />
           <SettingsRow
-            icon="location-outline" iconBg="#2BB56F"
+            icon="location-outline"
+            iconBg="#2BB56F"
             label="Address"
             value={strValue(isLoading, convexUser?.address)}
-            onPress={() => openField("address")}
             isLast
           />
         </View>
@@ -496,7 +633,8 @@ export default function AccountScreen() {
         <SectionLabel title="Emergency Settings" />
         <View style={styles.group}>
           <SettingsRow
-            icon="shield-checkmark-outline" iconBg={RED}
+            icon="shield-checkmark-outline"
+            iconBg={RED}
             label="Responder Duty"
             description="Turn off to stop receiving help broadcasts"
             toggle={{
@@ -505,7 +643,8 @@ export default function AccountScreen() {
             }}
           />
           <SettingsRow
-            icon="body-outline" iconBg="#E06C1A"
+            icon="body-outline"
+            iconBg="#E06C1A"
             label="Fall Detection"
             description="Detect falls via accelerometer"
             toggle={{
@@ -514,14 +653,16 @@ export default function AccountScreen() {
             }}
           />
           <SettingsRow
-            icon="timer-outline" iconBg={RED}
+            icon="timer-outline"
+            iconBg={RED}
             label="SOS Timer"
             description="Countdown before broadcast"
             value={SECONDS_TO_LABEL[sosTimer]}
             onPress={() => setPickerField("emergencyTimer")}
           />
           <SettingsRow
-            icon="stopwatch-outline" iconBg="#E06C1A"
+            icon="stopwatch-outline"
+            iconBg="#E06C1A"
             label="Fall Detection Timer"
             description="Countdown before broadcast"
             value={SECONDS_TO_LABEL[fallTimer]}
@@ -535,7 +676,8 @@ export default function AccountScreen() {
         <SectionLabel title="Notifications & Permissions" />
         <View style={styles.group}>
           <SettingsRow
-            icon="notifications-outline" iconBg="#1A7FC1"
+            icon="notifications-outline"
+            iconBg="#1A7FC1"
             label="App Notifications"
             toggle={{
               value: appNotificationsEnabled,
@@ -543,7 +685,8 @@ export default function AccountScreen() {
             }}
           />
           <SettingsRow
-            icon="people-outline" iconBg="#2BB56F"
+            icon="people-outline"
+            iconBg="#2BB56F"
             label="Contacts Access"
             toggle={{
               value: contacts,
@@ -557,9 +700,14 @@ export default function AccountScreen() {
         <SectionLabel title="Security" />
         <View style={styles.group}>
           <SettingsRow
-            icon="lock-closed-outline" iconBg={RED}
+            icon="lock-closed-outline"
+            iconBg={RED}
             label="Two-Factor Authentication"
-            description={user?.twoFactorEnabled ? "TOTP authenticator enabled" : "Not enabled"}
+            description={
+              user?.twoFactorEnabled
+                ? "TOTP authenticator enabled"
+                : "Not enabled"
+            }
             toggle={{
               value: user?.twoFactorEnabled ?? false,
               onChange: handle2FAToggle,
@@ -572,12 +720,14 @@ export default function AccountScreen() {
         <SectionLabel title="Support" />
         <View style={styles.group}>
           <SettingsRow
-            icon="help-circle-outline" iconBg="#1A7FC1"
+            icon="help-circle-outline"
+            iconBg="#1A7FC1"
             label="FAQ"
             onPress={() => router.push("/faq")}
           />
           <SettingsRow
-            icon="document-text-outline" iconBg="#888"
+            icon="document-text-outline"
+            iconBg="#888"
             label="Terms of Service"
             onPress={() => router.push("/terms")}
             isLast
@@ -586,12 +736,384 @@ export default function AccountScreen() {
 
         {/* Log Out */}
         <TouchableOpacity style={styles.logoutBtn} onPress={handleLogOut}>
-          <Ionicons name="log-out-outline" size={18} color={RED} style={{ marginRight: 8 }} />
+          <Ionicons
+            name="log-out-outline"
+            size={18}
+            color={RED}
+            style={{ marginRight: 8 }}
+          />
           <Text style={styles.logoutText}>Log Out</Text>
         </TouchableOpacity>
 
         <View style={{ height: 24 }} />
       </ScrollView>
+
+      {/* Edit Info Modal */}
+      <Modal
+        visible={editInfoVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          Keyboard.dismiss();
+          setPickerField(null);
+          setEditInfoVisible(false);
+        }}
+      >
+        <KeyboardAvoidingView
+          style={styles.dateOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <Pressable
+            style={styles.dateOverlayBackdrop}
+            onPress={() => {
+              Keyboard.dismiss();
+              setPickerField(null);
+              setEditInfoVisible(false);
+            }}
+          />
+          <View style={[styles.modalCard, { maxHeight: "92%" }]}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setPickerField(null);
+                  setEditInfoVisible(false);
+                }}
+              >
+                <Ionicons name="close" size={22} color={DARK} />
+              </TouchableOpacity>
+              <Text style={styles.modalTitle}>Edit Info</Text>
+              <TouchableOpacity onPress={saveAllFields} disabled={saving}>
+                <Text style={styles.doneText}>
+                  {saving ? "Saving…" : "Save"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingBottom: 24 }}
+              showsVerticalScrollIndicator={false}
+            >
+              {/* Display Name */}
+              <View style={styles.editFieldGroup}>
+                <Text style={styles.editFieldLabel}>Display Name</Text>
+                <TextInput
+                  style={styles.editFieldInput}
+                  value={draftName}
+                  onChangeText={setDraftName}
+                  placeholder="Enter your name"
+                  placeholderTextColor="#aaa"
+                  autoCapitalize="words"
+                />
+              </View>
+
+              {/* Phone Number */}
+              <View style={styles.editFieldGroup}>
+                <Text style={styles.editFieldLabel}>Phone Number</Text>
+                <TextInput
+                  style={styles.editFieldInput}
+                  value={draftPhone}
+                  onChangeText={setDraftPhone}
+                  placeholder="+60 12-345 6789"
+                  placeholderTextColor="#aaa"
+                  keyboardType="phone-pad"
+                />
+              </View>
+
+              {/* Date of Birth */}
+              <View style={styles.editFieldGroup}>
+                <Text style={styles.editFieldLabel}>Date of Birth</Text>
+                <TouchableOpacity
+                  style={styles.editFieldRow}
+                  onPress={() =>
+                    setPickerField(
+                      pickerField === "dateOfBirth" ? null : "dateOfBirth",
+                    )
+                  }
+                >
+                  <Text
+                    style={{
+                      fontSize: 14,
+                      color: draftDOBStr ? DARK : "#aaa",
+                      flex: 1,
+                    }}
+                  >
+                    {draftDOBStr ? formatDate(draftDOBStr) : "Not set"}
+                  </Text>
+                  <Ionicons
+                    name={
+                      pickerField === "dateOfBirth"
+                        ? "chevron-down"
+                        : "chevron-forward"
+                    }
+                    size={16}
+                    color="#bbb"
+                  />
+                </TouchableOpacity>
+                {pickerField === "dateOfBirth" && (
+                  <DateTimePicker
+                    value={draftDOB}
+                    mode="date"
+                    display={Platform.OS === "ios" ? "inline" : "default"}
+                    themeVariant="light"
+                    onChange={(event, date) => {
+                      if (Platform.OS === "android") {
+                        if (event.type === "set" && date) {
+                          setDraftDOB(date);
+                          const y = date.getFullYear();
+                          const mo = String(date.getMonth() + 1).padStart(
+                            2,
+                            "0",
+                          );
+                          const d = String(date.getDate()).padStart(2, "0");
+                          setDraftDOBStr(`${y}-${mo}-${d}`);
+                        }
+                        setPickerField(null);
+                      } else {
+                        if (date) {
+                          setDraftDOB(date);
+                          const y = date.getFullYear();
+                          const mo = String(date.getMonth() + 1).padStart(
+                            2,
+                            "0",
+                          );
+                          const d = String(date.getDate()).padStart(2, "0");
+                          setDraftDOBStr(`${y}-${mo}-${d}`);
+                        }
+                      }
+                    }}
+                    maximumDate={new Date()}
+                    style={
+                      Platform.OS === "ios" ? { width: "100%" } : undefined
+                    }
+                  />
+                )}
+              </View>
+
+              {/* Gender */}
+              <View style={styles.editFieldGroup}>
+                <Text style={styles.editFieldLabel}>Gender</Text>
+                <TouchableOpacity
+                  style={styles.editFieldRow}
+                  onPress={() =>
+                    setPickerField(pickerField === "gender" ? null : "gender")
+                  }
+                >
+                  <Text
+                    style={{
+                      fontSize: 14,
+                      color: draftGender ? DARK : "#aaa",
+                      flex: 1,
+                    }}
+                  >
+                    {draftGender || "Select gender"}
+                  </Text>
+                  <Ionicons
+                    name={
+                      pickerField === "gender"
+                        ? "chevron-down"
+                        : "chevron-forward"
+                    }
+                    size={16}
+                    color="#bbb"
+                  />
+                </TouchableOpacity>
+                {pickerField === "gender" && (
+                  <View style={styles.inlineDropdown}>
+                    {GENDERS.map((g) => (
+                      <TouchableOpacity
+                        key={g}
+                        style={[
+                          styles.inlineOption,
+                          draftGender === g && styles.inlineOptionSelected,
+                        ]}
+                        onPress={() => {
+                          setDraftGender(g);
+                          setPickerField(null);
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.inlineOptionText,
+                            draftGender === g &&
+                              styles.inlineOptionTextSelected,
+                          ]}
+                        >
+                          {g}
+                        </Text>
+                        {draftGender === g && (
+                          <Ionicons name="checkmark" size={16} color={RED} />
+                        )}
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+              </View>
+
+              {/* Ethnicity */}
+              <View style={styles.editFieldGroup}>
+                <Text style={styles.editFieldLabel}>Ethnicity</Text>
+                <TouchableOpacity
+                  style={styles.editFieldRow}
+                  onPress={() =>
+                    setPickerField(
+                      pickerField === "ethnicity" ? null : "ethnicity",
+                    )
+                  }
+                >
+                  <Text
+                    style={{
+                      fontSize: 14,
+                      color: draftEthnicity ? DARK : "#aaa",
+                      flex: 1,
+                    }}
+                  >
+                    {draftEthnicity || "Select ethnicity"}
+                  </Text>
+                  <Ionicons
+                    name={
+                      pickerField === "ethnicity"
+                        ? "chevron-down"
+                        : "chevron-forward"
+                    }
+                    size={16}
+                    color="#bbb"
+                  />
+                </TouchableOpacity>
+                {pickerField === "ethnicity" && (
+                  <View style={styles.inlineDropdown}>
+                    {ETHNICITIES.map((e) => (
+                      <TouchableOpacity
+                        key={e}
+                        style={[
+                          styles.inlineOption,
+                          draftEthnicity === e && styles.inlineOptionSelected,
+                        ]}
+                        onPress={() => {
+                          setDraftEthnicity(e);
+                          setPickerField(null);
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.inlineOptionText,
+                            draftEthnicity === e &&
+                              styles.inlineOptionTextSelected,
+                          ]}
+                        >
+                          {e}
+                        </Text>
+                        {draftEthnicity === e && (
+                          <Ionicons name="checkmark" size={16} color={RED} />
+                        )}
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+              </View>
+
+              {/* Citizenship */}
+              <View style={styles.editFieldGroup}>
+                <Text style={styles.editFieldLabel}>Citizenship</Text>
+                <TouchableOpacity
+                  style={styles.editFieldRow}
+                  onPress={() => {
+                    if (pickerField === "citizenship") {
+                      setCitizenshipSearch("");
+                      setPickerField(null);
+                    } else {
+                      setPickerField("citizenship");
+                    }
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 14,
+                      color: draftCitizenship ? DARK : "#aaa",
+                      flex: 1,
+                    }}
+                  >
+                    {draftCitizenship || "Select citizenship"}
+                  </Text>
+                  <Ionicons
+                    name={
+                      pickerField === "citizenship"
+                        ? "chevron-down"
+                        : "chevron-forward"
+                    }
+                    size={16}
+                    color="#bbb"
+                  />
+                </TouchableOpacity>
+                {pickerField === "citizenship" && (
+                  <View style={styles.inlineDropdown}>
+                    <TextInput
+                      style={styles.inlineSearch}
+                      placeholder="Search country…"
+                      placeholderTextColor="#aaa"
+                      value={citizenshipSearch}
+                      onChangeText={setCitizenshipSearch}
+                      autoCorrect={false}
+                    />
+                    <ScrollView nestedScrollEnabled style={{ maxHeight: 200 }}>
+                      {COUNTRIES.filter((c) =>
+                        c
+                          .toLowerCase()
+                          .includes(citizenshipSearch.toLowerCase()),
+                      ).map((c) => (
+                        <TouchableOpacity
+                          key={c}
+                          style={[
+                            styles.inlineOption,
+                            draftCitizenship === c &&
+                              styles.inlineOptionSelected,
+                          ]}
+                          onPress={() => {
+                            setDraftCitizenship(c);
+                            setCitizenshipSearch("");
+                            setPickerField(null);
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.inlineOptionText,
+                              draftCitizenship === c &&
+                                styles.inlineOptionTextSelected,
+                            ]}
+                          >
+                            {c}
+                          </Text>
+                          {draftCitizenship === c && (
+                            <Ionicons name="checkmark" size={16} color={RED} />
+                          )}
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+                  </View>
+                )}
+              </View>
+
+              {/* Address */}
+              <View style={styles.editFieldGroup}>
+                <Text style={styles.editFieldLabel}>Address</Text>
+                <TextInput
+                  style={[
+                    styles.editFieldInput,
+                    { minHeight: 80, textAlignVertical: "top" },
+                  ]}
+                  value={draftAddress}
+                  onChangeText={setDraftAddress}
+                  placeholder="Enter your address"
+                  placeholderTextColor="#aaa"
+                  multiline
+                  numberOfLines={3}
+                />
+              </View>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
       {/* Emergency timer picker */}
       <SelectModal
@@ -619,167 +1141,6 @@ export default function AccountScreen() {
         onClose={() => setPickerField(null)}
       />
 
-      {/* Citizenship picker */}
-      <SelectModal
-        visible={pickerField === "citizenship"}
-        title="Citizenship"
-        options={COUNTRIES}
-        selected={convexUser?.citizenship ?? ""}
-        searchable
-        onSelect={(val) => saveField("citizenship", val)}
-        onClose={() => setPickerField(null)}
-      />
-
-      {/* Gender picker */}
-      <SelectModal
-        visible={pickerField === "gender"}
-        title="Gender"
-        options={GENDERS}
-        selected={convexUser?.gender ?? ""}
-        onSelect={(val) => saveField("gender", val)}
-        onClose={() => setPickerField(null)}
-      />
-
-      {/* Ethnicity picker */}
-      <SelectModal
-        visible={pickerField === "ethnicity"}
-        title="Ethnicity"
-        options={ETHNICITIES}
-        selected={convexUser?.ethnicity ?? ""}
-        onSelect={(val) => saveField("ethnicity", val)}
-        onClose={() => setPickerField(null)}
-      />
-
-      {/* Date of Birth picker */}
-      {Platform.OS === "ios" ? (
-        <Modal
-          visible={pickerField === "dateOfBirth"}
-          transparent
-          animationType="slide"
-          onRequestClose={() => setPickerField(null)}
-        >
-          <Pressable style={styles.modalOverlay} onPress={() => setPickerField(null)}>
-            <Pressable>
-              <View style={styles.dateCard}>
-                <View style={styles.modalHeader}>
-                  <TouchableOpacity onPress={() => setPickerField(null)}>
-                    <Text style={styles.cancelText}>Cancel</Text>
-                  </TouchableOpacity>
-                  <Text style={styles.modalTitle}>Date of Birth</Text>
-                  <TouchableOpacity
-                    onPress={() => {
-                      const y = dateDraft.getFullYear();
-                      const m = String(dateDraft.getMonth() + 1).padStart(2, "0");
-                      const d = String(dateDraft.getDate()).padStart(2, "0");
-                      saveField("dateOfBirth", `${y}-${m}-${d}`);
-                    }}
-                  >
-                    <Text style={styles.doneText}>Done</Text>
-                  </TouchableOpacity>
-                </View>
-                <DateTimePicker
-                  value={dateDraft}
-                  mode="date"
-                  display="inline"
-                  themeVariant="light"
-                  onChange={(_, date) => {
-                    if (date) setDateDraft(date);
-                  }}
-                  maximumDate={new Date()}
-                  style={{ width: "100%" }}
-                />
-              </View>
-            </Pressable>
-          </Pressable>
-        </Modal>
-      ) : (
-        pickerField === "dateOfBirth" && (
-          <DateTimePicker
-            value={dateDraft}
-            mode="date"
-            display="default"
-            onChange={(event, date) => {
-              if (event.type === "set" && date) {
-                const y = date.getFullYear();
-                const m = String(date.getMonth() + 1).padStart(2, "0");
-                const d = String(date.getDate()).padStart(2, "0");
-                saveField("dateOfBirth", `${y}-${m}-${d}`);
-              } else {
-                setPickerField(null);
-              }
-            }}
-            maximumDate={new Date()}
-          />
-        )
-      )}
-
-      {/* Name overlay */}
-      {pickerField === "name" && (
-        <KeyboardAvoidingView
-          style={styles.dateOverlay}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-        >
-          <Pressable
-            style={styles.dateOverlayBackdrop}
-            onPress={() => { Keyboard.dismiss(); setPickerField(null); }}
-          />
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <TouchableOpacity onPress={() => { Keyboard.dismiss(); setPickerField(null); }}>
-                <Ionicons name="close" size={22} color={DARK} />
-              </TouchableOpacity>
-              <Text style={styles.modalTitle}>Display Name</Text>
-              <TouchableOpacity onPress={() => saveField("name", nameDraft)}>
-                <Text style={styles.doneText}>Save</Text>
-              </TouchableOpacity>
-            </View>
-            <TextInput
-              style={[styles.addressInput, { minHeight: 48 }]}
-              value={nameDraft}
-              onChangeText={setNameDraft}
-              placeholder="Enter your name"
-              placeholderTextColor="#aaa"
-              autoCapitalize="words"
-              autoFocus
-            />
-          </View>
-        </KeyboardAvoidingView>
-      )}
-
-      {/* Address overlay */}
-      {pickerField === "address" && (
-        <KeyboardAvoidingView
-          style={styles.dateOverlay}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-        >
-          <Pressable
-            style={styles.dateOverlayBackdrop}
-            onPress={() => { Keyboard.dismiss(); setPickerField(null); }}
-          />
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <TouchableOpacity onPress={() => { Keyboard.dismiss(); setPickerField(null); }}>
-                <Ionicons name="close" size={22} color={DARK} />
-              </TouchableOpacity>
-              <Text style={styles.modalTitle}>Address</Text>
-              <TouchableOpacity onPress={() => saveField("address", addressDraft)}>
-                <Text style={styles.doneText}>Save</Text>
-              </TouchableOpacity>
-            </View>
-            <TextInput
-              style={styles.addressInput}
-              value={addressDraft}
-              onChangeText={setAddressDraft}
-              placeholder="Enter your address"
-              placeholderTextColor="#aaa"
-              multiline
-              numberOfLines={3}
-              autoFocus
-            />
-          </View>
-        </KeyboardAvoidingView>
-      )}
-
       {/* TOTP setup modal */}
       <Modal
         visible={totpModalVisible}
@@ -801,19 +1162,27 @@ export default function AccountScreen() {
                 <Ionicons name="close" size={22} color={DARK} />
               </TouchableOpacity>
               <Text style={styles.modalTitle}>Enable 2FA</Text>
-              <TouchableOpacity onPress={handleVerifyTOTP} disabled={totpLoading}>
-                <Text style={styles.doneText}>{totpLoading ? "Verifying…" : "Verify"}</Text>
+              <TouchableOpacity
+                onPress={handleVerifyTOTP}
+                disabled={totpLoading}
+              >
+                <Text style={styles.doneText}>
+                  {totpLoading ? "Verifying…" : "Verify"}
+                </Text>
               </TouchableOpacity>
             </View>
             <View style={styles.totpContent}>
               <Text style={styles.totpInstruction}>
-                1. Open your authenticator app (Google Authenticator, Authy, etc.)
+                1. Open your authenticator app (Google Authenticator, Authy,
+                etc.)
               </Text>
               <Text style={styles.totpInstruction}>
                 2. Add a new account → enter the key below manually.
               </Text>
               <View style={styles.totpSecretBox}>
-                <Text style={styles.totpSecret} selectable>{totpSecret}</Text>
+                <Text style={styles.totpSecret} selectable>
+                  {totpSecret}
+                </Text>
               </View>
               <Text style={styles.totpInstruction}>
                 3. Enter the 6-digit code shown in the app:
@@ -821,14 +1190,19 @@ export default function AccountScreen() {
               <TextInput
                 style={styles.addressInput}
                 value={totpCode}
-                onChangeText={(t) => { setTotpCode(t.replace(/\D/g, "")); setTotpError(""); }}
+                onChangeText={(t) => {
+                  setTotpCode(t.replace(/\D/g, ""));
+                  setTotpError("");
+                }}
                 placeholder="000000"
                 placeholderTextColor="#aaa"
                 keyboardType="number-pad"
                 maxLength={6}
                 autoFocus
               />
-              {totpError ? <Text style={styles.totpError}>{totpError}</Text> : null}
+              {totpError ? (
+                <Text style={styles.totpError}>{totpError}</Text>
+              ) : null}
             </View>
           </View>
         </KeyboardAvoidingView>
@@ -848,10 +1222,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
-  headerBtn:   { width: 36, alignItems: "center" },
+  headerBtn: { width: 36, alignItems: "center" },
   headerTitle: { color: "#fff", fontSize: 18, fontWeight: "bold" },
 
-  scroll:        { flex: 1, backgroundColor: CREAM },
+  scroll: { flex: 1, backgroundColor: CREAM },
   scrollContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 100 },
 
   /* Profile card */
@@ -878,12 +1252,25 @@ const styles = StyleSheet.create({
     marginRight: 14,
     flexShrink: 0,
   },
-  avatarText:   { color: "#fff", fontSize: 22, fontWeight: "bold" },
-  profileInfo:  { flex: 1 },
-  profileName:  { fontSize: 17, fontWeight: "700", color: DARK, marginBottom: 2 },
+  avatarImage: { width: 60, height: 60, borderRadius: 30 },
+  avatarText: { color: "#fff", fontSize: 22, fontWeight: "bold" },
+  profileInfo: { flex: 1 },
+  profileName: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: DARK,
+    marginBottom: 2,
+  },
   profileEmail: { fontSize: 12, color: "#666", marginBottom: 4 },
   verifiedBadge: { flexDirection: "row", alignItems: "center", gap: 3 },
-  verifiedText:  { fontSize: 11, color: "#07D000", fontWeight: "600" },
+  verifiedText: { fontSize: 11, color: "#07D000", fontWeight: "600" },
+  editInfoBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 8,
+  },
+  editInfoText: { fontSize: 13, color: RED, fontWeight: "600" },
 
   /* Section label */
   sectionLabel: {
@@ -927,9 +1314,15 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   rowContent: { flex: 1 },
-  rowLabel:   { fontSize: 14, color: DARK },
-  rowDesc:    { fontSize: 11, color: "#888", marginTop: 1 },
-  rowValue:   { fontSize: 13, color: "#888", maxWidth: 120, marginRight: 4, textAlign: "right" },
+  rowLabel: { fontSize: 14, color: DARK },
+  rowDesc: { fontSize: 11, color: "#888", marginTop: 1 },
+  rowValue: {
+    fontSize: 13,
+    color: "#888",
+    maxWidth: 120,
+    marginRight: 4,
+    textAlign: "right",
+  },
   rowDivider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: "#e0e0e0",
@@ -953,7 +1346,10 @@ const styles = StyleSheet.create({
   /* Overlays */
   dateOverlay: {
     position: "absolute",
-    top: 0, left: 0, right: 0, bottom: 0,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     justifyContent: "flex-end",
     zIndex: 100,
   },
@@ -991,9 +1387,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#eee",
   },
-  modalTitle:  { fontSize: 16, fontWeight: "bold", color: DARK },
-  cancelText:  { fontSize: 14, color: "#888" },
-  doneText:    { fontSize: 14, fontWeight: "bold", color: RED },
+  modalTitle: { fontSize: 16, fontWeight: "bold", color: DARK },
+  cancelText: { fontSize: 14, color: "#888" },
+  doneText: { fontSize: 14, fontWeight: "bold", color: RED },
 
   searchInput: {
     marginHorizontal: 12,
@@ -1016,11 +1412,16 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#f0f0f0",
   },
-  optionRowSelected:  { backgroundColor: "#fff5f5" },
-  optionText:         { fontSize: 14, color: DARK },
+  optionRowSelected: { backgroundColor: "#fff5f5" },
+  optionText: { fontSize: 14, color: DARK },
   optionTextSelected: { color: RED, fontWeight: "600" },
 
-  totpContent:     { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, gap: 8 },
+  totpContent: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
+    gap: 8,
+  },
   totpInstruction: { fontSize: 13, color: DARK, lineHeight: 18 },
   totpSecretBox: {
     backgroundColor: "#f4f4f4",
@@ -1028,8 +1429,13 @@ const styles = StyleSheet.create({
     padding: 12,
     alignItems: "center",
   },
-  totpSecret: { fontSize: 15, fontWeight: "600", color: DARK, letterSpacing: 2 },
-  totpError:  { fontSize: 12, color: RED, marginTop: 4 },
+  totpSecret: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: DARK,
+    letterSpacing: 2,
+  },
+  totpError: { fontSize: 12, color: RED, marginTop: 4 },
 
   addressInput: {
     marginHorizontal: 12,
@@ -1044,4 +1450,68 @@ const styles = StyleSheet.create({
     textAlignVertical: "top",
     minHeight: 90,
   },
+
+  /* Edit info modal fields */
+  editFieldGroup: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+  },
+  editFieldLabel: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#888",
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+    marginBottom: 6,
+  },
+  editFieldInput: {
+    borderWidth: 1,
+    borderColor: "#e0e0e0",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    fontSize: 14,
+    color: DARK,
+    backgroundColor: "#fafafa",
+  },
+  editFieldRow: {
+    borderWidth: 1,
+    borderColor: "#e0e0e0",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#fafafa",
+  },
+
+  /* Inline dropdown */
+  inlineDropdown: {
+    marginTop: 4,
+    borderWidth: 1,
+    borderColor: "#e0e0e0",
+    borderRadius: 10,
+    backgroundColor: "#fff",
+    overflow: "hidden",
+  },
+  inlineSearch: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#e0e0e0",
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 14,
+    color: DARK,
+  },
+  inlineOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#f0f0f0",
+  },
+  inlineOptionSelected: { backgroundColor: "#fff5f5" },
+  inlineOptionText: { fontSize: 14, color: DARK },
+  inlineOptionTextSelected: { color: RED, fontWeight: "600" },
 });
