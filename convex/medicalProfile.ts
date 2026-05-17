@@ -43,6 +43,13 @@ export const upsertMedicalProfile = mutation({
     medicalCondition:      v.optional(v.string()),
     currentMedications:    v.optional(v.string()),
     emergencyMedicalNotes: v.optional(v.string()),
+    height:                v.optional(v.string()),
+    weight:                v.optional(v.string()),
+    organDonor:            v.optional(v.boolean()),
+    doNotResuscitate:      v.optional(v.boolean()),
+    primaryDoctorName:     v.optional(v.string()),
+    primaryDoctorPhone:    v.optional(v.string()),
+    preferredHospital:     v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
@@ -64,6 +71,13 @@ export const upsertMedicalProfile = mutation({
       medicalCondition:      sanitize(args.medicalCondition, MAX_FIELD_CHARS),
       currentMedications:    sanitize(args.currentMedications, MAX_FIELD_CHARS),
       emergencyMedicalNotes: notes,
+      height:                sanitize(args.height, 20),
+      weight:                sanitize(args.weight, 20),
+      organDonor:            args.organDonor,
+      doNotResuscitate:      args.doNotResuscitate,
+      primaryDoctorName:     sanitize(args.primaryDoctorName, MAX_FIELD_CHARS),
+      primaryDoctorPhone:    sanitize(args.primaryDoctorPhone, 30),
+      preferredHospital:     sanitize(args.preferredHospital, MAX_FIELD_CHARS),
     };
 
     const user = await ctx.db
