@@ -547,7 +547,7 @@ export const adminDashboard = query({
     const activeVictims = activeVictimIds.size;
     const totalResponders = totalNonAdminUsers - activeVictims;
 
-    const availableUsers = allUsers.filter((u) => u.isAvailable);
+    const availableUsers = allUsers.filter((u) => u.isAvailable && !u.isAdmin);
 
     const responderAvailability = availableUsers.slice(0, 8).map((u) => ({
       _id: u._id as string,
