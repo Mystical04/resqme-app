@@ -16,5 +16,5 @@ module.exports = () => ({
       googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY_IOS,
     },
   },
-  plugins: [...appJson.expo.plugins],
+  plugins: [...(appJson.expo.plugins || []), "expo-font"],
 });

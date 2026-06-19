@@ -88,7 +88,7 @@ export function FallDetectionProvider({
   const router = useRouter();
   const { fallTimer } = useFallTimer();
   const { isAuthenticated } = useConvexAuth();
-  const userSettings = useQuery(api.users.getCurrentUser);
+  const userSettings = useQuery(api.users.getSettings);
   const saveSettings = useMutation(api.users.updateSettings);
 
   const [isAlertVisible, setIsAlertVisible] = useState(false);

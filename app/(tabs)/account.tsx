@@ -333,7 +333,8 @@ const SECONDS_TO_LABEL: Record<number, string> = {
 
 export default function AccountScreen() {
   const convexUser = useQuery(api.users.getCurrentUser);
-  const isLoading = convexUser === undefined;
+  const userProfile = useQuery(api.users.getProfile);
+  const isLoading = convexUser === undefined || userProfile === undefined;
   const updateProfile = useMutation(api.users.updateProfile);
   const setAvailability = useMutation(api.users.setAvailability);
   const { sosTimer, setSosTimer } = useSosTimer();
@@ -473,8 +474,8 @@ export default function AccountScreen() {
 
   function openEditInfo() {
     setDraftName(convexUser?.name ?? "");
-    setDraftPhone(convexUser?.phoneNumber ?? "");
-    const stored = convexUser?.dateOfBirth;
+    setDraftPhone(userProfile?.phoneNumber ?? "");
+    const stored = userProfile?.dateOfBirth;
     if (stored) {
       const [y, m, d] = stored.split("-").map(Number);
       setDraftDOB(new Date(y, m - 1, d));
@@ -485,10 +486,10 @@ export default function AccountScreen() {
       setDraftDOB(def);
       setDraftDOBStr("");
     }
-    setDraftGender(convexUser?.gender ?? "");
-    setDraftEthnicity(convexUser?.ethnicity ?? "");
-    setDraftCitizenship(convexUser?.citizenship ?? "");
-    setDraftAddress(convexUser?.address ?? "");
+    setDraftGender(userProfile?.gender ?? "");
+    setDraftEthnicity(userProfile?.ethnicity ?? "");
+    setDraftCitizenship(userProfile?.citizenship ?? "");
+    setDraftAddress(userProfile?.address ?? "");
     setCitizenshipSearch("");
     setPickerField(null);
     setEditInfoVisible(true);
@@ -594,37 +595,37 @@ export default function AccountScreen() {
             icon="call-outline"
             iconBg="#2BB56F"
             label="Phone Number"
-            value={strValue(isLoading, convexUser?.phoneNumber)}
+            value={strValue(isLoading, userProfile?.phoneNumber)}
           />
           <SettingsRow
             icon="flag-outline"
             iconBg="#1A7FC1"
             label="Citizenship"
-            value={strValue(isLoading, convexUser?.citizenship)}
+            value={strValue(isLoading, userProfile?.citizenship)}
           />
           <SettingsRow
             icon="calendar-outline"
             iconBg="#7B4FD8"
             label="Date of Birth"
-            value={strValue(isLoading, convexUser?.dateOfBirth, formatDate)}
+            value={strValue(isLoading, userProfile?.dateOfBirth, formatDate)}
           />
           <SettingsRow
             icon="male-female-outline"
             iconBg="#17A2A2"
             label="Gender"
-            value={strValue(isLoading, convexUser?.gender)}
+            value={strValue(isLoading, userProfile?.gender)}
           />
           <SettingsRow
             icon="earth-outline"
             iconBg="#E06C1A"
             label="Ethnicity"
-            value={strValue(isLoading, convexUser?.ethnicity)}
+            value={strValue(isLoading, userProfile?.ethnicity)}
           />
           <SettingsRow
             icon="location-outline"
             iconBg="#2BB56F"
             label="Address"
-            value={strValue(isLoading, convexUser?.address)}
+            value={strValue(isLoading, userProfile?.address)}
             isLast
           />
         </View>

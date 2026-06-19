@@ -708,6 +708,9 @@ export const getAlertDetails = query({
     if (!alert) return null;
 
     const victim = await ctx.db.get(alert.victimId);
+    const victimProfile = victim
+      ? await ctx.db.query("userProfiles").withIndex("by_userId", (q) => q.eq("userId", victim._id)).unique()
+      : null;
     const medical = victim
       ? await ctx.db.query("medicalProfiles").withIndex("by_userId", (q) => q.eq("userId", victim._id)).unique()
       : null;
@@ -748,10 +751,10 @@ export const getAlertDetails = query({
       victim: victim ? {
         name:        victim.name,
         email:       victim.email,
-        address:     victim.address     ?? null,
-        gender:      victim.gender      ?? null,
-        dateOfBirth: victim.dateOfBirth ?? null,
-        citizenship: victim.citizenship ?? null,
+        address:     victimProfile?.address     ?? null,
+        gender:      victimProfile?.gender      ?? null,
+        dateOfBirth: victimProfile?.dateOfBirth ?? null,
+        citizenship: victimProfile?.citizenship ?? null,
       } : null,
       medical: medical ? {
         bloodType:             medical.bloodType             ?? null,

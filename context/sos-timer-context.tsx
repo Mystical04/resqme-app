@@ -11,7 +11,7 @@ const SosTimerContext = createContext<{
 
 export function SosTimerProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useConvexAuth();
-  const userSettings = useQuery(api.users.getCurrentUser);
+  const userSettings = useQuery(api.users.getSettings);
   const saveSettings = useMutation(api.users.updateSettings);
 
   const [sosTimer, setSosTimerState] = useState<TimerOption>(20);
