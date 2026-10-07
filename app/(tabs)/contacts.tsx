@@ -1,4 +1,4 @@
-import * as Contacts from "expo-contacts";
+import * as Contacts from "expo-contacts/legacy";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { Ionicons } from "@expo/vector-icons";
