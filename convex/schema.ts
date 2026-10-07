@@ -1,0 +1,206 @@
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+export default defineSchema({
+  /**
+   * Core user record. Created on first sign-in via Clerk.
+   * tokenIdentifier is the canonical Convex auth key
+   * (identity.tokenIdentifier from ctx.auth.getUserIdentity()).
+   */
+  users: defineTable({
+    tokenIdentifier: v.string(),
+    name:            v.string(),
+    email:           v.string(),
+    isAdmin:         v.boolean(),
+    isActive:        v.boolean(),
+    isAvailable:     v.boolean(),
+    lastLoginAt:     v.optional(v.number()),
+    lastLogoutAt:    v.optional(v.number()),
+  }).index("by_tokenIdentifier", ["tokenIdentifier"]),
+
+  /**
+   * One row per (user, device). Allows multiple devices per account without
+   * push token overwrite — the bug that occurred when a user logs in on a
+   * second device and the first device stops receiving notifications.
+   */
+  userDevices: defineTable({
+    userId:    v.id("users"),
+    pushToken: v.string(),
+    updatedAt: v.number(),
+  })
+    .index("by_userId",    ["userId"])
+    .index("by_pushToken", ["pushToken"]),
+
+  /**
+   * Per-user app preferences. Separated from the core user record so
+   * frequent preference writes don't contend with auth lookups.
+   */
+  userSettings: defineTable({
+    userId:                  v.id("users"),
+    fallDetectionEnabled:    v.optional(v.boolean()),
+    appNotificationsEnabled: v.optional(v.boolean()),
+    sosTimer:                v.optional(v.number()),
+    fallTimer:               v.optional(v.number()),
+  }).index("by_userId", ["userId"]),
+
+  /**
+   * Personal profile data. Kept separate from the auth-critical users table
+   * so profile edits never touch identity fields.
+   */
+  userProfiles: defineTable({
+    userId:      v.id("users"),
+    citizenship: v.optional(v.string()),
+    dateOfBirth: v.optional(v.string()),
+    gender:      v.optional(v.string()),
+    ethnicity:   v.optional(v.string()),
+    address:     v.optional(v.string()),
+    phoneNumber: v.optional(v.string()),
+  }).index("by_userId", ["userId"]),
+
+  /**
+   * SOS alerts raised by a victim — either manually or via fall detection.
+   * Indexed by status (active alerts are polled frequently) and by victim
+   * (to show a user their own alert history).
+   */
+  alerts: defineTable({
+    victimId:    v.id("users"),
+    type:        v.union(v.literal("manual"), v.literal("fall_detected")),
+    category:    v.optional(v.union(
+      v.literal("medical"),
+      v.literal("physical"),
+      v.literal("security"),
+      v.literal("fire_hazard"),
+      v.literal("unsure")
+    )),
+    status:      v.union(
+      v.literal("active"),
+      v.literal("cancelled"),
+      v.literal("resolved")
+    ),
+    latitude:    v.number(),
+    longitude:   v.number(),
+    triggeredAt: v.number(),
+    cancelledAt: v.optional(v.number()),
+    resolvedAt:  v.optional(v.number()),
+    hiddenByVictim: v.optional(v.boolean()),
+  })
+    .index("by_status", ["status"])
+    .index("by_victimId", ["victimId"]),
+
+  /**
+   * Records a bystander's response to an alert.
+   * - by_alertId: fetch all responders for a given alert (live map).
+   * - by_responderId: fetch all alerts a user has responded to.
+   * - by_alertId_and_responderId: guard against duplicate responses
+   *   and look up a specific user's response to a specific alert.
+   */
+  alertResponses: defineTable({
+    alertId:     v.id("alerts"),
+    responderId: v.id("users"),
+    status:      v.union(
+      v.literal("accepted"),
+      v.literal("arrived"),
+      v.literal("declined")
+    ),
+    respondedAt: v.number(),
+    arrivedAt:   v.optional(v.number()),
+    hiddenByResponder: v.optional(v.boolean()),
+  })
+    .index("by_alertId", ["alertId"])
+    .index("by_responderId", ["responderId"])
+    .index("by_alertId_and_responderId", ["alertId", "responderId"]),
+
+  /**
+   * Live location for each user. Separated from `users` because it is
+   * high-churn (updated on every location tick) — keeping it here avoids
+   * contention on the stable user profile document.
+   */
+  locations: defineTable({
+    userId:    v.id("users"),
+    latitude:  v.number(),
+    longitude: v.number(),
+    updatedAt: v.number(),
+  }).index("by_userId", ["userId"]),
+
+  /**
+   * Digital Medical ID — one record per user.
+   * allergies and conditions are kept as bounded arrays; typical medical
+   * profiles have a small, finite number of each.
+   */
+  medicalProfiles: defineTable({
+    userId:                v.id("users"),
+    // Clinical
+    bloodType:             v.optional(v.string()),
+    allergy:               v.optional(v.string()),
+    medicalCondition:      v.optional(v.string()),
+    currentMedications:    v.optional(v.string()),
+    emergencyMedicalNotes: v.optional(v.string()),
+    // Physical stats
+    height:                v.optional(v.string()),
+    weight:                v.optional(v.string()),
+    // Emergency directives
+    organDonor:            v.optional(v.boolean()),
+    doNotResuscitate:      v.optional(v.boolean()),
+    // Medical care
+    primaryDoctorName:     v.optional(v.string()),
+    primaryDoctorPhone:    v.optional(v.string()),
+    preferredHospital:     v.optional(v.string()),
+  }).index("by_userId", ["userId"]),
+
+  /**
+   * Emergency contacts saved by a user — imported from their phone contacts.
+   * Kept separate from users so one user's list doesn't touch another's doc.
+   */
+  emergencyContacts: defineTable({
+    userId:         v.id("users"),
+    name:           v.string(),
+    phoneNumber:    v.string(),
+    phoneContactId: v.optional(v.string()),
+  }).index("by_userId", ["userId"]),
+
+  /**
+   * Private contact groups created by a user.
+   * Only the creator can see them — memberIds references their own emergencyContacts.
+   */
+  communities: defineTable({
+    userId:    v.id("users"),
+    name:      v.string(),
+    emoji:     v.string(),
+    memberIds: v.array(v.id("emergencyContacts")),
+  }).index("by_userId", ["userId"]),
+
+  /**
+   * Expert-validated first aid content, managed by admins.
+   * Indexed by category so the client can filter without a full table scan.
+   */
+  firstAidGuidelines: defineTable({
+    title:        v.string(),
+    content:      v.string(),
+    category:     v.string(),
+    urgencyLevel: v.union(
+      v.literal("low"),
+      v.literal("medium"),
+      v.literal("high"),
+      v.literal("critical")
+    ),
+    createdBy:    v.id("users"),
+    updatedAt:    v.number(),
+  }).index("by_category", ["category"]),
+
+  /**
+   * Cached health news from MOH Malaysia RSS feed.
+   * Refreshed every 6 hours via cron.
+   * guid is the unique identifier from the RSS item.
+   */
+  healthNews: defineTable({
+    guid:        v.string(),
+    title:       v.string(),
+    description: v.string(),
+    link:        v.string(),
+    pubDateMs:   v.number(),
+    imageUrl:    v.optional(v.string()),
+    fetchedAt:   v.number(),
+  })
+    .index("by_guid", ["guid"])
+    .index("by_pubDateMs", ["pubDateMs"]),
+});

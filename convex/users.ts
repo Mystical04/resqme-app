@@ -1,0 +1,533 @@
+import { mutation, query, action, internalMutation, internalQuery } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { v } from "convex/values";
+
+export const upsertUser = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      throw new Error("upsertUser called without an authenticated identity.");
+    }
+
+    const existing = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier)
+      )
+      .unique();
+
+    const now = Date.now();
+
+    if (existing !== null) {
+      await ctx.db.patch(existing._id, {
+        email:       identity.email ?? existing.email,
+        lastLoginAt: now,
+      });
+      return existing._id;
+    }
+
+    const userId = await ctx.db.insert("users", {
+      tokenIdentifier: identity.tokenIdentifier,
+      name:            identity.name ?? identity.email?.split("@")[0] ?? "Responder",
+      email:           identity.email ?? "",
+      isAdmin:         false,
+      isActive:        true,
+      isAvailable:     false,
+      lastLoginAt:     now,
+    });
+
+    return userId;
+  },
+});
+
+export const getCurrentUser = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+
+    return await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier)
+      )
+      .unique();
+  },
+});
+
+/**
+ * Returns tokenIdentifier + app settings for the current user.
+ * Used by context providers (SosTimer, FallTimer, FallDetection) so they can
+ * subscribe to settings changes without reading the full user document.
+ */
+export const getSettings = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier)
+      )
+      .unique();
+    if (!user) return null;
+
+    const settings = await ctx.db
+      .query("userSettings")
+      .withIndex("by_userId", (q) => q.eq("userId", user._id))
+      .unique();
+
+    return {
+      tokenIdentifier:         user.tokenIdentifier,
+      fallDetectionEnabled:    settings?.fallDetectionEnabled,
+      appNotificationsEnabled: settings?.appNotificationsEnabled,
+      sosTimer:                settings?.sosTimer,
+      fallTimer:               settings?.fallTimer,
+    };
+  },
+});
+
+/**
+ * Returns personal profile fields for the current user.
+ * Used by the Account screen and Digital Medical ID screens.
+ */
+export const getProfile = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier)
+      )
+      .unique();
+    if (!user) return null;
+
+    return await ctx.db
+      .query("userProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", user._id))
+      .unique();
+  },
+});
+
+export const setAvailability = mutation({
+  args: { isAvailable: v.boolean() },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier)
+      )
+      .unique();
+
+    if (!user) throw new Error("User record not found.");
+
+    await ctx.db.patch(user._id, { isAvailable: args.isAvailable });
+  },
+});
+
+export const updateProfile = mutation({
+  args: {
+    name:        v.optional(v.string()),
+    phoneNumber: v.optional(v.string()),
+    citizenship: v.optional(v.string()),
+    dateOfBirth: v.optional(v.string()),
+    gender:      v.optional(v.string()),
+    ethnicity:   v.optional(v.string()),
+    address:     v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier)
+      )
+      .unique();
+
+    if (!user) throw new Error("User record not found.");
+
+    const { name, ...profileFields } = args;
+
+    if (name !== undefined) {
+      await ctx.db.patch(user._id, { name });
+    }
+
+    const hasProfileFields = Object.values(profileFields).some((v) => v !== undefined);
+    if (hasProfileFields) {
+      const existing = await ctx.db
+        .query("userProfiles")
+        .withIndex("by_userId", (q) => q.eq("userId", user._id))
+        .unique();
+
+      if (existing) {
+        await ctx.db.patch(existing._id, profileFields);
+      } else {
+        await ctx.db.insert("userProfiles", { userId: user._id, ...profileFields });
+      }
+    }
+  },
+});
+
+export const updateSettings = mutation({
+  args: {
+    fallDetectionEnabled:    v.optional(v.boolean()),
+    appNotificationsEnabled: v.optional(v.boolean()),
+    sosTimer:                v.optional(v.number()),
+    fallTimer:               v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier)
+      )
+      .unique();
+
+    if (!user) throw new Error("User record not found.");
+
+    const existing = await ctx.db
+      .query("userSettings")
+      .withIndex("by_userId", (q) => q.eq("userId", user._id))
+      .unique();
+
+    if (existing) {
+      await ctx.db.patch(existing._id, args);
+    } else {
+      await ctx.db.insert("userSettings", { userId: user._id, ...args });
+    }
+  },
+});
+
+/**
+ * Registers or updates the Expo push token for the calling device.
+ * One row per (user, token) in userDevices — so a user logged in on two
+ * devices keeps both tokens and receives notifications on both.
+ * If the same token reappears (e.g. reinstall on same device), we update
+ * the userId in case the user switched accounts on that device.
+ */
+export const updatePushToken = mutation({
+  args: { pushToken: v.string() },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier)
+      )
+      .unique();
+
+    if (!user) throw new Error("User record not found.");
+
+    const existingDevice = await ctx.db
+      .query("userDevices")
+      .withIndex("by_pushToken", (q) => q.eq("pushToken", args.pushToken))
+      .unique();
+
+    if (existingDevice) {
+      await ctx.db.patch(existingDevice._id, { userId: user._id, updatedAt: Date.now() });
+    } else {
+      await ctx.db.insert("userDevices", {
+        userId:    user._id,
+        pushToken: args.pushToken,
+        updatedAt: Date.now(),
+      });
+    }
+  },
+});
+
+export const listAll = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+
+    const caller = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier)
+      )
+      .unique();
+    if (!caller?.isAdmin) throw new Error("Not authorised.");
+
+    const users = await ctx.db.query("users").order("desc").take(200);
+
+    const activeAlerts = await ctx.db
+      .query("alerts")
+      .withIndex("by_status", (q) => q.eq("status", "active"))
+      .take(100);
+
+    const victimIds = new Set(activeAlerts.map((a) => a.victimId));
+
+    const respondingIds = new Set<string>();
+    for (const alert of activeAlerts) {
+      const responses = await ctx.db
+        .query("alertResponses")
+        .withIndex("by_alertId", (q) => q.eq("alertId", alert._id))
+        .take(50);
+      for (const r of responses) {
+        if (r.status === "accepted" || r.status === "arrived") {
+          respondingIds.add(r.responderId);
+        }
+      }
+    }
+
+    return await Promise.all(
+      users.map(async (user) => {
+        const profile = await ctx.db
+          .query("userProfiles")
+          .withIndex("by_userId", (q) => q.eq("userId", user._id))
+          .unique();
+
+        return {
+          _id:          user._id,
+          name:         user.name,
+          email:        user.email,
+          isAdmin:      user.isAdmin,
+          isActive:     user.isActive,
+          isAvailable:  user.isAvailable,
+          lastLoginAt:  user.lastLoginAt ?? null,
+          isVictim:     victimIds.has(user._id),
+          isResponding: respondingIds.has(user._id),
+          address:      profile?.address     ?? null,
+          phoneNumber:  profile?.phoneNumber ?? null,
+        };
+      })
+    );
+  },
+});
+
+export const adminUpdateUser = mutation({
+  args: {
+    userId:      v.id("users"),
+    name:        v.string(),
+    email:       v.string(),
+    isAdmin:     v.boolean(),
+    phoneNumber: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+
+    const caller = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier)
+      )
+      .unique();
+    if (!caller?.isAdmin) throw new Error("Not authorised.");
+
+    const { userId, phoneNumber, ...userUpdates } = args;
+    await ctx.db.patch(userId, userUpdates);
+
+    if (phoneNumber !== undefined) {
+      const profile = await ctx.db
+        .query("userProfiles")
+        .withIndex("by_userId", (q) => q.eq("userId", userId))
+        .unique();
+      if (profile) {
+        await ctx.db.patch(profile._id, { phoneNumber });
+      } else {
+        await ctx.db.insert("userProfiles", { userId, phoneNumber });
+      }
+    }
+  },
+});
+
+export const getUserLocation = query({
+  args: { userId: v.id("users") },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+
+    const caller = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier)
+      )
+      .unique();
+    if (!caller?.isAdmin) throw new Error("Not authorised.");
+
+    return await ctx.db
+      .query("locations")
+      .withIndex("by_userId", (q) => q.eq("userId", args.userId))
+      .order("desc")
+      .first();
+  },
+});
+
+export const getById = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => ctx.db.get(userId),
+});
+
+export const deleteAllUserData = internalMutation({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => {
+    const del = async (q: { _id: string }[]) => {
+      for (const doc of q) await ctx.db.delete(doc._id as never);
+    };
+
+    await del(await ctx.db.query("userDevices").withIndex("by_userId", (q) => q.eq("userId", userId)).collect());
+    await del(await ctx.db.query("userSettings").withIndex("by_userId", (q) => q.eq("userId", userId)).collect());
+    await del(await ctx.db.query("userProfiles").withIndex("by_userId", (q) => q.eq("userId", userId)).collect());
+    await del(await ctx.db.query("locations").withIndex("by_userId", (q) => q.eq("userId", userId)).collect());
+    await del(await ctx.db.query("medicalProfiles").withIndex("by_userId", (q) => q.eq("userId", userId)).collect());
+    await del(await ctx.db.query("emergencyContacts").withIndex("by_userId", (q) => q.eq("userId", userId)).collect());
+    await del(await ctx.db.query("communities").withIndex("by_userId", (q) => q.eq("userId", userId)).collect());
+    await del(await ctx.db.query("alertResponses").withIndex("by_responderId", (q) => q.eq("responderId", userId)).collect());
+    await del(await ctx.db.query("alerts").withIndex("by_victimId", (q) => q.eq("victimId", userId)).collect());
+    await ctx.db.delete(userId);
+  },
+});
+
+export const adminDeleteUser = action({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+
+    const target = await ctx.runQuery(internal.users.getById, { userId });
+    if (!target) throw new Error("User not found.");
+    if (target.tokenIdentifier === identity.tokenIdentifier) {
+      throw new Error("Cannot delete your own account.");
+    }
+
+    const caller = await ctx.runQuery(internal.users.getById, {
+      userId: (await ctx.runQuery(internal.users.getByToken, { token: identity.tokenIdentifier }))!._id,
+    });
+    if (!caller?.isAdmin) throw new Error("Not authorised.");
+
+    await ctx.runMutation(internal.users.deleteAllUserData, { userId });
+
+    const clerkUserId = target.tokenIdentifier.split("|").pop();
+    if (clerkUserId?.startsWith("user_")) {
+      const secret = process.env.CLERK_SECRET_KEY;
+      if (!secret) throw new Error("CLERK_SECRET_KEY not set in Convex environment.");
+      const res = await fetch(`https://api.clerk.com/v1/users/${clerkUserId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${secret}` },
+      });
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`Clerk deletion failed: ${text}`);
+      }
+    }
+  },
+});
+
+export const getByToken = internalQuery({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) =>
+    ctx.db.query("users").withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", token)).unique(),
+});
+
+// One-time migration: strips fields removed from users table, populates new tables.
+// Call once via Convex dashboard: Functions → users.migrateUsersSchema → Run.
+export const migrateUsersSchema = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const users = await ctx.db.query("users").collect();
+    let migrated = 0;
+
+    for (const user of users) {
+      const old = user as any;
+
+      // Migrate settings fields → userSettings (only if row doesn't exist yet)
+      const hasSettings =
+        old.fallDetectionEnabled !== undefined ||
+        old.appNotificationsEnabled !== undefined ||
+        old.sosTimer !== undefined ||
+        old.fallTimer !== undefined;
+
+      if (hasSettings) {
+        const existingSettings = await ctx.db
+          .query("userSettings")
+          .withIndex("by_userId", (q) => q.eq("userId", user._id))
+          .unique();
+        if (!existingSettings) {
+          await ctx.db.insert("userSettings", {
+            userId:                  user._id,
+            fallDetectionEnabled:    old.fallDetectionEnabled,
+            appNotificationsEnabled: old.appNotificationsEnabled,
+            sosTimer:                old.sosTimer,
+            fallTimer:               old.fallTimer,
+          });
+        }
+      }
+
+      // Migrate profile fields → userProfiles (only if row doesn't exist yet)
+      const hasProfile =
+        old.citizenship !== undefined ||
+        old.dateOfBirth !== undefined ||
+        old.gender !== undefined ||
+        old.ethnicity !== undefined ||
+        old.address !== undefined ||
+        old.phoneNumber !== undefined;
+
+      if (hasProfile) {
+        const existingProfile = await ctx.db
+          .query("userProfiles")
+          .withIndex("by_userId", (q) => q.eq("userId", user._id))
+          .unique();
+        if (!existingProfile) {
+          await ctx.db.insert("userProfiles", {
+            userId:      user._id,
+            citizenship: old.citizenship,
+            dateOfBirth: old.dateOfBirth,
+            gender:      old.gender,
+            ethnicity:   old.ethnicity,
+            address:     old.address,
+            phoneNumber: old.phoneNumber,
+          });
+        }
+      }
+
+      // Migrate pushToken → userDevices (only if row doesn't exist for this token)
+      if (old.pushToken) {
+        const existingDevice = await ctx.db
+          .query("userDevices")
+          .withIndex("by_pushToken", (q) => q.eq("pushToken", old.pushToken))
+          .unique();
+        if (!existingDevice) {
+          await ctx.db.insert("userDevices", {
+            userId:    user._id,
+            pushToken: old.pushToken,
+            updatedAt: Date.now(),
+          });
+        }
+      }
+
+      // Replace doc with only the fields the new schema allows
+      await ctx.db.replace(user._id, {
+        tokenIdentifier: user.tokenIdentifier,
+        name:            user.name,
+        email:           user.email,
+        isAdmin:         user.isAdmin,
+        isActive:        user.isActive,
+        isAvailable:     user.isAvailable,
+        ...(user.lastLoginAt  !== undefined && { lastLoginAt:  user.lastLoginAt }),
+        ...(user.lastLogoutAt !== undefined && { lastLogoutAt: user.lastLogoutAt }),
+      });
+
+      migrated++;
+    }
+
+    return { migrated };
+  },
+});

@@ -47,7 +47,4 @@ mcp-figma/package-lock.json
 mcp-figma/index.ts
 mcp-figma/package.json
 mcp-figma/tsconfig.json
-.env.example
-convex/schema.ts
-convex/users.ts
 convex/_generated/ai/ai-files.state.json
