@@ -1,5 +1,6 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import { getAlertAudience, getUserPhone, inAudience } from "./alerts";
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371;
@@ -56,8 +57,9 @@ export const getNearby = query({
     latitude:  v.number(),
     longitude: v.number(),
     radiusKm:  v.number(),
+    alertId:   v.optional(v.id("alerts")),
   },
-  handler: async (ctx, { latitude, longitude, radiusKm }) => {
+  handler: async (ctx, { latitude, longitude, radiusKm, alertId }) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
 
@@ -67,6 +69,10 @@ export const getNearby = query({
         q.eq("tokenIdentifier", identity.tokenIdentifier),
       )
       .unique();
+
+    // When showing responders for an alert, only include its audience
+    const alert = alertId ? await ctx.db.get(alertId) : null;
+    const audience = alert ? await getAlertAudience(ctx, alert) : null;
 
     const allLocations = await ctx.db.query("locations").take(200);
     const staleThreshold = Date.now() - 5 * 60 * 1000;
@@ -82,6 +88,7 @@ export const getNearby = query({
 
       const user = await ctx.db.get(loc.userId);
       if (!user) continue;
+      if (audience && !inAudience(audience, user._id, await getUserPhone(ctx, user._id))) continue;
 
       const displayName = (!user.name || user.name === "Unknown")
         ? (user.email?.split("@")[0] ?? "Unknown")

@@ -1,10 +1,13 @@
 import { mutation, query, action, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
+import { normalizePhone } from "./phone";
 
 export const upsertUser = mutation({
-  args: {},
-  handler: async (ctx) => {
+  // phoneNumber: entered at sign-up (Clerk unsafeMetadata). Only fills an empty profile phone.
+  args: { phoneNumber: v.optional(v.string()) },
+  handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
       throw new Error("upsertUser called without an authenticated identity.");
@@ -19,11 +22,24 @@ export const upsertUser = mutation({
 
     const now = Date.now();
 
+    const savePhone = async (userId: Id<"users">) => {
+      const phoneNumber = args.phoneNumber?.trim().slice(0, 30);
+      if (!phoneNumber) return;
+      const profile = await ctx.db
+        .query("userProfiles")
+        .withIndex("by_userId", (q) => q.eq("userId", userId))
+        .unique();
+      const normalizedPhone = normalizePhone(phoneNumber);
+      if (!profile) await ctx.db.insert("userProfiles", { userId, phoneNumber, normalizedPhone });
+      else if (!profile.phoneNumber) await ctx.db.patch(profile._id, { phoneNumber, normalizedPhone });
+    };
+
     if (existing !== null) {
       await ctx.db.patch(existing._id, {
         email:       identity.email ?? existing.email,
         lastLoginAt: now,
       });
+      await savePhone(existing._id);
       return existing._id;
     }
 
@@ -36,6 +52,7 @@ export const upsertUser = mutation({
       isAvailable:     false,
       lastLoginAt:     now,
     });
+    await savePhone(userId);
 
     return userId;
   },
@@ -157,7 +174,10 @@ export const updateProfile = mutation({
 
     if (!user) throw new Error("User record not found.");
 
-    const { name, ...profileFields } = args;
+    const { name, ...fields } = args;
+    const profileFields = fields.phoneNumber !== undefined
+      ? { ...fields, normalizedPhone: normalizePhone(fields.phoneNumber) }
+      : fields;
 
     if (name !== undefined) {
       await ctx.db.patch(user._id, { name });
@@ -340,10 +360,11 @@ export const adminUpdateUser = mutation({
         .query("userProfiles")
         .withIndex("by_userId", (q) => q.eq("userId", userId))
         .unique();
+      const normalizedPhone = normalizePhone(phoneNumber);
       if (profile) {
-        await ctx.db.patch(profile._id, { phoneNumber });
+        await ctx.db.patch(profile._id, { phoneNumber, normalizedPhone });
       } else {
-        await ctx.db.insert("userProfiles", { userId, phoneNumber });
+        await ctx.db.insert("userProfiles", { userId, phoneNumber, normalizedPhone });
       }
     }
   },
@@ -529,5 +550,22 @@ export const migrateUsersSchema = internalMutation({
     }
 
     return { migrated };
+  },
+});
+
+// One-off: fill userProfiles.normalizedPhone for profiles saved before the field existed.
+// Run with: npx convex run users:backfillNormalizedPhone
+export const backfillNormalizedPhone = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    let updated = 0;
+    for await (const profile of ctx.db.query("userProfiles")) {
+      const normalizedPhone = normalizePhone(profile.phoneNumber);
+      if (normalizedPhone !== profile.normalizedPhone) {
+        await ctx.db.patch(profile._id, { normalizedPhone });
+        updated++;
+      }
+    }
+    return { updated };
   },
 });

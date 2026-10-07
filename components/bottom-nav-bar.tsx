@@ -1,8 +1,11 @@
 import type { BottomTabBarProps } from "expo-router/tabs";
+import { useQuery } from "convex/react";
 import { useRouter } from "expo-router";
 import React from "react";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { api } from "@/convex/_generated/api";
 
 import eclispe1 from "@/assets/images/eclispe1.png";
 import firstAidNavIcon from "@/assets/images/first_aid_navbar_icon.png";
@@ -26,6 +29,9 @@ export function BottomNavBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const activeRouteName = state.routes[state.index]?.name;
+  // Pending community invitations, shown as a count on the Emergency Contact tab
+  const invites = useQuery(api.communities.listMyInvites);
+  const pendingInvites = (invites ?? []).filter((i) => i.status === "pending").length;
 
   return (
     <View>
@@ -45,11 +51,18 @@ export function BottomNavBar({ state, navigation }: BottomTabBarProps) {
                 activeOpacity={0.7}
               >
                 {isActive && <View style={styles.activeIndicator} />}
-                <Image
-                  source={tab.icon}
-                  style={[styles.navIcon, isActive && styles.navIconActive]}
-                  resizeMode="contain"
-                />
+                <View>
+                  <Image
+                    source={tab.icon}
+                    style={[styles.navIcon, isActive && styles.navIconActive]}
+                    resizeMode="contain"
+                  />
+                  {tab.name === "contacts" && pendingInvites > 0 && (
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>{pendingInvites}</Text>
+                    </View>
+                  )}
+                </View>
                 <Text
                   style={[styles.navLabel, isActive && styles.navLabelActive]}
                   numberOfLines={2}
@@ -111,6 +124,19 @@ const styles = StyleSheet.create({
   },
   navIcon: { width: 26, height: 26, tintColor: "#838383" },
   navIconActive: { tintColor: RED },
+  badge: {
+    position: "absolute",
+    top: -4,
+    right: -8,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: RED,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 3,
+  },
+  badgeText: { color: "#fff", fontSize: 10, fontWeight: "700" },
   navLabel: {
     fontSize: 10,
     color: "#838383",

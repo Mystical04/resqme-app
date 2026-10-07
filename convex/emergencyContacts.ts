@@ -1,5 +1,6 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import { normalizePhone } from "./phone";
 
 export const list = query({
   args: {},
@@ -15,10 +16,24 @@ export const list = query({
       .unique();
     if (!user) return [];
 
-    return await ctx.db
+    const contacts = await ctx.db
       .query("emergencyContacts")
       .withIndex("by_userId", (q) => q.eq("userId", user._id))
       .take(50);
+
+    // onResQMe: another account has this number on its profile, so it can receive shared SOS alerts
+    return await Promise.all(
+      contacts.map(async (contact) => {
+        const normalizedPhone = normalizePhone(contact.phoneNumber);
+        const matches = normalizedPhone
+          ? await ctx.db
+              .query("userProfiles")
+              .withIndex("by_normalizedPhone", (q) => q.eq("normalizedPhone", normalizedPhone))
+              .take(5)
+          : [];
+        return { ...contact, onResQMe: matches.some((p) => p.userId !== user._id) };
+      }),
+    );
   },
 });
 
@@ -65,6 +80,22 @@ export const remove = mutation({
 
     const contact = await ctx.db.get(args.id);
     if (!contact || contact.userId !== user._id) throw new Error("Not authorized.");
+
+    // Also take them out of any community (and its invites) so they lose access to community SOS alerts
+    const invites = await ctx.db
+      .query("communityInvites")
+      .withIndex("by_contactId", (q) => q.eq("contactId", args.id))
+      .take(20);
+    for (const inv of invites) await ctx.db.delete(inv._id);
+    const communities = await ctx.db
+      .query("communities")
+      .withIndex("by_userId", (q) => q.eq("userId", user._id))
+      .take(50);
+    for (const c of communities) {
+      if (c.memberIds.includes(args.id)) {
+        await ctx.db.patch(c._id, { memberIds: c.memberIds.filter((m) => m !== args.id) });
+      }
+    }
 
     await ctx.db.delete(args.id);
   },

@@ -32,11 +32,12 @@ function formatDistance(km: number): string {
 export default function SosBroadcastScreen() {
   const insets    = useSafeAreaInsets();
   const router    = useRouter();
-  const params    = useLocalSearchParams<{ alertId: string; category?: string }>();
+  const params    = useLocalSearchParams<{ alertId: string; category?: string; share?: string }>();
   const alertId   = params.alertId as Id<"alerts"> | undefined;
 
   const { isAuthenticated: isConvexAuthenticated } = useConvexAuth();
   const cancelAlert    = useMutation(api.alerts.cancel);
+  const setAudience    = useMutation(api.alerts.setAudience);
   const upsertLocation = useMutation(api.locations.upsert);
   const communities    = useQuery(api.communities.list);
 
@@ -48,7 +49,10 @@ export default function SosBroadcastScreen() {
 
   const [coords, setCoords]           = useState<Coords | null>(null);
   const [locationName, setLocationName] = useState("Locating…");
-  const [selectedFilters, setSelectedFilters] = useState<Set<string>>(new Set());
+  // Starts with the audience picked on the confirm screen
+  const [selectedFilters, setSelectedFilters] = useState<Set<string>>(
+    () => new Set(params.share ? params.share.split(",") : []),
+  );
 
   const hasCentredRef = useRef(false);
   const hasNavigatedRef = useRef(false);
@@ -93,7 +97,7 @@ export default function SosBroadcastScreen() {
   const nearbyUsers = useQuery(
     api.locations.getNearby,
     coords
-      ? { latitude: coords.latitude, longitude: coords.longitude, radiusKm: 0.5 }
+      ? { latitude: coords.latitude, longitude: coords.longitude, radiusKm: 0.5, alertId }
       : "skip",
   );
 
@@ -124,16 +128,19 @@ export default function SosBroadcastScreen() {
   ];
 
   function toggleFilter(id: string) {
-    if (id === "public") {
-      setSelectedFilters(new Set());
-      return;
-    }
-    setSelectedFilters((prev) => {
-      const next = new Set(prev);
+    const next = new Set(id === "public" ? [] : selectedFilters);
+    if (id !== "public") {
       if (next.has(id)) next.delete(id);
       else next.add(id);
-      return next;
-    });
+    }
+    setSelectedFilters(next);
+
+    if (!alertId) return;
+    setAudience({
+      id: alertId,
+      shareWithContacts:     next.has("my_contacts"),
+      shareWithCommunityIds: [...next].filter((f) => f !== "my_contacts") as Id<"communities">[],
+    }).catch(() => Alert.alert("Error", "Could not update who can see your SOS."));
   }
 
   function zoomIn() {

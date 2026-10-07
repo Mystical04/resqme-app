@@ -1,4 +1,5 @@
 import { useSignIn, useSignUp } from "@clerk/clerk-expo";
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import React, { useRef, useState } from "react";
@@ -33,6 +34,17 @@ function validateEmail(email: string): string {
   return "";
 }
 
+// Phone number links this account to other users' emergency contacts,
+// so their SOS alerts shared with "My Contacts" / communities reach you.
+function validatePhone(phone: string): string {
+  if (!phone.trim()) return "Phone number is required.";
+  const digits = phone.replace(/\D/g, "");
+  if (!/^\+?[\d\s-]+$/.test(phone.trim()) || digits.length < 9 || digits.length > 12) {
+    return "Please enter a valid phone number.";
+  }
+  return "";
+}
+
 function validatePasswordSignUp(password: string): string {
   if (!password)                       return "Password is required.";
   if (password.length < 8)             return "Password must be at least 8 characters.";
@@ -55,11 +67,13 @@ export default function LoginPage() {
 
   // --- Sign-up state ---
   const [signupEmail,     setSignupEmail]     = useState("");
+  const [signupPhone,     setSignupPhone]     = useState("");
   const [signupPassword,  setSignupPassword]  = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
   // --- Per-field errors ---
   const [emailError,           setEmailError]           = useState("");
+  const [phoneError,           setPhoneError]           = useState("");
   const [passwordError,        setPasswordError]        = useState("");
   const [confirmPasswordError, setConfirmPasswordError] = useState("");
 
@@ -85,6 +99,7 @@ export default function LoginPage() {
   const switchTab = (tab: "login" | "signup") => {
     if (tab === activeTab) return;
     setEmailError("");
+    setPhoneError("");
     setPasswordError("");
     setConfirmPasswordError("");
     const outDir = tab === "signup" ? -40 : 40;
@@ -185,6 +200,7 @@ export default function LoginPage() {
     if (!signUpLoaded || !signUp) return;
 
     const eErr = validateEmail(signupEmail);
+    const phErr = validatePhone(signupPhone);
     const pErr = validatePasswordSignUp(signupPassword);
     const cErr = !confirmPassword
       ? "Please confirm your password."
@@ -192,15 +208,18 @@ export default function LoginPage() {
         ? "Passwords do not match."
         : "";
     setEmailError(eErr);
+    setPhoneError(phErr);
     setPasswordError(pErr);
     setConfirmPasswordError(cErr);
-    if (eErr || pErr || cErr) return;
+    if (eErr || phErr || pErr || cErr) return;
 
     setLoading(true);
     try {
       await signUp.create({
         emailAddress: signupEmail.trim(),
         password:     signupPassword,
+        // Copied into the Convex profile on first login (see _layout.tsx)
+        unsafeMetadata: { phoneNumber: signupPhone.trim() },
       });
       await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
       router.push("/verify-email");
@@ -334,6 +353,34 @@ export default function LoginPage() {
                 <Text style={{ color: "#DE2A2A", fontSize: 12, marginTop: 4 }}>{emailError}</Text>
               )}
             </View>
+
+            {/* Phone field (sign-up only) */}
+            {!isLogin && (
+              <View>
+                <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>
+                  {"Phone Number  "}
+                  <Text style={{ color: "#FF0000", fontSize: 11 }}>{"*012-345 6789"}</Text>
+                </Text>
+                <View style={[fieldStyle, phoneError ? { borderColor: "#DE2A2A" } : {}]}>
+                  <Ionicons name="call-outline" size={20} color="#020202" style={{ marginRight: 10 }} />
+                  <TextInput
+                    placeholder="Enter your phone number..."
+                    placeholderTextColor="#C4C1C1"
+                    value={signupPhone}
+                    onChangeText={(text) => {
+                      setSignupPhone(text);
+                      if (phoneError) setPhoneError("");
+                    }}
+                    onBlur={() => setPhoneError(validatePhone(signupPhone))}
+                    keyboardType="phone-pad"
+                    style={{ flex: 1, color: "#020202", fontSize: 14 }}
+                  />
+                </View>
+                {phoneError !== "" && (
+                  <Text style={{ color: "#DE2A2A", fontSize: 12, marginTop: 4 }}>{phoneError}</Text>
+                )}
+              </View>
+            )}
 
             {/* Password field */}
             <View>

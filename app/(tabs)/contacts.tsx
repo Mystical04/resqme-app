@@ -50,6 +50,15 @@ export default function ContactsScreen() {
   const renameCommunity  = useMutation(api.communities.rename);
   const removeCommunity  = useMutation(api.communities.remove);
   const setMembers       = useMutation(api.communities.setMembers);
+  const myInvites        = useQuery(api.communities.listMyInvites);
+  const respondToInvite  = useMutation(api.communities.respondToInvite);
+
+  // Member list of a community the user joined (opened from Community Invitations)
+  const [viewCommunityId, setViewCommunityId] = useState<Id<"communities"> | null>(null);
+  const viewedCommunity = useQuery(
+    api.communities.getMembers,
+    viewCommunityId ? { communityId: viewCommunityId } : "skip",
+  );
 
   type CommunityModal = "create" | "edit" | null;
   const [communityModal, setCommunityModal]   = useState<CommunityModal>(null);
@@ -203,18 +212,46 @@ export default function ContactsScreen() {
     try {
       await setMembers({ id: membersModalId, memberIds: Array.from(pendingMembers) });
       setMembersModalId(null);
+    } catch (err) {
+      Alert.alert("Could not save members", err instanceof Error ? err.message : "Please try again.");
     } finally {
       setSavingCommunity(false);
     }
   }
 
   function toggleMember(id: Id<"emergencyContacts">) {
+    const contact = storedContacts?.find((c) => c._id === id);
+    if (contact && !contact.onResQMe && !pendingMembers.has(id)) {
+      Alert.alert(
+        "Not on ResQMe",
+        `${contact.name} is not on ResQMe yet, so they can't be added to a community. Ask them to sign up with this phone number first.`,
+      );
+      return;
+    }
     setPendingMembers((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+  }
+
+  function handleInvite(inviteId: Id<"communityInvites">, accept: boolean, communityName: string, leaving: boolean) {
+    const run = () =>
+      respondToInvite({ inviteId, accept }).catch(() =>
+        Alert.alert("Error", "Could not update the invitation. Please try again."),
+      );
+    if (accept) return run();
+    Alert.alert(
+      leaving ? "Leave Community" : "Reject Invitation",
+      leaving
+        ? `Leave "${communityName}"? You will stop receiving its SOS alerts.`
+        : `Reject the invitation to "${communityName}"?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: leaving ? "Leave" : "Reject", style: "destructive", onPress: run },
+      ],
+    );
   }
 
   // ── Derived state ─────────────────────────────────────────────────────────
@@ -237,6 +274,8 @@ export default function ContactsScreen() {
     ? (communities ?? [])
     : (communities ?? []).slice(0, 4);
   const hasMoreCommunities = (communities?.length ?? 0) > 4;
+
+  const membersCommunity = (communities ?? []).find((c) => c._id === membersModalId);
 
   // contactId → group name for contacts already in another group
   const lockedContacts = useMemo(() => {
@@ -272,6 +311,56 @@ export default function ContactsScreen() {
       >
         <Text style={styles.pageTitle}>Emergency Contact</Text>
 
+        {/* ── Community invitations ───────────────────────────────── */}
+        {(myInvites?.length ?? 0) > 0 && (
+          <>
+            <View style={styles.sectionRow}>
+              <Text style={styles.sectionLabel}>Community Invitations</Text>
+            </View>
+            {(myInvites ?? []).map((inv) => (
+              <TouchableOpacity
+                key={inv._id}
+                style={styles.card}
+                disabled={inv.status === "pending"}
+                onPress={() => setViewCommunityId(inv.communityId)}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.inviteEmoji}>{inv.emoji}</Text>
+                <View style={styles.cardInfo}>
+                  <Text style={styles.contactName} numberOfLines={1}>{inv.communityName}</Text>
+                  <Text style={styles.contactPhone} numberOfLines={1}>
+                    {inv.status === "pending" ? `Invited by ${inv.ownerName}` : "Member · Tap to see members"}
+                  </Text>
+                </View>
+                {inv.status === "pending" ? (
+                  <View style={styles.inviteActions}>
+                    <TouchableOpacity
+                      style={styles.rejectBtn}
+                      onPress={() => handleInvite(inv._id, false, inv.communityName, false)}
+                    >
+                      <Text style={styles.rejectText}>Reject</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.acceptBtn}
+                      onPress={() => handleInvite(inv._id, true, inv.communityName, false)}
+                    >
+                      <Text style={styles.acceptText}>Accept</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    style={styles.rejectBtn}
+                    onPress={() => handleInvite(inv._id, false, inv.communityName, true)}
+                  >
+                    <Text style={styles.rejectText}>Leave</Text>
+                  </TouchableOpacity>
+                )}
+              </TouchableOpacity>
+            ))}
+            <View style={{ height: 20 }} />
+          </>
+        )}
+
         {/* ── My Contacts ─────────────────────────────────────────── */}
         <View style={styles.sectionRow}>
           <Text style={styles.sectionLabel}>My Contacts</Text>
@@ -304,6 +393,7 @@ export default function ContactsScreen() {
               key={contact._id}
               name={contact.name}
               phone={contact.phoneNumber}
+              onResQMe={contact.onResQMe}
               onRemove={() => handleRemove(contact._id, contact.name)}
             />
           ))
@@ -467,6 +557,51 @@ export default function ContactsScreen() {
         </View>
       </Modal>
 
+      {/* ── Joined community members modal ──────────────────────── */}
+      <Modal
+        visible={viewCommunityId !== null}
+        animationType="slide"
+        onRequestClose={() => setViewCommunityId(null)}
+      >
+        <View style={[styles.modalSafe, { paddingTop: insets.top }]}>
+          <View style={styles.modalHeader}>
+            <TouchableOpacity onPress={() => setViewCommunityId(null)}>
+              <Ionicons name="close" size={24} color={DARK} />
+            </TouchableOpacity>
+            <Text style={styles.modalTitle} numberOfLines={1}>
+              {viewedCommunity ? `${viewedCommunity.emoji} ${viewedCommunity.name}` : "Members"}
+            </Text>
+            <View style={{ width: 24 }} />
+          </View>
+
+          {viewedCommunity === undefined ? (
+            <ActivityIndicator color={RED} style={{ marginVertical: 20 }} />
+          ) : viewedCommunity === null ? (
+            <View style={styles.emptyState}>
+              <Ionicons name="people-outline" size={40} color="rgba(3,2,2,0.15)" />
+              <Text style={styles.emptyText}>You are no longer a member of this community.</Text>
+            </View>
+          ) : (
+            <FlatList
+              data={viewedCommunity.members}
+              keyExtractor={(m) => m.userId}
+              contentContainerStyle={styles.modalList}
+              renderItem={({ item }) => (
+                <View style={styles.memberRow}>
+                  <Ionicons name="person-circle-outline" size={42} color={RED} style={styles.cardAvatar} />
+                  <View style={styles.cardInfo}>
+                    <Text style={styles.contactName} numberOfLines={1}>
+                      {item.name}{item.isYou ? " (You)" : ""}
+                    </Text>
+                    <Text style={styles.contactPhone}>{item.isOwner ? "Group owner" : "Member"}</Text>
+                  </View>
+                </View>
+              )}
+            />
+          )}
+        </View>
+      </Modal>
+
       {/* ── Manage members modal ─────────────────────────────────── */}
       <Modal
         visible={membersModalId !== null}
@@ -503,6 +638,14 @@ export default function ContactsScreen() {
               renderItem={({ item }) => {
                 const selected = pendingMembers.has(item._id);
                 const lockedIn = lockedContacts.get(item._id);
+                const awaiting = membersCommunity?.pendingMemberIds.includes(item._id);
+                const subtitle = lockedIn
+                  ? `In "${lockedIn}"`
+                  : !item.onResQMe
+                    ? "Not on ResQMe"
+                    : awaiting && selected
+                      ? "Pending invite"
+                      : item.phoneNumber;
                 return (
                   <TouchableOpacity
                     style={[styles.memberRow, lockedIn ? styles.memberRowLocked : null]}
@@ -520,7 +663,7 @@ export default function ContactsScreen() {
                         {item.name}
                       </Text>
                       <Text style={styles.contactPhone} numberOfLines={1}>
-                        {lockedIn ? `In "${lockedIn}"` : item.phoneNumber}
+                        {subtitle}
                       </Text>
                     </View>
                     {lockedIn ? (
@@ -548,17 +691,27 @@ export default function ContactsScreen() {
 function ContactCard({
   name,
   phone,
+  onResQMe,
   onRemove,
 }: {
   name: string;
   phone: string;
+  onResQMe: boolean;
   onRemove: () => void;
 }) {
   return (
     <View style={styles.card}>
       <Ionicons name="person-circle-outline" size={44} color={RED} style={styles.cardAvatar} />
       <View style={styles.cardInfo}>
-        <Text style={styles.contactName} numberOfLines={1}>{name}</Text>
+        <View style={styles.nameRow}>
+          <Text style={[styles.contactName, styles.nameShrink]} numberOfLines={1}>{name}</Text>
+          {/* Number matches a registered account, so shared SOS alerts reach them */}
+          {onResQMe && (
+            <View style={styles.resqmeBadge}>
+              <Text style={styles.resqmeBadgeText}>On ResQMe</Text>
+            </View>
+          )}
+        </View>
         <Text style={styles.contactPhone} numberOfLines={1}>{phone}</Text>
       </View>
       <TouchableOpacity onPress={onRemove} style={styles.removeBtn} hitSlop={8}>
@@ -683,7 +836,18 @@ const styles = StyleSheet.create({
   cardInfo: { flex: 1 },
   contactName: { fontSize: 16, color: DARK },
   contactPhone: { fontSize: 14, color: "rgba(3,2,2,0.5)", marginTop: 2 },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  nameShrink: { flexShrink: 1 },
+  resqmeBadge: { backgroundColor: CREAM, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
+  resqmeBadgeText: { fontSize: 11, color: RED, fontWeight: "600" },
   removeBtn: { padding: 6 },
+
+  inviteEmoji: { fontSize: 30, marginRight: 12 },
+  inviteActions: { flexDirection: "row", gap: 6 },
+  acceptBtn: { backgroundColor: RED, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
+  acceptText: { color: "#fff", fontSize: 13, fontWeight: "600" },
+  rejectBtn: { borderColor: RED, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 5 },
+  rejectText: { color: RED, fontSize: 13, fontWeight: "600" },
 
   emptyState: { alignItems: "center", paddingVertical: 36, gap: 10 },
   emptyText: { fontSize: 14, color: "rgba(3,2,2,0.4)", textAlign: "center", lineHeight: 21 },

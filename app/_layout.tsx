@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import 'react-native-reanimated';
 
-import { ClerkProvider, useAuth } from '@clerk/clerk-expo';
+import { ClerkProvider, useAuth, useUser } from '@clerk/clerk-expo';
 import { tokenCache } from '@clerk/clerk-expo/token-cache';
 import { ConvexProviderWithClerk } from 'convex/react-clerk';
 import { ConvexReactClient, useConvexAuth, useMutation } from 'convex/react';
@@ -55,6 +55,9 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
   const router = useRouter();
   const colorScheme = useColorScheme();
   const upsertUser = useMutation(api.users.upsertUser);
+  const { user } = useUser();
+  // Phone number entered on the sign-up form (see login.tsx handleSignUp)
+  const signUpPhone = user?.unsafeMetadata?.phoneNumber as string | undefined;
 
   // Sync the Convex user record only after the Convex client has the JWT.
   // Using isConvexAuthenticated (not Clerk's isSignedIn) avoids a race where
@@ -62,8 +65,8 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
   // which caused ctx.auth.getUserIdentity() to return null on the server.
   useEffect(() => {
     if (!isConvexAuthenticated) return;
-    upsertUser().catch(console.error);
-  }, [isConvexAuthenticated]);
+    upsertUser({ phoneNumber: signUpPhone }).catch(console.error);
+  }, [isConvexAuthenticated, signUpPhone]);
 
   // Route once Clerk, the onboarding flag, and the remember-me flag have resolved.
   useEffect(() => {

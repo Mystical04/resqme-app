@@ -1,6 +1,70 @@
 import { mutation, query } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
+import { normalizePhone } from "./phone";
+
+export async function getUserPhone(ctx: QueryCtx, userId: Id<"users">) {
+  const profile = await ctx.db
+    .query("userProfiles")
+    .withIndex("by_userId", (q) => q.eq("userId", userId))
+    .unique();
+  return normalizePhone(profile?.phoneNumber);
+}
+
+async function assertOwnsCommunities(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  communityIds: Id<"communities">[],
+) {
+  for (const id of communityIds) {
+    const community = await ctx.db.get(id);
+    if (!community || community.userId !== userId) throw new Error("Not authorized.");
+  }
+}
+
+// Who may see a restricted alert, or null if it is public.
+// - My Contacts: anyone whose profile phone matches one of the victim's emergency contacts.
+// - Communities: only members who accepted the community invite.
+type Audience = { phones: Set<string>; userIds: Set<Id<"users">> };
+
+export async function getAlertAudience(
+  ctx: QueryCtx,
+  alert: Doc<"alerts">,
+): Promise<Audience | null> {
+  const communityIds = alert.shareWithCommunityIds ?? [];
+  if (!alert.shareWithContacts && communityIds.length === 0) return null;
+
+  const audience: Audience = { phones: new Set(), userIds: new Set() };
+
+  if (alert.shareWithContacts) {
+    const contacts = await ctx.db
+      .query("emergencyContacts")
+      .withIndex("by_userId", (q) => q.eq("userId", alert.victimId))
+      .take(50);
+    for (const c of contacts) {
+      const p = normalizePhone(c.phoneNumber);
+      if (p) audience.phones.add(p);
+    }
+  }
+
+  for (const id of communityIds) {
+    const community = await ctx.db.get(id);
+    if (community?.userId !== alert.victimId) continue;
+    const invites = await ctx.db
+      .query("communityInvites")
+      .withIndex("by_communityId", (q) => q.eq("communityId", id))
+      .take(100);
+    for (const inv of invites) {
+      if (inv.status === "accepted") audience.userIds.add(inv.inviteeId);
+    }
+  }
+  return audience;
+}
+
+export function inAudience(audience: Audience, userId: Id<"users">, phone: string | undefined) {
+  return audience.userIds.has(userId) || (!!phone && audience.phones.has(phone));
+}
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371;
@@ -30,8 +94,24 @@ export const listActive = query({
       .order("desc")
       .take(50);
 
+    const identity = await ctx.auth.getUserIdentity();
+    const viewer = identity
+      ? await ctx.db
+          .query("users")
+          .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+          .unique()
+      : null;
+    const viewerPhone = viewer ? await getUserPhone(ctx, viewer._id) : undefined;
+
+    const visible: Doc<"alerts">[] = [];
+    for (const alert of alerts) {
+      if (alert.victimId === viewer?._id) { visible.push(alert); continue; }
+      const audience = await getAlertAudience(ctx, alert);
+      if (!audience || (viewer && inAudience(audience, viewer._id, viewerPhone))) visible.push(alert);
+    }
+
     return await Promise.all(
-      alerts.map(async (alert) => {
+      visible.map(async (alert) => {
         const victim = await ctx.db.get(alert.victimId);
         const rawName = victim?.name;
         const victimName = (!rawName || rawName === "Unknown")
@@ -62,6 +142,8 @@ export const create = mutation({
     ),
     latitude:  v.number(),
     longitude: v.number(),
+    shareWithContacts:     v.optional(v.boolean()),
+    shareWithCommunityIds: v.optional(v.array(v.id("communities"))),
   },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
@@ -73,6 +155,7 @@ export const create = mutation({
       )
       .unique();
     if (!user) throw new Error("User not found.");
+    await assertOwnsCommunities(ctx, user._id, args.shareWithCommunityIds ?? []);
 
     // Cancel any existing active alert for this user
     const recent = await ctx.db
@@ -93,6 +176,8 @@ export const create = mutation({
       latitude:    args.latitude,
       longitude:   args.longitude,
       triggeredAt: Date.now(),
+      shareWithContacts:     args.shareWithContacts,
+      shareWithCommunityIds: args.shareWithCommunityIds,
     });
   },
 });
@@ -115,6 +200,37 @@ export const cancel = mutation({
     if (alert.status !== "active") return;
 
     await ctx.db.patch(args.id, { status: "cancelled", cancelledAt: Date.now() });
+  },
+});
+
+// Victim chooses who can see their active alert. No contacts and no communities = public.
+export const setAudience = mutation({
+  args: {
+    id:                    v.id("alerts"),
+    shareWithContacts:     v.boolean(),
+    shareWithCommunityIds: v.array(v.id("communities")),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier),
+      )
+      .unique();
+    if (!user) throw new Error("User not found.");
+
+    const alert = await ctx.db.get(args.id);
+    if (!alert || alert.victimId !== user._id) throw new Error("Not authorized.");
+    if (alert.status !== "active") return;
+
+    await assertOwnsCommunities(ctx, user._id, args.shareWithCommunityIds);
+
+    await ctx.db.patch(args.id, {
+      shareWithContacts:     args.shareWithContacts,
+      shareWithCommunityIds: args.shareWithCommunityIds,
+    });
   },
 });
 

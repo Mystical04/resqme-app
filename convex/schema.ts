@@ -55,7 +55,11 @@ export default defineSchema({
     ethnicity:   v.optional(v.string()),
     address:     v.optional(v.string()),
     phoneNumber: v.optional(v.string()),
-  }).index("by_userId", ["userId"]),
+    // phoneNumber in national form (see convex/phone.ts) — matches users to emergency contacts
+    normalizedPhone: v.optional(v.string()),
+  })
+    .index("by_userId", ["userId"])
+    .index("by_normalizedPhone", ["normalizedPhone"]),
 
   /**
    * SOS alerts raised by a victim — either manually or via fall detection.
@@ -83,6 +87,9 @@ export default defineSchema({
     cancelledAt: v.optional(v.number()),
     resolvedAt:  v.optional(v.number()),
     hiddenByVictim: v.optional(v.boolean()),
+    // Audience. Neither set = public (everyone can see the alert).
+    shareWithContacts:     v.optional(v.boolean()),
+    shareWithCommunityIds: v.optional(v.array(v.id("communities"))),
   })
     .index("by_status", ["status"])
     .index("by_victimId", ["victimId"]),
@@ -168,6 +175,21 @@ export default defineSchema({
     emoji:     v.string(),
     memberIds: v.array(v.id("emergencyContacts")),
   }).index("by_userId", ["userId"]),
+
+  /**
+   * A community member's ResQMe account must accept before receiving that community's SOS alerts.
+   * One row per (community, invited account). Reject / leave deletes the row.
+   * contactId is the owner's emergency contact the invite was created from.
+   */
+  communityInvites: defineTable({
+    communityId: v.id("communities"),
+    contactId:   v.id("emergencyContacts"),
+    inviteeId:   v.id("users"),
+    status:      v.union(v.literal("pending"), v.literal("accepted")),
+  })
+    .index("by_communityId", ["communityId"])
+    .index("by_contactId", ["contactId"])
+    .index("by_inviteeId_and_status", ["inviteeId", "status"]),
 
   /**
    * Expert-validated first aid content, managed by admins.
