@@ -129,7 +129,7 @@ export default function MedicalIdScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      <StatusBar style="light" backgroundColor={RED} />
+      <StatusBar style="light" />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.headerBtn} onPress={() => router.back()}>

@@ -54,7 +54,7 @@ const FALL_DETECTION_TASK = "RESQME_FALL_DETECTION";
 // subscription in FallDetectionProvider. This task exists solely to start
 // the Android foreground service, which prevents the OS from suspending
 // the JS thread when the app is backgrounded.
-TaskManager.defineTask(FALL_DETECTION_TASK, () => {});
+TaskManager.defineTask(FALL_DETECTION_TASK, async () => {});
 
 async function startForegroundService() {
   try {

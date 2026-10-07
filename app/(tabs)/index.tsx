@@ -156,7 +156,7 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.safeAreaTop} edges={["top"]}>
-      <StatusBar style="light" backgroundColor={RED} />
+      <StatusBar style="light" />
       <View style={styles.container}>
         {/* ── Header ── */}
         <View style={styles.header}>

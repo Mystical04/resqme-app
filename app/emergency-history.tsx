@@ -203,7 +203,7 @@ export default function EmergencyHistoryScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <StatusBar style="light" backgroundColor={RED} />
+      <StatusBar style="light" />
       <View style={styles.container}>
 
         {/* Header */}

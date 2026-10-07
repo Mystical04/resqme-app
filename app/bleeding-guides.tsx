@@ -158,7 +158,7 @@ export default function BleedingGuidesScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      <StatusBar style="light" backgroundColor={RED} />
+      <StatusBar style="light" />
       <View style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} hitSlop={8}>

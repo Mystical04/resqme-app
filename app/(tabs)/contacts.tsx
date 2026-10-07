@@ -254,7 +254,7 @@ export default function ContactsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      <StatusBar style="light" backgroundColor={RED} />
+      <StatusBar style="light" />
 
       <View style={styles.header}>
         <View style={styles.headerSpacer} />

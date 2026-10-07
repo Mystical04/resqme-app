@@ -401,7 +401,7 @@ const styles = StyleSheet.create({
   chipTextActive: { color: "#fff" },
 
   broadcastCenter: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
