@@ -23,8 +23,6 @@ import ambulance    from "@/assets/images/Ambulances.png";
 import emailIcon    from "@/assets/images/email1.png";
 import lockIcon     from "@/assets/images/Lock1.png";
 import eyeIcon      from "@/assets/images/eyePassword.png";
-import googleIcon   from "@/assets/images/devicon_google.png";
-import facebookIcon from "@/assets/images/devicon_facebook.png";
 
 // ── Validation helpers ─────────────────────────────────────────────────────────
 
@@ -468,32 +466,6 @@ export default function LoginPage() {
               )}
             </View>
 
-            {/* Or continue with */}
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <View style={{ flex: 1, height: 1, backgroundColor: "#C4C4C4", marginRight: 8 }} />
-              <Text style={{ color: "#000000", fontSize: 13 }}>{"Or continue with"}</Text>
-              <View style={{ flex: 1, height: 1, backgroundColor: "#C4C4C4", marginLeft: 8 }} />
-            </View>
-
-            {/* Social buttons */}
-            <View style={isLogin ? { flexDirection: "row", gap: 10 } : { gap: 10 }}>
-              <TouchableOpacity
-                style={[socialBtnStyle, isLogin && { flex: 1 }]}
-                onPress={() => alert("Google sign-in coming soon!")}
-              >
-                <Image source={googleIcon} resizeMode="stretch" style={{ width: 22, height: 22, marginRight: 8 }} />
-                <Text style={{ color: "#000000", fontSize: 13 }}>{isLogin ? "Google" : "Login with Google"}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[socialBtnStyle, isLogin && { flex: 1 }]}
-                onPress={() => alert("Facebook sign-in coming soon!")}
-              >
-                <Image source={facebookIcon} resizeMode="stretch" style={{ width: 22, height: 22, marginRight: 8 }} />
-                <Text style={{ color: "#000000", fontSize: 13 }}>{isLogin ? "Facebook" : "Login with Facebook"}</Text>
-              </TouchableOpacity>
-            </View>
-
             {/* Don't have an account (login tab only) */}
             {isLogin ? (
               <View style={{ alignItems: "center" }}>
@@ -526,13 +498,4 @@ const fieldStyle = {
   borderWidth: 1,
   paddingHorizontal: 12,
   paddingVertical: 15,
-};
-
-const socialBtnStyle = {
-  flexDirection: "row" as const,
-  justifyContent: "center" as const,
-  alignItems: "center" as const,
-  backgroundColor: "#ECECEC",
-  borderRadius: 48,
-  paddingVertical: 10,
 };

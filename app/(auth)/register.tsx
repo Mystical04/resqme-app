@@ -14,8 +14,6 @@ const ambulance = require("@/assets/images/Ambulances.png");
 const emailIcon = require("@/assets/images/email1.png");
 const lockIcon = require("@/assets/images/Lock1.png");
 const eyeIcon = require("@/assets/images/eyePassword.png");
-const googleIcon = require("@/assets/images/devicon_google.png");
-const facebookIcon = require("@/assets/images/devicon_facebook.png");
 
 export default () => {
   const [email, setEmail] = useState("");
@@ -240,73 +238,6 @@ export default () => {
               style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "bold" }}
             >
               {"Click to Register"}
-            </Text>
-          </TouchableOpacity>
-
-          {/* Or continue with */}
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <View
-              style={{
-                flex: 1,
-                height: 1,
-                backgroundColor: "#C4C4C4",
-                marginRight: 8,
-              }}
-            />
-            <Text style={{ color: "#000000", fontSize: 13 }}>
-              {"Or continue with"}
-            </Text>
-            <View
-              style={{
-                flex: 1,
-                height: 1,
-                backgroundColor: "#C4C4C4",
-                marginLeft: 8,
-              }}
-            />
-          </View>
-
-          {/* Google button */}
-          <TouchableOpacity
-            style={{
-              flexDirection: "row",
-              justifyContent: "center",
-              alignItems: "center",
-              backgroundColor: "#ECECEC",
-              borderRadius: 48,
-              paddingVertical: 12,
-            }}
-            onPress={() => alert("Pressed!")}
-          >
-            <Image
-              source={googleIcon}
-              resizeMode="stretch"
-              style={{ width: 22, height: 22, marginRight: 8 }}
-            />
-            <Text style={{ color: "#000000", fontSize: 13 }}>
-              {"Login with Google"}
-            </Text>
-          </TouchableOpacity>
-
-          {/* Facebook button */}
-          <TouchableOpacity
-            style={{
-              flexDirection: "row",
-              justifyContent: "center",
-              alignItems: "center",
-              backgroundColor: "#ECECEC",
-              borderRadius: 48,
-              paddingVertical: 12,
-            }}
-            onPress={() => alert("Pressed!")}
-          >
-            <Image
-              source={facebookIcon}
-              resizeMode="stretch"
-              style={{ width: 22, height: 22, marginRight: 8 }}
-            />
-            <Text style={{ color: "#000000", fontSize: 13 }}>
-              {"Login with Facebook"}
             </Text>
           </TouchableOpacity>
         </View>
