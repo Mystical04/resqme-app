@@ -1,19 +1,16 @@
 import { useAuth } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import * as Location from "expo-location";
+import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  FlatList,
   Image,
   Linking,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
-  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -58,13 +55,26 @@ const DARK = "#361717";
 
 const CARD_COLORS = ["#DE2B2B", "#1A7FC1", "#2E9E6B", "#D67321", "#8B44AC"];
 
-const CATEGORY_COLORS: Record<string, string> = {
-  medical: "#C0392B",
-  physical: "#D67321",
-  security: "#1A4A7C",
-  fire_hazard: "#E65100",
-  unsure: "#555555",
-};
+// "Nearby" for the home summary — same 5 km as the broadcast circle on the SOS map
+const NEARBY_RADIUS_KM = 5;
+
+type Coords = { latitude: number; longitude: number };
+
+function haversineKm(a: Coords, b: Coords): number {
+  const R = 6371;
+  const dLat = ((b.latitude - a.latitude) * Math.PI) / 180;
+  const dLon = ((b.longitude - a.longitude) * Math.PI) / 180;
+  const x =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((a.latitude * Math.PI) / 180) *
+      Math.cos((b.latitude * Math.PI) / 180) *
+      Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+}
+
+function formatDistance(km: number): string {
+  return km < 1 ? `~${Math.round(km * 1000)} m` : `~${km.toFixed(1)} km`;
+}
 
 const CATEGORY_LABELS: Record<string, string> = {
   medical: "Medical Emergency",
@@ -122,8 +132,6 @@ const QUICK_ITEMS = [
 export default function HomeScreen() {
   const { signOut } = useAuth();
   const router = useRouter();
-  const { width: screenWidth } = useWindowDimensions();
-  const cardWidth = screenWidth - 28;
 
   const convexUser = useQuery(api.users.getCurrentUser);
   const displayEmail = convexUser?.email ?? "User";
@@ -132,7 +140,7 @@ export default function HomeScreen() {
   const doRefreshNews = useAction(api.news.refreshNews);
   const activeAlerts = useQuery(api.alerts.listActive);
 
-  const [alertsIdx, setAlertsIdx] = useState(0);
+  const [myCoords, setMyCoords] = useState<Coords | null>(null);
   const [fetchTriggered, setFetchTriggered] = useState(false);
   const [showAllBulletins, setShowAllBulletins] = useState(false);
 
@@ -149,10 +157,42 @@ export default function HomeScreen() {
     ? allBulletins
     : allBulletins.slice(0, 4);
 
-  const onAlertsScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const idx = Math.round(e.nativeEvent.contentOffset.x / cardWidth);
-    setAlertsIdx(Math.max(0, Math.min(idx, (activeAlerts?.length ?? 1) - 1)));
-  };
+  // Refresh the user's position whenever Home is shown, to count emergencies nearby
+  useFocusEffect(
+    useCallback(() => {
+      (async () => {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== "granted") return;
+        const pos =
+          (await Location.getLastKnownPositionAsync()) ??
+          (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+        setMyCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+      })().catch(() => {});
+    }, []),
+  );
+
+  // Emergencies other people raised (your own SOS isn't counted), within range when location is known
+  const othersAlerts = (activeAlerts ?? []).filter((a) => a.victimId !== convexUser?._id);
+  const withDistance = othersAlerts.map((a) => ({
+    ...a,
+    distanceKm: myCoords ? haversineKm(myCoords, a) : null,
+  }));
+  const nearby = myCoords
+    ? withDistance.filter((a) => (a.distanceKm ?? 0) <= NEARBY_RADIUS_KM)
+    : withDistance;
+  const furtherAway = othersAlerts.length - nearby.length;
+  const awaitingCount = nearby.filter((a) => !a.hasAcceptedResponder).length;
+  const helpingCount = nearby.length - awaitingCount;
+  const nearestKm = myCoords && nearby.length > 0
+    ? Math.min(...nearby.map((a) => a.distanceKm ?? Infinity))
+    : null;
+  const categoryCounts = Object.entries(
+    nearby.reduce<Record<string, number>>((acc, a) => {
+      const label = CATEGORY_LABELS[a.category ?? "unsure"];
+      acc[label] = (acc[label] ?? 0) + 1;
+      return acc;
+    }, {}),
+  ).sort((x, y) => y[1] - x[1]);
 
   return (
     <SafeAreaView style={styles.safeAreaTop} edges={["top"]}>
@@ -213,90 +253,62 @@ export default function HomeScreen() {
                   Loading…
                 </Text>
               </View>
-            ) : activeAlerts.length === 0 ? (
+            ) : nearby.length === 0 ? (
               <View style={styles.alertsClear}>
                 <Ionicons name="shield-checkmark" size={40} color="#2E9E6B" />
                 <Text style={styles.alertsClearTitle}>All Clear</Text>
                 <Text style={styles.alertsClearSub}>
-                  No active emergencies on your area
+                  {myCoords
+                    ? `No active emergencies within ${NEARBY_RADIUS_KM} km`
+                    : "No active emergencies right now"}
                 </Text>
+                {furtherAway > 0 && (
+                  <Text style={styles.alertsClearSub}>
+                    {furtherAway} further away
+                  </Text>
+                )}
               </View>
             ) : (
-              <FlatList
-                data={activeAlerts}
-                keyExtractor={(item) => item._id}
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                style={StyleSheet.absoluteFill}
-                onMomentumScrollEnd={onAlertsScrollEnd}
-                getItemLayout={(_, index) => ({
-                  length: cardWidth,
-                  offset: cardWidth * index,
-                  index,
-                })}
-                renderItem={({ item }) => (
-                  <TouchableOpacity
-                    style={[
-                      styles.alertCardItem,
-                      {
-                        width: cardWidth,
-                        backgroundColor:
-                          CATEGORY_COLORS[item.category ?? "unsure"],
-                      },
-                    ]}
-                    onPress={() => router.push("/(tabs)/alerts")}
-                    activeOpacity={0.9}
-                  >
-                    <View style={styles.alertCardContent}>
-                      <View style={styles.alertTopRow}>
-                        <View style={styles.alertBadge}>
-                          <Text style={styles.alertBadgeText}>
-                            ACTIVE ALERT
-                          </Text>
-                        </View>
-                        <Text style={styles.alertTimeAgo}>
-                          {relativeTime(item.triggeredAt)}
-                        </Text>
-                      </View>
-                      <Text style={styles.alertVictimName} numberOfLines={1}>
-                        {item.victimName}
-                      </Text>
-                      <View style={styles.alertBottomRow}>
-                        <Text style={styles.alertCategoryLabel}>
-                          {CATEGORY_LABELS[item.category ?? "unsure"]}
-                        </Text>
-                        <View
-                          style={[
-                            styles.alertResponderPill,
-                            item.hasAcceptedResponder &&
-                              styles.alertResponderPillActive,
-                          ]}
-                        >
-                          <Text style={styles.alertResponderPillText}>
-                            {item.hasAcceptedResponder
-                              ? "Help on the way"
-                              : "Awaiting responder"}
-                          </Text>
-                        </View>
-                      </View>
-                    </View>
-                  </TouchableOpacity>
-                )}
-              />
-            )}
-          </View>
+              <TouchableOpacity
+                style={[
+                  styles.summaryCard,
+                  // Red while someone still needs a responder, amber once all have help coming
+                  { backgroundColor: awaitingCount > 0 ? RED : "#D67321" },
+                ]}
+                onPress={() => router.push("/(tabs)/alerts")}
+                activeOpacity={0.9}
+              >
+                <View style={styles.alertTopRow}>
+                  <View style={styles.alertBadge}>
+                    <Text style={styles.alertBadgeText}>ACTIVE EMERGENCIES</Text>
+                  </View>
+                  <Text style={styles.summaryMeta}>
+                    {myCoords ? `Within ${NEARBY_RADIUS_KM} km` : "Location off"}
+                  </Text>
+                </View>
 
-          {/* Dots — only when multiple active alerts */}
-          <View style={styles.dotsRow}>
-            {(activeAlerts?.length ?? 0) > 1
-              ? activeAlerts!.map((_, i) => (
-                  <View
-                    key={i}
-                    style={[styles.dot, i === alertsIdx && styles.dotActive]}
-                  />
-                ))
-              : null}
+                <View style={styles.summaryCountRow}>
+                  <Text style={styles.summaryCount}>{nearby.length}</Text>
+                  <Text style={styles.summaryCountLabel}>
+                    {nearby.length === 1 ? "emergency" : "emergencies"}
+                    {myCoords ? " near you" : ""}
+                  </Text>
+                </View>
+
+                <Text style={styles.summaryCategories} numberOfLines={1}>
+                  {categoryCounts.map(([label, n]) => `${label} ${n}`).join("  ·  ")}
+                </Text>
+
+                <View style={styles.alertBottomRow}>
+                  <Text style={styles.summaryStatus} numberOfLines={1}>
+                    {awaitingCount} awaiting responder · {helpingCount} help on the way
+                  </Text>
+                  <Text style={styles.summaryMeta}>
+                    {nearestKm != null ? `Nearest ${formatDistance(nearestKm)}  ›` : "View map  ›"}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            )}
           </View>
 
           {/* Quick-access grid */}
@@ -457,6 +469,7 @@ const styles = StyleSheet.create({
   // Active Alerts Banner
   alertsBannerCard: {
     height: 160,
+    marginBottom: 26,
     borderRadius: 11,
     overflow: "hidden",
     backgroundColor: "#1E1E1E",
@@ -477,16 +490,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#666",
   },
-  alertCardItem: {
-    height: 160,
-    justifyContent: "flex-end",
-  },
-  alertCardContent: {
-    backgroundColor: "rgba(0,0,0,0.45)",
+  summaryCard: {
+    flex: 1,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    gap: 4,
+    justifyContent: "space-between",
   },
+  summaryCountRow: { flexDirection: "row", alignItems: "baseline", gap: 8 },
+  summaryCount: { color: "#FFFFFF", fontSize: 40, fontWeight: "bold", lineHeight: 44 },
+  summaryCountLabel: { color: "#FFFFFF", fontSize: 16, fontWeight: "600" },
+  summaryCategories: { color: "rgba(255,255,255,0.9)", fontSize: 12, fontWeight: "600" },
+  summaryStatus: { flex: 1, color: "#FFFFFF", fontSize: 12, marginRight: 8 },
+  summaryMeta: { color: "rgba(255,255,255,0.85)", fontSize: 11, fontWeight: "600" },
   alertTopRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -505,64 +520,13 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 0.8,
   },
-  alertTimeAgo: {
-    color: "rgba(255,255,255,0.8)",
-    fontSize: 11,
-  },
-  alertVictimName: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "bold",
-  },
   alertBottomRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     marginTop: 4,
   },
-  alertCategoryLabel: {
-    color: "rgba(255,255,255,0.85)",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  alertResponderPill: {
-    backgroundColor: "rgba(255,255,255,0.2)",
-    borderRadius: 20,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
-  alertResponderPillActive: {
-    backgroundColor: "rgba(46,158,107,0.85)",
-  },
-  alertResponderPillText: {
-    color: "#FFFFFF",
-    fontSize: 11,
-    fontWeight: "600",
-  },
 
-  // Dots
-  dotsRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    marginTop: 10,
-    marginBottom: 16,
-    gap: 6,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#BBB8B8",
-  },
-  dotActive: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1.5,
-    borderColor: RED,
-  },
 
   // Quick-access grid
   quickGrid: {
