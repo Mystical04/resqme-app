@@ -671,7 +671,8 @@ export const adminDashboard = query({
       if (cat in categoryCount) categoryCount[cat]++;
     }
 
-    const dayBuckets: Record<string, number[]> = {};
+    const acceptTimes: number[] = [];
+    const arriveTimes: number[] = [];
     for (const alert of last7dAlerts.slice(0, 40)) {
       const responses = await ctx.db
         .query("alertResponses")
@@ -682,31 +683,35 @@ export const adminDashboard = query({
         .sort((a, b) => a.respondedAt - b.respondedAt)[0];
       if (!first) continue;
       const mins = (first.respondedAt - alert.triggeredAt) / 60000;
-      if (mins <= 0 || mins > 120) continue;
-      const day = new Date(alert.triggeredAt).toLocaleDateString("en-MY", {
-        month: "short", day: "numeric",
-      });
-      (dayBuckets[day] ??= []).push(mins);
+      if (mins > 0 && mins <= 120) acceptTimes.push(mins);
+      const arrivals = responses
+        .map((r) => r.arrivedAt)
+        .filter((t): t is number => t !== undefined);
+      if (arrivals.length > 0) {
+        const arriveMins = (Math.min(...arrivals) - alert.triggeredAt) / 60000;
+        if (arriveMins > 0 && arriveMins <= 240) arriveTimes.push(arriveMins);
+      }
     }
 
-    const responseTrend = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(now - (6 - i) * 86400000);
-      const key = d.toLocaleDateString("en-MY", { month: "short", day: "numeric" });
-      const times = dayBuckets[key] ?? [];
-      return {
-        day: key,
-        avgMinutes:
-          times.length > 0
-            ? Math.round((times.reduce((s, v) => s + v, 0) / times.length) * 10) / 10
-            : null,
-      };
-    });
-
-    const allTimes = Object.values(dayBuckets).flat();
-    const avgResponseMinutes =
-      allTimes.length > 0
-        ? Math.round((allTimes.reduce((s, v) => s + v, 0) / allTimes.length) * 10) / 10
+    const avgOf = (times: number[]) =>
+      times.length > 0
+        ? Math.round((times.reduce((s, v) => s + v, 0) / times.length) * 10) / 10
         : null;
+    const avgResponseMinutes = avgOf(acceptTimes);
+    const avgArriveMinutes = avgOf(arriveTimes);
+
+    const dayKey = (ms: number) =>
+      new Date(ms).toLocaleDateString("en-MY", { month: "short", day: "numeric" });
+    const volumeTrend = Array.from({ length: 7 }, (_, i) => ({
+      day: dayKey(now - (6 - i) * 86400000),
+      resolved: 0,
+      cancelled: 0,
+      active: 0,
+    }));
+    for (const a of last7dAlerts) {
+      const bucket = volumeTrend.find((d) => d.day === dayKey(a.triggeredAt));
+      if (bucket) bucket[a.status]++;
+    }
 
     const respondingMap: Record<string, string> = {};
     for (const alert of activeAlerts) {
@@ -806,11 +811,12 @@ export const adminDashboard = query({
         totalResponders,
         activeVictims,
         avgResponseMinutes,
+        avgArriveMinutes,
         resolvedToday,
         totalAlertsToday,
       },
       categoryCount,
-      responseTrend,
+      volumeTrend,
       liveAlerts,
       responderAvailability,
       recentHistory,
