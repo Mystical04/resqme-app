@@ -1,8 +1,9 @@
 import { api } from "@/convex/_generated/api";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -44,7 +45,8 @@ function getBmiCategory(bmi: number) {
 
 export default function MedicalIdScreen() {
   const router = useRouter();
-  const profile = useQuery(api.medicalProfile.getMedicalProfile);
+  // Falls back to the copy kept on the phone, so the Medical ID opens without signal
+  const profile = useCachedQuery("medicalProfile", api.medicalProfile.getMedicalProfile);
   const upsert = useMutation(api.medicalProfile.upsertMedicalProfile);
 
   // Clinical

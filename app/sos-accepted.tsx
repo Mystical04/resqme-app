@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { PingMarker } from "@/components/ping-marker";
+import { useShareSosLocation } from "@/hooks/use-share-sos-location";
 
 const RED = "#DE2B2B";
 const DARK = "#070707";
@@ -65,6 +66,8 @@ export default function SosAcceptedScreen() {
   const alertId = params.alertId as Id<"alerts"> | undefined;
 
   const cancelAlert = useMutation(api.alerts.cancel);
+  // Keep sending the live location so the responder can find the exact spot
+  useShareSosLocation(alertId);
   const alert = useQuery(api.alerts.getById, alertId ? { id: alertId } : "skip");
   const responder = useQuery(
     api.alerts.getAcceptedResponder,

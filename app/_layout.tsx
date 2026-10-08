@@ -15,8 +15,11 @@ import { SosTimerProvider } from '@/context/sos-timer-context';
 import { FallTimerProvider } from '@/context/fall-timer-context';
 import { FallDetectionProvider } from '@/context/fall-detection-context';
 import { FallDetectionAlert } from '@/components/fall-detection-alert';
+import { OfflineBanner } from '@/components/offline-banner';
+import type { Id } from '@/convex/_generated/dataModel';
+import { clearOfflineData, clearPendingSos, EMERGENCY_NUMBER, loadPendingSos, OUTBOX_MAX_AGE_MS } from '@/utils/sos';
 import * as Notifications from 'expo-notifications';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, StyleSheet, View } from 'react-native';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -67,6 +70,50 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
     if (!isConvexAuthenticated) return;
     upsertUser({ phoneNumber: signUpPhone }).catch(console.error);
   }, [isConvexAuthenticated, signUpPhone]);
+
+  // Offline outbox: an SOS saved without signal that never reached the server
+  // (e.g. the app was closed). Ask once per launch whether to send it now.
+  const createAlert = useMutation(api.alerts.create);
+  const outboxCheckedRef = useRef(false);
+  useEffect(() => {
+    if (!isConvexAuthenticated || outboxCheckedRef.current) return;
+    outboxCheckedRef.current = true;
+    loadPendingSos().then((sos) => {
+      if (!sos) return;
+      if (Date.now() - sos.savedAt > OUTBOX_MAX_AGE_MS) {
+        clearPendingSos();
+        return;
+      }
+      const time = new Date(sos.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      Alert.alert('Unsent SOS', `Your SOS from ${time} may not have been sent. Send it now?`, [
+        { text: 'Discard', style: 'destructive', onPress: () => clearPendingSos() },
+        {
+          text: 'Send SOS',
+          onPress: async () => {
+            try {
+              // Same clientRequestId: if it did reach the server, no duplicate is created
+              const alertId = await createAlert({
+                ...sos.args,
+                shareWithCommunityIds: sos.args.shareWithCommunityIds as Id<'communities'>[],
+              });
+              await clearPendingSos();
+              router.push({
+                pathname: '/sos-broadcast',
+                params: { alertId, share: sos.share, ...(sos.args.category ? { category: sos.args.category } : {}) },
+              } as any);
+            } catch {
+              Alert.alert('SOS not sent', `Please press the SOS button again, or call ${EMERGENCY_NUMBER}.`);
+            }
+          },
+        },
+      ]);
+    });
+  }, [isConvexAuthenticated]);
+
+  // Contacts / Medical ID copies and any unsent SOS stay on the phone only while signed in
+  useEffect(() => {
+    if (isLoaded && !isSignedIn) clearOfflineData();
+  }, [isLoaded, isSignedIn]);
 
   // Route once Clerk, the onboarding flag, and the remember-me flag have resolved.
   useEffect(() => {
@@ -151,6 +198,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
         </View>
       )}
       <FallDetectionAlert />
+      <OfflineBanner />
       <StatusBar style="auto" />
     </ThemeProvider>
   );

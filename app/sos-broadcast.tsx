@@ -7,9 +7,11 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -19,6 +21,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { useShareSosLocation } from "@/hooks/use-share-sos-location";
+import { formatAccuracy } from "@/utils/sos";
 
 const RED  = "#DE2B2B";
 const DARK = "#070707";
@@ -39,7 +43,11 @@ export default function SosBroadcastScreen() {
   const cancelAlert    = useMutation(api.alerts.cancel);
   const setAudience    = useMutation(api.alerts.setAudience);
   const upsertLocation = useMutation(api.locations.upsert);
+  const updateLocation = useMutation(api.alerts.updateLocation);
+  const setLocationNote = useMutation(api.alerts.setLocationNote);
   const communities    = useQuery(api.communities.list);
+  const alert          = useQuery(api.alerts.getById, alertId ? { id: alertId } : "skip");
+  const profile        = useQuery(api.users.getProfile);
 
   const mapRef         = useRef<MapView>(null);
   const currentRegion  = useRef<Region>({
@@ -47,8 +55,11 @@ export default function SosBroadcastScreen() {
     latitudeDelta: 0.005, longitudeDelta: 0.005,
   });
 
-  const [coords, setCoords]           = useState<Coords | null>(null);
   const [locationName, setLocationName] = useState("Locating…");
+  // Victim corrections: drag the map under a crosshair to place the pin, or add landmark details
+  const [adjusting, setAdjusting]     = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [noteDraft, setNoteDraft]     = useState("");
   // Starts with the audience picked on the confirm screen
   const [selectedFilters, setSelectedFilters] = useState<Set<string>>(
     () => new Set(params.share ? params.share.split(",") : []),
@@ -57,41 +68,63 @@ export default function SosBroadcastScreen() {
   const hasCentredRef = useRef(false);
   const hasNavigatedRef = useRef(false);
 
-  // Watch position in real-time for the duration of the broadcast
+  // Live high-accuracy position, also sent to the alert so responders follow it
+  const fix = useShareSosLocation(alertId);
+  const coords: Coords | null = fix ? { latitude: fix.latitude, longitude: fix.longitude } : null;
+  const pinned = alert?.locationPinned ?? false;
+  // What responders see: the hand-placed pin, otherwise the live GPS position
+  const sharedCoords: Coords | null = pinned && alert
+    ? { latitude: alert.latitude, longitude: alert.longitude }
+    : coords;
+
+  function labelLocation(c: Coords) {
+    Location.reverseGeocodeAsync(c)
+      .then((results) => {
+        const r = results[0];
+        if (r) setLocationName(r.name ?? r.street ?? r.district ?? r.city ?? "Unknown location");
+      })
+      .catch(() => {});
+  }
+
   useEffect(() => {
-    let sub: Location.LocationSubscription | null = null;
+    if (!fix) return;
+    const c = { latitude: fix.latitude, longitude: fix.longitude };
+    if (isConvexAuthenticated) upsertLocation(c).catch(() => {});
 
-    (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
-        setLocationName("Location unavailable");
-        return;
-      }
+    // Centre map only on first fix
+    if (!hasCentredRef.current) {
+      hasCentredRef.current = true;
+      mapRef.current?.animateToRegion({ ...c, latitudeDelta: 0.005, longitudeDelta: 0.005 }, 800);
+      labelLocation(c);
+    }
+  }, [fix]);
 
-      sub = await Location.watchPositionAsync(
-        { accuracy: Location.Accuracy.Balanced, timeInterval: 5000, distanceInterval: 5 },
-        async (pos) => {
-          const c = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
-          setCoords(c);
-          if (isConvexAuthenticated) upsertLocation(c).catch(() => {});
+  function confirmPin() {
+    const r = currentRegion.current;
+    const c = { latitude: r.latitude, longitude: r.longitude };
+    setAdjusting(false);
+    labelLocation(c);
+    if (alertId) {
+      updateLocation({ id: alertId, ...c, pinned: true })
+        .catch(() => Alert.alert("Error", "Could not update your location. It will retry when you're back online."));
+    }
+  }
 
-          // Centre map only on first fix
-          if (!hasCentredRef.current) {
-            hasCentredRef.current = true;
-            mapRef.current?.animateToRegion({ ...c, latitudeDelta: 0.005, longitudeDelta: 0.005 }, 800);
+  function switchToGps() {
+    if (!alertId || !fix) return;
+    labelLocation(fix);
+    updateLocation({ id: alertId, ...fix, pinned: false }).catch(() => {});
+  }
 
-            const results = await Location.reverseGeocodeAsync(c);
-            if (results.length > 0) {
-              const r = results[0];
-              setLocationName(r.name ?? r.street ?? r.district ?? r.city ?? "Unknown location");
-            }
-          }
-        },
-      );
-    })();
+  function openDetails() {
+    setNoteDraft(alert?.locationNote ?? "");
+    setDetailsOpen(true);
+  }
 
-    return () => { sub?.remove(); };
-  }, []);
+  function saveDetails() {
+    setDetailsOpen(false);
+    if (alertId) setLocationNote({ id: alertId, note: noteDraft }).catch(() => {});
+  }
 
   // Live nearby-responder query — skipped until we have coords
   const nearbyUsers = useQuery(
@@ -189,7 +222,16 @@ export default function SosBroadcastScreen() {
         showsUserLocation={false}
         onRegionChangeComplete={(r) => { currentRegion.current = r; }}
       >
-        {coords && <PingMarker coordinate={coords} />}
+        {sharedCoords && !adjusting && <PingMarker coordinate={sharedCoords} />}
+        {coords && !pinned && fix?.accuracy ? (
+          <Circle
+            center={coords}
+            radius={fix.accuracy}
+            strokeColor="rgba(222,43,43,0.5)"
+            fillColor="rgba(222,43,43,0.12)"
+            strokeWidth={1}
+          />
+        ) : null}
         {coords && (
           <Circle
             center={coords}
@@ -213,19 +255,27 @@ export default function SosBroadcastScreen() {
         <View style={styles.mapArea} pointerEvents="box-none">
 
           {/* Gray dim overlay — always visible to signal "broadcasting" */}
-          <View style={[StyleSheet.absoluteFill, styles.mapDim]} pointerEvents="none" />
+          {!adjusting && <View style={[StyleSheet.absoluteFill, styles.mapDim]} pointerEvents="none" />}
 
           {/* Location card — tap to re-centre map */}
           <TouchableOpacity
             style={styles.locationCard}
             activeOpacity={0.8}
-            onPress={() => coords && mapRef.current?.animateToRegion(
-              { ...coords, latitudeDelta: 0.005, longitudeDelta: 0.005 }, 600
+            onPress={() => sharedCoords && mapRef.current?.animateToRegion(
+              { ...sharedCoords, latitudeDelta: 0.005, longitudeDelta: 0.005 }, 600
             )}
           >
             <View style={styles.locationText}>
               <Text style={styles.locationLabel}>Current Broadcast Location</Text>
               <Text style={styles.locationValue} numberOfLines={1}>{locationName}</Text>
+              <Text style={styles.locationMeta} numberOfLines={1}>
+                {pinned
+                  ? "Pin set by you"
+                  : fix?.accuracy
+                    ? `Approximate ${formatAccuracy(fix.accuracy)}`
+                    : "Getting a precise fix…"}
+                {alert?.locationNote ? ` · ${alert.locationNote}` : ""}
+              </Text>
             </View>
             <Ionicons name="location" size={22} color={RED} />
           </TouchableOpacity>
@@ -259,13 +309,53 @@ export default function SosBroadcastScreen() {
             </ScrollView>
           </View>
 
+          {/* Location corrections */}
+          {!adjusting && (
+            <View style={styles.fixRow} pointerEvents="auto">
+              <TouchableOpacity style={styles.fixBtn} onPress={() => setAdjusting(true)} activeOpacity={0.8}>
+                <Ionicons name="pin-outline" size={16} color={DARK} />
+                <Text style={styles.fixText}>Adjust pin</Text>
+              </TouchableOpacity>
+              {pinned && (
+                <TouchableOpacity style={styles.fixBtn} onPress={switchToGps} activeOpacity={0.8}>
+                  <Ionicons name="locate-outline" size={16} color={DARK} />
+                  <Text style={styles.fixText}>Use GPS</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity style={styles.fixBtn} onPress={openDetails} activeOpacity={0.8}>
+                <Ionicons name="create-outline" size={16} color={DARK} />
+                <Text style={styles.fixText}>{alert?.locationNote ? "Edit details" : "Add details"}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
           {/* Broadcasting indicator — centered in map area */}
-          <View style={styles.broadcastCenter} pointerEvents="none">
-            <ActivityIndicator color={RED} size="large" />
-            <Text style={styles.broadcastText}>
-              Broadcasting your SOS. Please wait...
-            </Text>
-          </View>
+          {adjusting ? (
+            <>
+              {/* Crosshair: the pin goes where the map centre is */}
+              <View style={styles.crosshair} pointerEvents="none">
+                <Ionicons name="location" size={44} color={RED} />
+              </View>
+              <View style={styles.adjustBar} pointerEvents="auto">
+                <Text style={styles.adjustHint}>Move the map so the pin is on your exact spot</Text>
+                <View style={styles.adjustButtons}>
+                  <TouchableOpacity style={styles.adjustCancel} onPress={() => setAdjusting(false)}>
+                    <Text style={styles.adjustCancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.adjustConfirm} onPress={confirmPin}>
+                    <Text style={styles.adjustConfirmText}>Confirm location</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </>
+          ) : (
+            <View style={styles.broadcastCenter} pointerEvents="none">
+              <ActivityIndicator color={RED} size="large" />
+              <Text style={styles.broadcastText}>
+                Broadcasting your SOS. Please wait...
+              </Text>
+            </View>
+          )}
 
           {/* Zoom controls */}
           <View style={styles.zoomCard} pointerEvents="auto">
@@ -278,6 +368,39 @@ export default function SosBroadcastScreen() {
             </TouchableOpacity>
           </View>
         </View>
+
+        {/* ── Location details (landmark / house) ─────────────────── */}
+        <Modal visible={detailsOpen} transparent animationType="fade" onRequestClose={() => setDetailsOpen(false)}>
+          <View style={styles.sheetBackdrop}>
+            <View style={styles.sheet}>
+              <Text style={styles.sheetTitle}>Help responders find you</Text>
+              <Text style={styles.sheetHint}>House number, building, floor or a landmark.</Text>
+              {profile?.address ? (
+                <TouchableOpacity style={styles.homeChip} onPress={() => setNoteDraft(`At home: ${profile.address}`)}>
+                  <Ionicons name="home-outline" size={16} color={DARK} />
+                  <Text style={styles.homeChipText} numberOfLines={1}>{"I'm at home"}</Text>
+                </TouchableOpacity>
+              ) : null}
+              <TextInput
+                style={styles.sheetInput}
+                value={noteDraft}
+                onChangeText={setNoteDraft}
+                placeholder="e.g. House No. 90, blue gate / Block A, level 3 lab"
+                placeholderTextColor="rgba(7,7,7,0.35)"
+                maxLength={200}
+                multiline
+              />
+              <View style={styles.adjustButtons}>
+                <TouchableOpacity style={styles.adjustCancel} onPress={() => setDetailsOpen(false)}>
+                  <Text style={styles.adjustCancelText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.adjustConfirm} onPress={saveDetails}>
+                  <Text style={styles.adjustConfirmText}>Save</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
 
         {/* ── Bottom drawer ──────────────────────────────────────────── */}
         <View style={[styles.drawer, { paddingBottom: insets.bottom + 12 }]}>
@@ -380,10 +503,97 @@ const styles = StyleSheet.create({
   locationText: { flex: 1 },
   locationLabel: { fontSize: 13, fontWeight: "600", color: DARK, marginBottom: 2 },
   locationValue: { fontSize: 13, color: DARK },
+  locationMeta: { fontSize: 11, color: "rgba(7,7,7,0.55)", marginTop: 2 },
+
+  fixRow: {
+    position: "absolute",
+    top: 150,
+    left: 16,
+    right: 16,
+    flexDirection: "row",
+    gap: 8,
+  },
+  fixBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#fff",
+    borderRadius: 32,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    elevation: 2,
+  },
+  fixText: { fontSize: 13, color: DARK, fontWeight: "500" },
+
+  crosshair: {
+    position: "absolute",
+    top: "50%",
+    left: "50%",
+    marginLeft: -22,
+    marginTop: -44,
+  },
+  adjustBar: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    bottom: 16,
+    backgroundColor: "#fff",
+    borderRadius: 14,
+    padding: 12,
+    gap: 10,
+    elevation: 4,
+  },
+  adjustHint: { fontSize: 13, color: DARK, textAlign: "center" },
+  adjustButtons: { flexDirection: "row", gap: 8 },
+  adjustCancel: {
+    flex: 1,
+    borderWidth: 1.5,
+    borderColor: RED,
+    borderRadius: 24,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  adjustCancelText: { color: RED, fontSize: 15, fontWeight: "600" },
+  adjustConfirm: {
+    flex: 1,
+    backgroundColor: RED,
+    borderRadius: 24,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  adjustConfirmText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+
+  sheetBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", padding: 20 },
+  sheet: { backgroundColor: "#fff", borderRadius: 16, padding: 18, gap: 10 },
+  sheetTitle: { fontSize: 18, fontWeight: "700", color: DARK },
+  sheetHint: { fontSize: 13, color: "rgba(7,7,7,0.6)" },
+  homeChip: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#FFEDED",
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  homeChipText: { fontSize: 13, color: DARK },
+  sheetInput: {
+    minHeight: 70,
+    borderWidth: 1,
+    borderColor: "#C4C1C1",
+    borderRadius: 10,
+    padding: 10,
+    fontSize: 14,
+    color: DARK,
+    textAlignVertical: "top",
+  },
 
   shareRow: {
     position: "absolute",
-    top: 80,
+    top: 100,
     left: 16,
     right: 16,
     flexDirection: "row",

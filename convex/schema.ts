@@ -87,6 +87,13 @@ export default defineSchema({
     cancelledAt: v.optional(v.number()),
     resolvedAt:  v.optional(v.number()),
     hiddenByVictim: v.optional(v.boolean()),
+    // Location quality. latitude/longitude are the victim's latest position, updated live.
+    locationAccuracy:  v.optional(v.number()),   // metres (GPS radius); absent when pinned by hand
+    locationUpdatedAt: v.optional(v.number()),   // last update / heartbeat from the victim's phone
+    locationPinned:    v.optional(v.boolean()),  // victim placed the pin manually; GPS no longer overrides it
+    locationNote:      v.optional(v.string()),   // e.g. "House No. 90, blue gate"
+    // Client-generated id so a retried SOS (offline outbox) never creates a duplicate
+    clientRequestId:   v.optional(v.string()),
     // Audience. Neither set = public (everyone can see the alert).
     shareWithContacts:     v.optional(v.boolean()),
     shareWithCommunityIds: v.optional(v.array(v.id("communities"))),

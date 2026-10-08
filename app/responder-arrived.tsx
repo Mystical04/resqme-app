@@ -18,11 +18,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { PingMarker } from "@/components/ping-marker";
+import { AccuracyCircle, useVictimLocation, VictimLocationDetails } from "@/components/victim-location";
 
 const RED   = "#DE2B2B";
 const GREEN = "#07D000";
 const DARK  = "#070707";
-const DRAWER_HEIGHT = 280;
+const DRAWER_HEIGHT = 370;
 
 type AlertCategory = "medical" | "physical" | "security" | "fire_hazard" | "unsure";
 type Coords = { latitude: number; longitude: number };
@@ -71,13 +72,16 @@ export default function ResponderArrivedScreen() {
   const victimName = params.victimName ?? "Unknown";
   const category   = params.category ?? "";
   const alertType  = params.type ?? "manual";
-  const victimCoords: Coords = {
+  const initialVictimCoords: Coords = {
     latitude:  parseFloat(params.victimLat ?? "1.8584"),
     longitude: parseFloat(params.victimLng ?? "103.0806"),
   };
 
   const resolveAlert   = useMutation(api.alerts.resolve);
   const alert          = useQuery(api.alerts.getById, alertId ? { id: alertId } : "skip");
+  // Live victim position (updated by the victim's phone), accuracy, note and freshness
+  const victim = useVictimLocation(alert, initialVictimCoords);
+  const victimCoords = victim.coords;
 
   // Auto-exit when victim cancels SOS (skip if responder is completing the case themselves)
   useEffect(() => {
@@ -95,7 +99,6 @@ export default function ResponderArrivedScreen() {
   });
 
   const [responderCoords, setResponderCoords] = useState<Coords | null>(null);
-  const [victimLocation, setVictimLocation]   = useState("Locating…");
   const hasFitRef       = useRef(false);
   const isCompletingRef = useRef(false);
 
@@ -125,16 +128,6 @@ export default function ResponderArrivedScreen() {
     })();
 
     return () => { sub?.remove(); };
-  }, []);
-
-  // Reverse-geocode victim location
-  useEffect(() => {
-    Location.reverseGeocodeAsync(victimCoords).then((results) => {
-      if (results.length > 0) {
-        const r = results[0];
-        setVictimLocation(r.name ?? r.street ?? r.district ?? r.city ?? "Unknown location");
-      }
-    }).catch(() => {});
   }, []);
 
   function zoomIn() {
@@ -222,6 +215,7 @@ export default function ResponderArrivedScreen() {
       >
         {responderCoords && <PingMarker coordinate={responderCoords} />}
         <VictimMarker coordinate={victimCoords} category={category} type={alertType} />
+        <AccuracyCircle location={victim} />
         {routeCoords && (
           <Polyline
             coordinates={routeCoords}
@@ -250,7 +244,7 @@ export default function ResponderArrivedScreen() {
       >
         <View style={styles.locationText}>
           <Text style={styles.locationLabel}>Victim Location</Text>
-          <Text style={styles.locationValue} numberOfLines={1}>{victimLocation}</Text>
+          <Text style={styles.locationValue} numberOfLines={1}>{victim.address}</Text>
         </View>
         <Ionicons name="location" size={22} color={RED} />
       </TouchableOpacity>
@@ -279,9 +273,11 @@ export default function ResponderArrivedScreen() {
           </View>
           <View style={styles.infoRight}>
             <Ionicons name="navigate" size={18} color={DARK} />
-            <Text style={styles.infoLocation} numberOfLines={1}>{victimLocation}</Text>
+            <Text style={styles.infoLocation} numberOfLines={1}>{victim.address}</Text>
           </View>
         </View>
+
+        <VictimLocationDetails alertId={alertId} location={victim} />
 
         {/* Complete Case */}
         <TouchableOpacity style={styles.completeBtn} onPress={handleCompleteCase} activeOpacity={0.85}>

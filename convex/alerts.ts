@@ -142,6 +142,8 @@ export const create = mutation({
     ),
     latitude:  v.number(),
     longitude: v.number(),
+    locationAccuracy:      v.optional(v.number()),
+    clientRequestId:       v.optional(v.string()),
     shareWithContacts:     v.optional(v.boolean()),
     shareWithCommunityIds: v.optional(v.array(v.id("communities"))),
   },
@@ -157,11 +159,19 @@ export const create = mutation({
     if (!user) throw new Error("User not found.");
     await assertOwnsCommunities(ctx, user._id, args.shareWithCommunityIds ?? []);
 
-    // Cancel any existing active alert for this user
     const recent = await ctx.db
       .query("alerts")
       .withIndex("by_victimId", (q) => q.eq("victimId", user._id))
+      .order("desc")
       .take(10);
+
+    // A retried SOS (offline outbox / reconnect) returns the alert it already created
+    const duplicate = args.clientRequestId
+      ? recent.find((a) => a.clientRequestId === args.clientRequestId)
+      : undefined;
+    if (duplicate) return duplicate._id;
+
+    // Cancel any existing active alert for this user
     for (const a of recent) {
       if (a.status === "active") {
         await ctx.db.patch(a._id, { status: "cancelled", cancelledAt: Date.now() });
@@ -176,9 +186,93 @@ export const create = mutation({
       latitude:    args.latitude,
       longitude:   args.longitude,
       triggeredAt: Date.now(),
+      locationAccuracy:  args.locationAccuracy,
+      locationUpdatedAt: Date.now(),
+      clientRequestId:   args.clientRequestId,
       shareWithContacts:     args.shareWithContacts,
       shareWithCommunityIds: args.shareWithCommunityIds,
     });
+  },
+});
+
+async function getVictimAlert(ctx: MutationCtx, alertId: Id<"alerts">) {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) throw new Error("Not authenticated.");
+  const user = await ctx.db
+    .query("users")
+    .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+    .unique();
+  const alert = await ctx.db.get(alertId);
+  if (!user || !alert || alert.victimId !== user._id) throw new Error("Not authorized.");
+  return alert;
+}
+
+// Victim's phone reports its latest position (and a heartbeat while stationary).
+// pinned: true  = the victim placed the pin by hand; later GPS updates (pinned omitted) only refresh the heartbeat.
+// pinned: false = the victim switched back to GPS.
+export const updateLocation = mutation({
+  args: {
+    id:        v.id("alerts"),
+    latitude:  v.number(),
+    longitude: v.number(),
+    accuracy:  v.optional(v.number()),
+    pinned:    v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const alert = await getVictimAlert(ctx, args.id);
+    if (alert.status !== "active") return;
+
+    if (alert.locationPinned && args.pinned === undefined) {
+      await ctx.db.patch(args.id, { locationUpdatedAt: Date.now() });
+      return;
+    }
+    await ctx.db.patch(args.id, {
+      latitude:          args.latitude,
+      longitude:         args.longitude,
+      locationAccuracy:  args.pinned ? undefined : args.accuracy,
+      locationPinned:    args.pinned ?? false,
+      locationUpdatedAt: Date.now(),
+    });
+  },
+});
+
+// Victim's landmark / house details shown to responders, e.g. "House No. 90, blue gate".
+export const setLocationNote = mutation({
+  args: { id: v.id("alerts"), note: v.string() },
+  handler: async (ctx, args) => {
+    const alert = await getVictimAlert(ctx, args.id);
+    if (alert.status !== "active") return;
+    await ctx.db.patch(args.id, { locationNote: args.note.trim().slice(0, 200) || undefined });
+  },
+});
+
+// Victim's phone number, only for a responder who accepted this alert (to confirm the exact spot).
+export const getVictimPhone = query({
+  args: { alertId: v.id("alerts") },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .unique();
+    if (!user) return null;
+
+    const response = await ctx.db
+      .query("alertResponses")
+      .withIndex("by_alertId_and_responderId", (q) =>
+        q.eq("alertId", args.alertId).eq("responderId", user._id),
+      )
+      .unique();
+    if (!response || response.status === "declined") return null;
+
+    const alert = await ctx.db.get(args.alertId);
+    if (!alert) return null;
+    const profile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", alert.victimId))
+      .unique();
+    return profile?.phoneNumber ?? null;
   },
 });
 

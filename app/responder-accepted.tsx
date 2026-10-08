@@ -19,12 +19,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { PingMarker } from "@/components/ping-marker";
+import { AccuracyCircle, useVictimLocation, VictimLocationDetails } from "@/components/victim-location";
 
 const RED   = "#DE2B2B";
 const DARK  = "#070707";
 const GREEN = "#07D000";
 const SCREEN_HEIGHT = Dimensions.get("window").height;
-const DRAWER_HEIGHT = 320;
+const DRAWER_HEIGHT = 410;
 
 type AlertCategory = "medical" | "physical" | "security" | "fire_hazard" | "unsure";
 type Coords = { latitude: number; longitude: number };
@@ -73,7 +74,7 @@ export default function ResponderAcceptedScreen() {
   const victimName = params.victimName ?? "Unknown";
   const category   = params.category ?? "";
   const alertType  = params.type ?? "manual";
-  const victimCoords: Coords = {
+  const initialVictimCoords: Coords = {
     latitude:  parseFloat(params.victimLat ?? "1.8584"),
     longitude: parseFloat(params.victimLng ?? "103.0806"),
   };
@@ -81,6 +82,9 @@ export default function ResponderAcceptedScreen() {
   const cancelResponse = useMutation(api.alerts.cancelResponse);
   const markArrived    = useMutation(api.alerts.markArrived);
   const alert = useQuery(api.alerts.getById, alertId ? { id: alertId } : "skip");
+  // Live victim position (updated by the victim's phone), accuracy, note and freshness
+  const victim = useVictimLocation(alert, initialVictimCoords);
+  const victimCoords = victim.coords;
 
   // Auto-exit when victim cancels the SOS
   useEffect(() => {
@@ -98,7 +102,6 @@ export default function ResponderAcceptedScreen() {
   });
 
   const [responderCoords, setResponderCoords] = useState<Coords | null>(null);
-  const [victimLocation, setVictimLocation]   = useState("Locating…");
   const hasFitRef = useRef(false);
 
   // Watch responder position during navigation
@@ -129,16 +132,6 @@ export default function ResponderAcceptedScreen() {
     return () => { sub?.remove(); };
   }, []);
 
-  // Reverse-geocode victim location
-  useEffect(() => {
-    Location.reverseGeocodeAsync(victimCoords).then((results) => {
-      if (results.length > 0) {
-        const r = results[0];
-        setVictimLocation(r.name ?? r.street ?? r.district ?? r.city ?? "Unknown location");
-      }
-    }).catch(() => {});
-  }, []);
-
   function zoomIn() {
     const r = currentRegion.current;
     mapRef.current?.animateToRegion(
@@ -165,8 +158,8 @@ export default function ResponderAcceptedScreen() {
         victimName: victimName,
         category:   category,
         type:       alertType,
-        victimLat:  params.victimLat ?? "1.8584",
-        victimLng:  params.victimLng ?? "103.0806",
+        victimLat:  String(victimCoords.latitude),
+        victimLng:  String(victimCoords.longitude),
       },
     });
   }
@@ -219,6 +212,7 @@ export default function ResponderAcceptedScreen() {
       >
         {responderCoords && <PingMarker coordinate={responderCoords} />}
         <VictimMarker coordinate={victimCoords} category={category} type={alertType} />
+        <AccuracyCircle location={victim} />
         {routeCoords && (
           <Polyline
             coordinates={routeCoords}
@@ -247,7 +241,7 @@ export default function ResponderAcceptedScreen() {
       >
         <View style={styles.locationText}>
           <Text style={styles.locationLabel}>Victim Location</Text>
-          <Text style={styles.locationValue} numberOfLines={1}>{victimLocation}</Text>
+          <Text style={styles.locationValue} numberOfLines={1}>{victim.address}</Text>
         </View>
         <Ionicons name="location" size={22} color={RED} />
       </TouchableOpacity>
@@ -276,9 +270,11 @@ export default function ResponderAcceptedScreen() {
           </View>
           <View style={styles.infoRight}>
             <Ionicons name="navigate" size={18} color={DARK} />
-            <Text style={styles.infoLocation} numberOfLines={1}>{victimLocation}</Text>
+            <Text style={styles.infoLocation} numberOfLines={1}>{victim.address}</Text>
           </View>
         </View>
+
+        <VictimLocationDetails alertId={alertId} location={victim} />
 
         {/* Arrived at scene */}
         <TouchableOpacity style={styles.arrivedBtn} onPress={handleArrivedAtScene} activeOpacity={0.85}>

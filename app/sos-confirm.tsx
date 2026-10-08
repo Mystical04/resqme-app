@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import * as Location from "expo-location";
+import type { LocationObject } from "expo-location";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -7,8 +7,19 @@ import { useSosTimer } from "@/context/sos-timer-context";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { useCachedQuery } from "@/hooks/use-cached-query";
+import {
+  EMERGENCY_NUMBER,
+  callEmergency,
+  clearPendingSos,
+  getBestFix,
+  savePendingSos,
+  sendSosSms,
+  type PendingSos,
+} from "@/utils/sos";
 import {
   ActivityIndicator,
+  Alert,
   Image,
   ScrollView,
   StyleSheet,
@@ -59,6 +70,25 @@ const CATEGORIES = [
 
 type CategoryKey = (typeof CATEGORIES)[number]["key"];
 
+// How long to wait for the server before offering SMS / 999 (the SOS keeps retrying)
+const SEND_TIMEOUT_MS = 8000;
+
+type Fallback = "offline" | "no_location" | "failed";
+const FALLBACK_TEXT: Record<Fallback, { title: string; body: string }> = {
+  offline: {
+    title: "No connection",
+    body: `Your SOS will be sent automatically as soon as the connection returns. Don't wait — alert your emergency contacts by SMS or call ${EMERGENCY_NUMBER}.`,
+  },
+  no_location: {
+    title: "Location unavailable",
+    body: `We couldn't get your location. Turn on Location and try again, or alert your emergency contacts by SMS or call ${EMERGENCY_NUMBER}.`,
+  },
+  failed: {
+    title: "SOS not sent",
+    body: `Something went wrong sending your SOS. Alert your emergency contacts by SMS or call ${EMERGENCY_NUMBER}.`,
+  },
+};
+
 export default function SosConfirmScreen() {
   const router    = useRouter();
   const insets    = useSafeAreaInsets();
@@ -68,6 +98,12 @@ export default function SosConfirmScreen() {
 
   const createAlert = useMutation(api.alerts.create);
   const communities = useQuery(api.communities.list);
+  // Kept on the phone so the SMS fallback works without signal
+  const contacts = useCachedQuery("emergencyContacts", api.emergencyContacts.list);
+
+  const [fallback, setFallback] = useState<Fallback | null>(null);
+  const [fix, setFix] = useState<LocationObject | null>(null);
+  const [lastCategory, setLastCategory] = useState<CategoryKey | undefined>();
 
   // Who can see the SOS — chosen before it is created so it is never briefly public.
   // Empty = Public. Otherwise "my_contacts" and/or community ids.
@@ -91,29 +127,69 @@ export default function SosConfirmScreen() {
   const broadcastRef = useRef<(category?: CategoryKey) => Promise<void>>(async () => {});
   broadcastRef.current = async (category?: CategoryKey) => {
     setLoading(true);
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      const pos = status === "granted"
-        ? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })
-        : null;
-      const alertId = await createAlert({
+    setFallback(null);
+    setLastCategory(category);
+
+    // High-accuracy fix, else last known position — never a fake 0,0
+    const pos = await getBestFix();
+    setFix(pos);
+    if (!pos) {
+      setLoading(false);
+      setFallback("no_location");
+      return;
+    }
+
+    // Saved on the phone first (offline outbox); the same clientRequestId makes retries safe
+    const sos: PendingSos = {
+      args: {
         type:      "manual",
         category,
-        latitude:  pos?.coords.latitude  ?? 0,
-        longitude: pos?.coords.longitude ?? 0,
+        latitude:  pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        locationAccuracy: pos.coords.accuracy ?? undefined,
+        clientRequestId:  `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
         shareWithContacts:     shareWith.has("my_contacts"),
-        shareWithCommunityIds: [...shareWith].filter((f) => f !== "my_contacts") as Id<"communities">[],
+        shareWithCommunityIds: [...shareWith].filter((f) => f !== "my_contacts"),
+      },
+      share: [...shareWith].join(","),
+      savedAt: Date.now(),
+    };
+    await savePendingSos(sos);
+
+    let settled = false;
+    const sending = createAlert({
+      ...sos.args,
+      shareWithCommunityIds: sos.args.shareWithCommunityIds as Id<"communities">[],
+    })
+      .then(async (alertId) => {
+        settled = true;
+        await clearPendingSos();
+        // pathname typed via cast — Expo Router typed routes regenerate on next `expo start`
+        router.replace({
+          pathname: "/sos-broadcast" as any,
+          params: { alertId, share: sos.share, ...(category ? { category } : {}) },
+        });
+      })
+      .catch(async () => {
+        settled = true;
+        await clearPendingSos();
+        setLoading(false);
+        setFallback("failed");
       });
-      // pathname typed via cast — Expo Router typed routes regenerate on next `expo start`
-      router.replace({
-        pathname: "/sos-broadcast" as any,
-        params: { alertId, share: [...shareWith].join(","), ...(category ? { category } : {}) },
-      });
-    } catch {
+
+    // No answer in time (no signal): offer SMS / 999 while Convex keeps retrying in the background
+    await Promise.race([sending, new Promise((resolve) => setTimeout(resolve, SEND_TIMEOUT_MS))]);
+    if (!settled) {
       setLoading(false);
-      router.back();
+      setFallback("offline");
     }
   };
+
+  async function handleSms() {
+    const emergency = CATEGORIES.find((c) => c.key === lastCategory)?.title ?? "Emergency";
+    const sent = await sendSosSms((contacts ?? []).map((c) => c.phoneNumber), fix, emergency);
+    if (!sent) Alert.alert("SMS unavailable", `This device can't send SMS. Please call ${EMERGENCY_NUMBER}.`);
+  }
 
   const hasFiredRef = useRef(false);
 
@@ -230,6 +306,49 @@ export default function SosConfirmScreen() {
       {loading && (
         <View style={styles.loadingOverlay}>
           <ActivityIndicator color={RED} size="large" />
+        </View>
+      )}
+
+      {/* Fallback when the SOS can't reach the server or there's no location */}
+      {fallback && (
+        <View style={styles.fallbackOverlay}>
+          <View style={styles.fallbackCard}>
+            <Ionicons
+              name={fallback === "no_location" ? "location-outline" : "cloud-offline-outline"}
+              size={40}
+              color={RED}
+            />
+            <Text style={styles.fallbackTitle}>{FALLBACK_TEXT[fallback].title}</Text>
+            <Text style={styles.fallbackBody}>{FALLBACK_TEXT[fallback].body}</Text>
+            {fallback === "offline" && (
+              <View style={styles.retryingRow}>
+                <ActivityIndicator color={RED} size="small" />
+                <Text style={styles.retryingText}>Still trying to send your SOS…</Text>
+              </View>
+            )}
+
+            <TouchableOpacity style={styles.fallbackBtn} onPress={handleSms} activeOpacity={0.85}>
+              <Ionicons name="chatbubble-ellipses" size={18} color="#fff" />
+              <Text style={styles.fallbackBtnText}>SMS my emergency contacts</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.fallbackBtn} onPress={callEmergency} activeOpacity={0.85}>
+              <Ionicons name="call" size={18} color="#fff" />
+              <Text style={styles.fallbackBtnText}>Call {EMERGENCY_NUMBER}</Text>
+            </TouchableOpacity>
+            {fallback === "no_location" && (
+              <TouchableOpacity
+                style={styles.fallbackSecondary}
+                onPress={() => broadcastRef.current(lastCategory)}
+              >
+                <Text style={styles.fallbackSecondaryText}>Try again</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity style={styles.fallbackSecondary} onPress={() => router.back()}>
+              <Text style={styles.fallbackSecondaryText}>
+                {fallback === "offline" ? "Close (keep trying in background)" : "Close"}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       )}
     </View>
@@ -359,6 +478,37 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "700",
   },
+  fallbackOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    zIndex: 100,
+  },
+  fallbackCard: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    padding: 20,
+    alignItems: "center",
+    gap: 10,
+  },
+  fallbackTitle: { fontSize: 20, fontWeight: "700", color: "#070707" },
+  fallbackBody: { fontSize: 14, color: "#070707", textAlign: "center", lineHeight: 20 },
+  retryingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  retryingText: { fontSize: 13, color: "rgba(7,7,7,0.6)" },
+  fallbackBtn: {
+    alignSelf: "stretch",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: RED,
+    borderRadius: 48,
+    height: 52,
+  },
+  fallbackBtnText: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  fallbackSecondary: { paddingVertical: 6 },
+  fallbackSecondaryText: { color: RED, fontSize: 14, fontWeight: "600" },
   loadingOverlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(255,255,255,0.75)",
