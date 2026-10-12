@@ -5,10 +5,12 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  Alert,
   Image,
   Linking,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TouchableOpacity,
   View,
@@ -16,7 +18,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { api } from "@/convex/_generated/api";
-import { useAction, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
+import { useFallDetection } from "@/context/fall-detection-context";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 
 import emergencyIcon from "@/assets/images/emergency_icon.png";
 import emergencyPersonIcon from "@/assets/images/emergency_person_icon.png";
@@ -52,6 +56,9 @@ function formatNewsDate(ms: number): string {
 const RED = "#DE2B2B";
 const CREAM = "#FFEDED";
 const DARK = "#361717";
+
+const GREEN = "#2E9E6B";
+const AMBER = "#D67321";
 
 const CARD_COLORS = ["#DE2B2B", "#1A7FC1", "#2E9E6B", "#D67321", "#8B44AC"];
 
@@ -141,6 +148,51 @@ export default function HomeScreen() {
   const activeAlerts = useQuery(api.alerts.listActive);
 
   const [myCoords, setMyCoords] = useState<Coords | null>(null);
+  const [locationGranted, setLocationGranted] = useState<boolean | null>(null);
+
+  // Responder network: your duty status and on-duty responders near you
+  const isOnDuty = convexUser?.isAvailable ?? false;
+  const setAvailability = useMutation(api.users.setAvailability);
+  const upsertLocation = useMutation(api.locations.upsert);
+  const respondersNearby = useQuery(
+    api.locations.countRespondersNearby,
+    myCoords ? { ...myCoords, radiusKm: NEARBY_RADIUS_KM } : "skip",
+  );
+
+  // Safety readiness — ordered by importance; the first missing item is suggested next
+  const profile = useQuery(api.users.getProfile);
+  const medical = useCachedQuery("medicalProfile", api.medicalProfile.getMedicalProfile);
+  const contacts = useCachedQuery("emergencyContacts", api.emergencyContacts.list);
+  const { isFallDetectionEnabled, setIsFallDetectionEnabled } = useFallDetection();
+  const readiness = [
+    {
+      done: (contacts?.length ?? 0) > 0,
+      label: "Add an emergency contact",
+      onPress: () => router.push("/(tabs)/contacts"),
+    },
+    {
+      done: !!profile?.phoneNumber,
+      label: "Add your phone number",
+      onPress: () => router.push("/(tabs)/account"),
+    },
+    {
+      done: !!(medical?.bloodType || medical?.allergy || medical?.medicalCondition || medical?.currentMedications),
+      label: "Complete your Medical ID",
+      onPress: () => router.push("/medical-id"),
+    },
+    {
+      done: locationGranted === true,
+      label: "Allow location access",
+      onPress: () => Linking.openSettings(),
+    },
+    {
+      done: isFallDetectionEnabled,
+      label: "Turn on fall detection",
+      onPress: () => setIsFallDetectionEnabled(true),
+    },
+  ];
+  const readyCount = readiness.filter((r) => r.done).length;
+  const nextStep = readiness.find((r) => !r.done);
   const [fetchTriggered, setFetchTriggered] = useState(false);
   const [showAllBulletins, setShowAllBulletins] = useState(false);
 
@@ -157,18 +209,22 @@ export default function HomeScreen() {
     ? allBulletins
     : allBulletins.slice(0, 4);
 
-  // Refresh the user's position whenever Home is shown, to count emergencies nearby
+  // Refresh the user's position whenever Home is shown, to count emergencies and responders
+  // nearby. On-duty responders also share it so others can see them in "responders nearby".
   useFocusEffect(
     useCallback(() => {
       (async () => {
         const { status } = await Location.requestForegroundPermissionsAsync();
+        setLocationGranted(status === "granted");
         if (status !== "granted") return;
         const pos =
           (await Location.getLastKnownPositionAsync()) ??
           (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
-        setMyCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+        const c = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+        setMyCoords(c);
+        if (isOnDuty) upsertLocation(c).catch(() => {});
       })().catch(() => {});
-    }, []),
+    }, [isOnDuty, upsertLocation]),
   );
 
   // Emergencies other people raised (your own SOS isn't counted), within range when location is known
@@ -254,19 +310,79 @@ export default function HomeScreen() {
                 </Text>
               </View>
             ) : nearby.length === 0 ? (
-              <View style={styles.alertsClear}>
-                <Ionicons name="shield-checkmark" size={40} color="#2E9E6B" />
-                <Text style={styles.alertsClearTitle}>All Clear</Text>
-                <Text style={styles.alertsClearSub}>
-                  {myCoords
-                    ? `No active emergencies within ${NEARBY_RADIUS_KM} km`
-                    : "No active emergencies right now"}
-                </Text>
-                {furtherAway > 0 && (
-                  <Text style={styles.alertsClearSub}>
-                    {furtherAway} further away
+              <View style={styles.calmCard}>
+                {/* Status */}
+                <View style={styles.calmRow}>
+                  <Ionicons name="shield-checkmark" size={22} color={GREEN} />
+                  <View style={styles.calmGrow}>
+                    <Text style={styles.calmTitle}>
+                      {myCoords
+                        ? `No emergencies within ${NEARBY_RADIUS_KM} km`
+                        : "No active emergencies"}
+                    </Text>
+                    {furtherAway > 0 && (
+                      <Text style={styles.calmSub}>{furtherAway} further away</Text>
+                    )}
+                  </View>
+                </View>
+
+                <View style={styles.calmDivider} />
+
+                {/* Responder network */}
+                <View style={styles.calmRow}>
+                  <Ionicons name="people" size={20} color={DARK} />
+                  <Text style={[styles.calmText, styles.calmGrow]} numberOfLines={2}>
+                    {!myCoords
+                      ? "Turn on location to see responders nearby"
+                      : respondersNearby === undefined
+                        ? "Checking responders nearby…"
+                        : `${respondersNearby} responder${respondersNearby === 1 ? "" : "s"} on duty nearby`}
                   </Text>
-                )}
+                  <Text style={styles.calmSub}>{isOnDuty ? "On duty" : "Off duty"}</Text>
+                  <Switch
+                    value={isOnDuty}
+                    onValueChange={(v) => {
+                      setAvailability({ isAvailable: v }).catch(() =>
+                        Alert.alert("Could not update duty", "Please check your connection and try again."),
+                      );
+                    }}
+                    trackColor={{ true: GREEN, false: "#CCCCCC" }}
+                    thumbColor="#FFFFFF"
+                  />
+                </View>
+
+                <View style={styles.calmDivider} />
+
+                {/* Safety readiness */}
+                <TouchableOpacity
+                  style={styles.calmRow}
+                  disabled={!nextStep}
+                  onPress={nextStep?.onPress}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons
+                    name={nextStep ? "checkmark-circle-outline" : "checkmark-circle"}
+                    size={20}
+                    color={nextStep ? AMBER : GREEN}
+                  />
+                  <View style={styles.calmGrow}>
+                    <View style={styles.readinessHeader}>
+                      <Text style={styles.calmText}>Safety readiness</Text>
+                      <Text style={styles.calmSub}>{readyCount}/{readiness.length}</Text>
+                    </View>
+                    <View style={styles.progressTrack}>
+                      <View
+                        style={[
+                          styles.progressFill,
+                          { width: `${(readyCount / readiness.length) * 100}%` },
+                        ]}
+                      />
+                    </View>
+                    <Text style={[styles.calmSub, nextStep && styles.nextStep]}>
+                      {nextStep ? `Next: ${nextStep.label}  ›` : "You're fully prepared"}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
               </View>
             ) : (
               <TouchableOpacity
@@ -468,7 +584,7 @@ const styles = StyleSheet.create({
 
   // Active Alerts Banner
   alertsBannerCard: {
-    height: 160,
+    minHeight: 160,
     marginBottom: 26,
     borderRadius: 11,
     overflow: "hidden",
@@ -476,6 +592,7 @@ const styles = StyleSheet.create({
   },
   alertsClear: {
     flex: 1,
+    minHeight: 160,
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
@@ -486,12 +603,31 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     color: "#2E9E6B",
   },
-  alertsClearSub: {
-    fontSize: 12,
-    color: "#666",
+  calmCard: {
+    backgroundColor: "#F0FAF5",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 10,
   },
+  calmRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  calmGrow: { flex: 1 },
+  calmTitle: { fontSize: 15, fontWeight: "bold", color: GREEN },
+  calmText: { fontSize: 13, fontWeight: "600", color: DARK },
+  calmSub: { fontSize: 12, color: "#666" },
+  calmDivider: { height: 1, backgroundColor: "rgba(0,0,0,0.06)" },
+  readinessHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  progressTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#DCEBE3",
+    marginVertical: 5,
+    overflow: "hidden",
+  },
+  progressFill: { height: 6, borderRadius: 3, backgroundColor: GREEN },
+  nextStep: { color: AMBER, fontWeight: "600" },
   summaryCard: {
     flex: 1,
+    minHeight: 160,
     paddingHorizontal: 14,
     paddingVertical: 12,
     justifyContent: "space-between",

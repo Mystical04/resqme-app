@@ -99,3 +99,34 @@ export const getNearby = query({
     return results.sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 20);
   },
 });
+
+// On-duty responders near a point, for the home screen. Counts users who turned on
+// Responder Duty and shared their location in the last 30 minutes (excluding you).
+export const countRespondersNearby = query({
+  args: {
+    latitude:  v.number(),
+    longitude: v.number(),
+    radiusKm:  v.number(),
+  },
+  handler: async (ctx, { latitude, longitude, radiusKm }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return 0;
+    const me = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .unique();
+
+    const since = Date.now() - 30 * 60 * 1000;
+    const allLocations = await ctx.db.query("locations").take(200);
+
+    let count = 0;
+    for (const loc of allLocations) {
+      if (me && loc.userId === me._id) continue;
+      if (loc.updatedAt < since) continue;
+      if (haversineKm(latitude, longitude, loc.latitude, loc.longitude) > radiusKm) continue;
+      const user = await ctx.db.get(loc.userId);
+      if (user?.isAvailable && !user.isAdmin) count++;
+    }
+    return count;
+  },
+});
