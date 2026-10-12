@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useSosTimer } from "@/context/sos-timer-context";
 import { useMutation, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useCachedQuery } from "@/hooks/use-cached-query";
@@ -170,11 +171,13 @@ export default function SosConfirmScreen() {
           params: { alertId, share: sos.share, ...(category ? { category } : {}) },
         });
       })
-      .catch(async () => {
+      .catch(async (err) => {
         settled = true;
         await clearPendingSos();
         setLoading(false);
         setFallback("failed");
+        // e.g. suspended account — the SMS / 999 fallback stays available
+        if (err instanceof ConvexError) Alert.alert("SOS not sent", String(err.data));
       });
 
     // No answer in time (no signal): offer SMS / 999 while Convex keeps retrying in the background

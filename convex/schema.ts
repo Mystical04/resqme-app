@@ -97,6 +97,10 @@ export default defineSchema({
     // Audience. Neither set = public (everyone can see the alert).
     shareWithContacts:     v.optional(v.boolean()),
     shareWithCommunityIds: v.optional(v.array(v.id("communities"))),
+    // Abuse controls. suspectedSpam = too many SOS in a short time; only contacts/communities see it.
+    suspectedSpam: v.optional(v.boolean()),
+    // Set by a responder who closed the case as a false alarm
+    falseAlarm:    v.optional(v.boolean()),
   })
     .index("by_status", ["status"])
     .index("by_victimId", ["victimId"]),

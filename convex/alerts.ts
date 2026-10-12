@@ -1,8 +1,12 @@
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { normalizePhone } from "./phone";
+
+// More SOS than this within the window = suspected spam (still sent, but only to contacts)
+const SPAM_WINDOW_MS = 10 * 60 * 1000;
+const SPAM_LIMIT = 3;
 
 export async function getUserPhone(ctx: QueryCtx, userId: Id<"users">) {
   const profile = await ctx.db
@@ -26,6 +30,7 @@ async function assertOwnsCommunities(
 // Who may see a restricted alert, or null if it is public.
 // - My Contacts: anyone whose profile phone matches one of the victim's emergency contacts.
 // - Communities: only members who accepted the community invite.
+// - Suspected spam: never public; always limited to contacts (plus any chosen communities).
 type Audience = { phones: Set<string>; userIds: Set<Id<"users">> };
 
 export async function getAlertAudience(
@@ -33,11 +38,12 @@ export async function getAlertAudience(
   alert: Doc<"alerts">,
 ): Promise<Audience | null> {
   const communityIds = alert.shareWithCommunityIds ?? [];
-  if (!alert.shareWithContacts && communityIds.length === 0) return null;
+  const shareWithContacts = alert.shareWithContacts || alert.suspectedSpam;
+  if (!shareWithContacts && communityIds.length === 0) return null;
 
   const audience: Audience = { phones: new Set(), userIds: new Set() };
 
-  if (alert.shareWithContacts) {
+  if (shareWithContacts) {
     const contacts = await ctx.db
       .query("emergencyContacts")
       .withIndex("by_userId", (q) => q.eq("userId", alert.victimId))
@@ -157,6 +163,11 @@ export const create = mutation({
       )
       .unique();
     if (!user) throw new Error("User not found.");
+    if (!user.isActive) {
+      throw new ConvexError(
+        "Your account has been suspended for misuse of SOS. Please call 999 or contact the ResQMe admin.",
+      );
+    }
     await assertOwnsCommunities(ctx, user._id, args.shareWithCommunityIds ?? []);
 
     const recent = await ctx.db
@@ -170,6 +181,11 @@ export const create = mutation({
       ? recent.find((a) => a.clientRequestId === args.clientRequestId)
       : undefined;
     if (duplicate) return duplicate._id;
+
+    // Never blocked (a real emergency must always go through), only narrowed to contacts
+    const now = Date.now();
+    const suspectedSpam =
+      recent.filter((a) => a.triggeredAt >= now - SPAM_WINDOW_MS).length >= SPAM_LIMIT;
 
     // Cancel any existing active alert for this user
     for (const a of recent) {
@@ -191,6 +207,7 @@ export const create = mutation({
       clientRequestId:   args.clientRequestId,
       shareWithContacts:     args.shareWithContacts,
       shareWithCommunityIds: args.shareWithCommunityIds,
+      ...(suspectedSpam ? { suspectedSpam: true } : {}),
     });
   },
 });
@@ -423,14 +440,37 @@ export const getAcceptedResponder = query({
 });
 
 // Responder calls this to mark an alert as resolved (case complete).
+// falseAlarm: the responder found no real emergency. Only counted from someone who responded to it.
 export const resolve = mutation({
-  args: { id: v.id("alerts") },
+  args: { id: v.id("alerts"), falseAlarm: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Not authenticated.");
     const alert = await ctx.db.get(args.id);
     if (!alert || alert.status !== "active") return;
-    await ctx.db.patch(args.id, { status: "resolved", resolvedAt: Date.now() });
+
+    let falseAlarm = false;
+    if (args.falseAlarm) {
+      const user = await ctx.db
+        .query("users")
+        .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+        .unique();
+      const response = user
+        ? await ctx.db
+            .query("alertResponses")
+            .withIndex("by_alertId_and_responderId", (q) =>
+              q.eq("alertId", args.id).eq("responderId", user._id),
+            )
+            .unique()
+        : null;
+      falseAlarm = response?.status === "accepted" || response?.status === "arrived";
+    }
+
+    await ctx.db.patch(args.id, {
+      status: "resolved",
+      resolvedAt: Date.now(),
+      ...(falseAlarm ? { falseAlarm: true } : {}),
+    });
   },
 });
 
@@ -751,6 +791,7 @@ export const adminDashboard = query({
           elapsedMs: now - alert.triggeredAt,
           responderStatus,
           responderCount: active.length,
+          suspectedSpam: alert.suspectedSpam ?? false,
         };
       })
     );
@@ -799,6 +840,7 @@ export const adminDashboard = query({
           victimName,
           victimEmail: victim?.email ?? "",
           responderCount: responses.filter((r) => r.status !== "declined").length,
+          falseAlarm: alert.falseAlarm ?? false,
         };
       })
     );

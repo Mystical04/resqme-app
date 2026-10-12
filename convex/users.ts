@@ -313,6 +313,11 @@ export const listAll = query({
           .query("userProfiles")
           .withIndex("by_userId", (q) => q.eq("userId", user._id))
           .unique();
+        const ownAlerts = await ctx.db
+          .query("alerts")
+          .withIndex("by_victimId", (q) => q.eq("victimId", user._id))
+          .order("desc")
+          .take(50);
 
         return {
           _id:          user._id,
@@ -326,6 +331,8 @@ export const listAll = query({
           isResponding: respondingIds.has(user._id),
           address:      profile?.address     ?? null,
           phoneNumber:  profile?.phoneNumber ?? null,
+          falseAlarmCount: ownAlerts.filter((a) => a.falseAlarm).length,
+          spamCount:       ownAlerts.filter((a) => a.suspectedSpam).length,
         };
       })
     );
@@ -338,6 +345,8 @@ export const adminUpdateUser = mutation({
     name:        v.string(),
     email:       v.string(),
     isAdmin:     v.boolean(),
+    // false = suspended: the user can no longer send an SOS
+    isActive:    v.optional(v.boolean()),
     phoneNumber: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -352,8 +361,9 @@ export const adminUpdateUser = mutation({
       .unique();
     if (!caller?.isAdmin) throw new Error("Not authorised.");
 
-    const { userId, phoneNumber, ...userUpdates } = args;
-    await ctx.db.patch(userId, userUpdates);
+    const { userId, phoneNumber, isActive, ...userUpdates } = args;
+    if (isActive === false && userId === caller._id) throw new Error("You cannot suspend yourself.");
+    await ctx.db.patch(userId, { ...userUpdates, ...(isActive !== undefined ? { isActive } : {}) });
 
     if (phoneNumber !== undefined) {
       const profile = await ctx.db

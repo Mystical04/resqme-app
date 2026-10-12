@@ -158,33 +158,33 @@ export default function ResponderArrivedScreen() {
   }
 
   function handleCompleteCase() {
+    // falseAlarm: no real emergency found — counted against the victim's account for admin review
+    const complete = async (falseAlarm: boolean) => {
+      isCompletingRef.current = true;
+      if (alertId) {
+        try { await resolveAlert({ id: alertId, falseAlarm }); } catch { /* ignore */ }
+      }
+      const distanceKm = responderCoords
+        ? haversineKm(
+            responderCoords.latitude,
+            responderCoords.longitude,
+            victimCoords.latitude,
+            victimCoords.longitude,
+          ).toFixed(2)
+        : "0";
+      router.replace({
+        pathname: "/responder-report",
+        params: { alertId: alertId ?? "", distanceKm },
+      } as any);
+    };
+
     Alert.alert(
       "Complete Case",
-      "Mark this emergency as resolved? This will close the SOS for both you and the victim.",
+      "Mark this emergency as resolved? This will close the SOS for both you and the victim.\n\nChoose \"False Alarm\" only if there was no real emergency.",
       [
         { text: "Cancel", style: "cancel" },
-        {
-          text: "Complete",
-          style: "default",
-          onPress: async () => {
-            isCompletingRef.current = true;
-            if (alertId) {
-              try { await resolveAlert({ id: alertId }); } catch { /* ignore */ }
-            }
-            const distanceKm = responderCoords
-              ? haversineKm(
-                  responderCoords.latitude,
-                  responderCoords.longitude,
-                  victimCoords.latitude,
-                  victimCoords.longitude,
-                ).toFixed(2)
-              : "0";
-            router.replace({
-              pathname: "/responder-report",
-              params: { alertId: alertId ?? "", distanceKm },
-            } as any);
-          },
-        },
+        { text: "False Alarm", style: "destructive", onPress: () => complete(true) },
+        { text: "Complete", style: "default", onPress: () => complete(false) },
       ],
     );
   }

@@ -352,7 +352,9 @@ export default function SosBroadcastScreen() {
             <View style={styles.broadcastCenter} pointerEvents="none">
               <ActivityIndicator color={RED} size="large" />
               <Text style={styles.broadcastText}>
-                Broadcasting your SOS. Please wait...
+                {alert?.suspectedSpam
+                  ? "Too many SOS in a short time. This one is only sent to your emergency contacts."
+                  : "Broadcasting your SOS. Please wait..."}
               </Text>
             </View>
           )}
