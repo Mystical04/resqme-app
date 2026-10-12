@@ -8,18 +8,20 @@ import {
 import { internal } from "./_generated/api";
 import { v } from "convex/values";
 
-// Ordered list of RSS sources to try. First one that returns items wins.
-// Prefer feeds that embed images via <media:content> or <enclosure> tags.
+// RSS sources. Items from all of them are merged and the newest kept, so one
+// source going stale or offline doesn't freeze the bulletins.
+// (Checked Oct 2026: the old FMT / Malay Mail health feeds return 404 and the
+// MOH feed returns 403 to automated requests, so they were replaced.)
 const RSS_FEEDS = [
-  // Free Malaysia Today — Health (WordPress, includes media:content images)
-  "https://www.freemalaysiatoday.com/category/health/feed/",
-  // Malay Mail — Health (WordPress, includes media:content images)
-  "https://www.malaymail.com/feed?category=health",
-  // MOH Malaysia official press releases
-  "https://www.moh.gov.my/index.php/component/k2/itemlist/category/95?format=feed&type=rss",
-  // Google News RSS — no images available server-side, text-only fallback
-  "https://news.google.com/rss/search?q=kementerian+kesihatan+malaysia+OR+%22MOH+Malaysia%22+health&hl=en-MY&gl=MY&ceid=MY:en",
+  // Free Malaysia Today — Health (includes media:content images)
+  "https://cms.freemalaysiatoday.com/category/leisure/health/feed/",
+  // CodeBlue — Malaysian health news
+  "https://codeblue.galencentre.org/feed/",
+  // Google News — Malaysian health ministry news from the last 7 days (no images)
+  "https://news.google.com/rss/search?q=(kementerian+kesihatan+OR+%22health+ministry%22+OR+KKM)+malaysia+when:7d&hl=en-MY&gl=MY&ceid=MY:en",
 ];
+
+const MAX_ITEMS_PER_FETCH = 20;
 
 type ParsedItem = {
   guid: string;
@@ -102,21 +104,29 @@ async function tryFetchFeed(url: string, fallbackMs: number): Promise<ParsedItem
 
 async function doFetchAndStore(ctx: ActionCtx): Promise<void> {
   const fetchedAt = Date.now();
-  for (const url of RSS_FEEDS) {
-    try {
-      const items = await tryFetchFeed(url, fetchedAt);
-      if (items.length > 0) {
-        await ctx.runMutation(internal.news.storeNewsItems, {
-          items: items.slice(0, 20),
-          fetchedAt,
-        });
-        return;
-      }
-    } catch (err) {
-      console.error(`[news] fetch error for ${url}:`, err);
-    }
+  const results = await Promise.all(
+    RSS_FEEDS.map((url) =>
+      tryFetchFeed(url, fetchedAt).catch((err) => {
+        console.error(`[news] fetch error for ${url}:`, err);
+        return [] as ParsedItem[];
+      }),
+    ),
+  );
+
+  // Merge all sources, drop duplicates, newest first (feeds such as Google News
+  // are ordered by relevance, which kept returning the same old articles)
+  const seen = new Set<string>();
+  const items = results
+    .flat()
+    .filter((item) => !seen.has(item.guid) && seen.add(item.guid))
+    .sort((a, b) => b.pubDateMs - a.pubDateMs)
+    .slice(0, MAX_ITEMS_PER_FETCH);
+
+  if (items.length === 0) {
+    console.error("[news] all RSS sources returned 0 items");
+    return;
   }
-  console.error("[news] all RSS sources returned 0 items");
+  await ctx.runMutation(internal.news.storeNewsItems, { items, fetchedAt });
 }
 
 export const storeNewsItems = internalMutation({
