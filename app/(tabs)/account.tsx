@@ -640,7 +640,11 @@ export default function AccountScreen() {
             description="Turn off to stop receiving help broadcasts"
             toggle={{
               value: convexUser?.isAvailable ?? false,
-              onChange: (v) => setAvailability({ isAvailable: v }),
+              onChange: (v) => {
+                setAvailability({ isAvailable: v }).catch(() =>
+                  Alert.alert("Could not update duty", "Please check your connection and try again."),
+                );
+              },
             }}
           />
           <SettingsRow

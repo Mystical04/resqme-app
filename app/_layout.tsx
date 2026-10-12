@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter, useSegments } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter, useSegments, type ErrorBoundaryProps } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
@@ -17,9 +17,9 @@ import { FallDetectionProvider } from '@/context/fall-detection-context';
 import { FallDetectionAlert } from '@/components/fall-detection-alert';
 import { OfflineBanner } from '@/components/offline-banner';
 import type { Id } from '@/convex/_generated/dataModel';
-import { clearOfflineData, clearPendingSos, EMERGENCY_NUMBER, loadPendingSos, OUTBOX_MAX_AGE_MS } from '@/utils/sos';
+import { callEmergency, clearOfflineData, clearPendingSos, EMERGENCY_NUMBER, loadPendingSos, OUTBOX_MAX_AGE_MS } from '@/utils/sos';
 import * as Notifications from 'expo-notifications';
-import { ActivityIndicator, Alert, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -221,6 +221,42 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
  *     ConvexProviderWithClerk — attaches the Clerk JWT to every Convex request
  *       InitialLayout         — calls useAuth + useMutation safely inside both
  */
+/**
+ * Shown instead of Expo Router's default error screen when any screen crashes,
+ * so users never see technical error details. Keeps the emergency number one tap away.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  // Details stay in the developer console only
+  useEffect(() => {
+    console.error('[ErrorBoundary]', error);
+  }, [error]);
+
+  return (
+    <View style={errorStyles.container}>
+      <Text style={errorStyles.title}>Something went wrong</Text>
+      <Text style={errorStyles.body}>
+        Please try again. If this is an emergency, call {EMERGENCY_NUMBER} now.
+      </Text>
+      <TouchableOpacity style={errorStyles.primary} onPress={retry} activeOpacity={0.85}>
+        <Text style={errorStyles.primaryText}>Try again</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={errorStyles.secondary} onPress={callEmergency} activeOpacity={0.85}>
+        <Text style={errorStyles.secondaryText}>Call {EMERGENCY_NUMBER}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+const errorStyles = StyleSheet.create({
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 12, backgroundColor: '#FFFFFF' },
+  title: { fontSize: 22, fontWeight: '700', color: '#070707' },
+  body: { fontSize: 15, color: '#555555', textAlign: 'center', lineHeight: 21, marginBottom: 8 },
+  primary: { alignSelf: 'stretch', backgroundColor: '#DE2B2B', borderRadius: 48, height: 52, alignItems: 'center', justifyContent: 'center' },
+  primaryText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  secondary: { alignSelf: 'stretch', borderWidth: 1.5, borderColor: '#DE2B2B', borderRadius: 48, height: 52, alignItems: 'center', justifyContent: 'center' },
+  secondaryText: { color: '#DE2B2B', fontSize: 16, fontWeight: '700' },
+});
+
 export default function RootLayout() {
   // null = still reading; true/false = resolved.
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean | null>(null);

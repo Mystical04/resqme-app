@@ -19,6 +19,8 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { userMessage } from "@/utils/errors";
+
 const RED = "#DE2B2B";
 const CREAM = "#FFEDED";
 const DARK = "#070707";
@@ -129,6 +131,8 @@ export default function ContactsScreen() {
         phoneNumber:    phone,
         phoneContactId: contact.id,
       });
+    } catch (err) {
+      Alert.alert("Could not add contact", userMessage(err, "Please check your connection and try again."));
     } finally {
       setSavingId(null);
     }
@@ -140,7 +144,14 @@ export default function ContactsScreen() {
       `Remove ${name} from your emergency contacts?`,
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Remove", style: "destructive", onPress: () => removeContact({ id: docId }) },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: () =>
+            removeContact({ id: docId }).catch((err) =>
+              Alert.alert("Could not remove contact", userMessage(err, "Please try again.")),
+            ),
+        },
       ]
     );
   }
@@ -177,6 +188,8 @@ export default function ContactsScreen() {
         await renameCommunity({ id: editingId, name, emoji: communityEmoji });
       }
       closeCommunityModal();
+    } catch (err) {
+      Alert.alert("Could not save group", userMessage(err, "Please check your connection and try again."));
     } finally {
       setSavingCommunity(false);
     }
@@ -199,7 +212,14 @@ export default function ContactsScreen() {
         onPress: () =>
           Alert.alert("Delete Group", `Delete "${name}"? This cannot be undone.`, [
             { text: "Cancel", style: "cancel" },
-            { text: "Delete", style: "destructive", onPress: () => removeCommunity({ id }) },
+            {
+              text: "Delete",
+              style: "destructive",
+              onPress: () =>
+                removeCommunity({ id }).catch((err) =>
+                  Alert.alert("Could not delete group", userMessage(err, "Please try again.")),
+                ),
+            },
           ]),
       },
       { text: "Cancel", style: "cancel" },
@@ -213,7 +233,7 @@ export default function ContactsScreen() {
       await setMembers({ id: membersModalId, memberIds: Array.from(pendingMembers) });
       setMembersModalId(null);
     } catch (err) {
-      Alert.alert("Could not save members", err instanceof Error ? err.message : "Please try again.");
+      Alert.alert("Could not save members", userMessage(err, "Please try again."));
     } finally {
       setSavingCommunity(false);
     }

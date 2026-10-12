@@ -1,5 +1,5 @@
 import { internalMutation, mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { normalizePhone } from "./phone";
@@ -142,7 +142,7 @@ export const setMembers = mutation({
       if (other._id === args.id) continue;
       for (const mid of args.memberIds) {
         if (other.memberIds.includes(mid)) {
-          throw new Error(`A contact is already in group "${other.name}".`);
+          throw new ConvexError(`A contact is already in the group "${other.name}". Remove them there first.`);
         }
       }
     }
@@ -156,7 +156,7 @@ export const setMembers = mutation({
       const contact = await ctx.db.get(mid);
       if (!contact || contact.userId !== user._id) throw new Error("Not authorized.");
       if (!(await inviteContact(ctx, args.id, contact))) {
-        throw new Error(`${contact.name} is not on ResQMe yet.`);
+        throw new ConvexError(`${contact.name} is not on ResQMe yet, so they can't be added to a group.`);
       }
     }
 
@@ -213,7 +213,14 @@ export const listMyInvites = query({
 export const getMembers = query({
   args: { communityId: v.id("communities") },
   handler: async (ctx, args) => {
-    const user = await getAuthedUser(ctx);
+    // Return null (not throw) when signed out: a throwing query would crash the screen
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .unique();
+    if (!user) return null;
     const community = await ctx.db.get(args.communityId);
     if (!community) return null;
 

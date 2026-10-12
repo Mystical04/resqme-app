@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import ambulance from "@/assets/images/Ambulances.png";
+import { authMessage } from "@/utils/errors";
 
 // Clerk sends a 6-digit OTP code.
 const CODE_LENGTH = 6;
@@ -71,7 +72,7 @@ export default function AuthenticationPage() {
       setError("");
       inputs.current[0]?.focus();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to resend code.");
+      setError(authMessage(err, "Failed to resend code. Please try again."));
     }
   };
 
@@ -107,9 +108,7 @@ export default function AuthenticationPage() {
         setError("Verification incomplete. Please try again.");
       }
     } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : "Invalid code. Please try again.",
-      );
+      setError(authMessage(err, "Invalid code. Please try again."));
     } finally {
       setLoading(false);
     }

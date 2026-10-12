@@ -637,8 +637,8 @@ export const respond = mutation({
     if (!user) throw new Error("User not found.");
 
     const alert = await ctx.db.get(args.alertId);
-    if (!alert || alert.status !== "active") throw new Error("Alert not active.");
-    if (alert.victimId === user._id) throw new Error("Cannot respond to your own alert.");
+    if (!alert || alert.status !== "active") throw new ConvexError("This emergency has already ended.");
+    if (alert.victimId === user._id) throw new ConvexError("You can't respond to your own SOS.");
 
     const existing = await ctx.db
       .query("alertResponses")

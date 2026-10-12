@@ -190,13 +190,21 @@ export default function EmergencyHistoryScreen() {
 
   const loading = tab === "victim" ? victimHistory === undefined : responderHistory === undefined;
 
-  function confirmDelete(onConfirm: () => void) {
+  function confirmDelete(onConfirm: () => Promise<unknown>) {
     Alert.alert(
       "Delete Record",
       "Remove this emergency record from your history?",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive", onPress: onConfirm },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => {
+            Promise.resolve(onConfirm()).catch(() =>
+              Alert.alert("Could not delete record", "Please check your connection and try again."),
+            );
+          },
+        },
       ]
     );
   }

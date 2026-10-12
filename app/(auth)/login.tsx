@@ -20,6 +20,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { authMessage } from "@/utils/errors";
+
 import ambulance    from "@/assets/images/Ambulances.png";
 import emailIcon    from "@/assets/images/email1.png";
 import lockIcon     from "@/assets/images/Lock1.png";
@@ -172,7 +174,7 @@ export default function LoginPage() {
       // Clerk throws ClerkAPIResponseError with an errors[] array
       const clerkErrors = (err as any)?.errors as Array<{ code: string; message: string }> | undefined;
       if (clerkErrors?.length) {
-        const { code, message } = clerkErrors[0];
+        const { code } = clerkErrors[0];
         if (code === "form_password_incorrect") {
           setEmailError("Wrong password. Please try again.");
         } else if (code === "form_identifier_not_found") {
@@ -180,7 +182,7 @@ export default function LoginPage() {
         } else if (code.includes("verif")) {
           setEmailError("Please verify your email before logging in.");
         } else {
-          setEmailError(message ?? "Login failed. Please try again.");
+          setEmailError(authMessage(err, "Login failed. Please try again."));
         }
       } else {
         const msg = err instanceof Error ? err.message.toLowerCase() : "";

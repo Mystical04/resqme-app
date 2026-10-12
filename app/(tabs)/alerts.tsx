@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { userMessage } from "@/utils/errors";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useRouter } from "expo-router";
 
@@ -89,8 +90,8 @@ function AlertCard({ item }: { item: ActiveAlert }) {
           victimLng:  item.longitude.toString(),
         },
       });
-    } catch {
-      Alert.alert("Error", "Could not respond. Please try again.");
+    } catch (err) {
+      Alert.alert("Could not respond", userMessage(err, "Please check your connection and try again."));
     } finally {
       setResponding(false);
     }
