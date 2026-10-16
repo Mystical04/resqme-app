@@ -2,6 +2,7 @@ import { useFallDetection } from "@/context/fall-detection-context";
 import { useFallTimer } from "@/context/fall-timer-context";
 import { useSosTimer, type TimerOption } from "@/context/sos-timer-context";
 import { api } from "@/convex/_generated/api";
+import { useProfileCompletion } from "@/hooks/use-profile-completion";
 import { useAuth, useUser } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -35,6 +36,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 const RED = "#DE2B2B";
 const CREAM = "#FFEDED";
 const DARK = "#070707";
+const GREEN = "#2BB56F";
 
 const GENDERS = ["Male", "Female"];
 
@@ -335,6 +337,7 @@ export default function AccountScreen() {
   const convexUser = useQuery(api.users.getCurrentUser);
   const userProfile = useQuery(api.users.getProfile);
   const isLoading = convexUser === undefined || userProfile === undefined;
+  const completion = useProfileCompletion();
   const updateProfile = useMutation(api.users.updateProfile);
   const setAvailability = useMutation(api.users.setAvailability);
   const { sosTimer, setSosTimer } = useSosTimer();
@@ -581,6 +584,49 @@ export default function AccountScreen() {
             </TouchableOpacity>
           </View>
         </View>
+
+        {/* Profile completion — SOS is locked until every account detail is filled */}
+        {completion && (
+          <TouchableOpacity
+            style={styles.completionCard}
+            onPress={openEditInfo}
+            disabled={isLoading || completion.missing.length === 0}
+            activeOpacity={0.8}
+          >
+            <View style={styles.completionHeader}>
+              <Ionicons
+                name={completion.missing.length ? "lock-closed" : "shield-checkmark"}
+                size={16}
+                color={completion.missing.length ? RED : GREEN}
+              />
+              <Text style={styles.completionTitle}>
+                {completion.missing.length ? "Complete your profile" : "Profile complete"}
+              </Text>
+              <Text style={styles.completionCount}>
+                {Math.round((completion.done / completion.total) * 100)}%
+              </Text>
+            </View>
+            <View style={styles.completionTrack}>
+              <View
+                style={[
+                  styles.completionFill,
+                  {
+                    width: `${(completion.done / completion.total) * 100}%`,
+                    backgroundColor: completion.missing.length ? RED : GREEN,
+                  },
+                ]}
+              />
+            </View>
+            <Text style={styles.completionText}>
+              {completion.missing.length
+                ? `SOS is locked until responders have your details. Missing: ${completion.missing.join(", ")}.`
+                : "Responders will get your details in an emergency. SOS is ready."}
+            </Text>
+            {completion.missing.length > 0 && (
+              <Text style={styles.editInfoText}>Complete now ›</Text>
+            )}
+          </TouchableOpacity>
+        )}
 
         {/* Account */}
         <SectionLabel title="Account" />
@@ -1276,6 +1322,26 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   editInfoText: { fontSize: 13, color: RED, fontWeight: "600" },
+
+  /* Profile completion */
+  completionCard: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 12,
+    gap: 8,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  completionHeader: { flexDirection: "row", alignItems: "center", gap: 6 },
+  completionTitle: { flex: 1, fontSize: 15, fontWeight: "700", color: DARK },
+  completionCount: { fontSize: 13, fontWeight: "700", color: "#555" },
+  completionTrack: { height: 8, borderRadius: 4, backgroundColor: CREAM, overflow: "hidden" },
+  completionFill: { height: 8, borderRadius: 4 },
+  completionText: { fontSize: 13, color: "#555", lineHeight: 18 },
 
   /* Section label */
   sectionLabel: {

@@ -1,11 +1,14 @@
+import { Ionicons } from "@expo/vector-icons";
 import type { BottomTabBarProps } from "expo-router/tabs";
 import { useQuery } from "convex/react";
 import { useRouter } from "expo-router";
 import React from "react";
-import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/convex/_generated/api";
+import { useProfileCompletion } from "@/hooks/use-profile-completion";
+import { EMERGENCY_NUMBER, callEmergency } from "@/utils/sos";
 
 import eclispe1 from "@/assets/images/eclispe1.png";
 import firstAidNavIcon from "@/assets/images/first_aid_navbar_icon.png";
@@ -32,6 +35,26 @@ export function BottomNavBar({ state, navigation }: BottomTabBarProps) {
   // Pending community invitations, shown as a count on the Emergency Contact tab
   const invites = useQuery(api.communities.listMyInvites);
   const pendingInvites = (invites ?? []).filter((i) => i.status === "pending").length;
+
+  // SOS stays locked until the profile is complete (unknown = not locked, never block on loading)
+  const completion = useProfileCompletion();
+  const sosLocked = !!completion && completion.missing.length > 0;
+
+  function handleSos() {
+    if (!completion || !sosLocked) {
+      router.push("/sos-confirm");
+      return;
+    }
+    Alert.alert(
+      "Complete your profile to use SOS",
+      `Responders need your details to help you. Still missing: ${completion.missing.join(", ")}.\n\nIn an emergency, call ${EMERGENCY_NUMBER} now.`,
+      [
+        { text: `Call ${EMERGENCY_NUMBER}`, onPress: callEmergency },
+        { text: "Not now", style: "cancel" },
+        { text: "Complete profile", onPress: () => router.push("/(tabs)/account") },
+      ],
+    );
+  }
 
   return (
     <View>
@@ -78,10 +101,15 @@ export function BottomNavBar({ state, navigation }: BottomTabBarProps) {
       <View pointerEvents="box-none" style={styles.sosFab}>
         <TouchableOpacity
           style={styles.sosCircle}
-          onPress={() => router.push("/sos-confirm")}
+          onPress={handleSos}
           activeOpacity={0.85}
         >
           <Image source={sosButtonIcon} style={styles.sosIcon} resizeMode="contain" />
+          {sosLocked && (
+            <View style={styles.sosLock}>
+              <Ionicons name="lock-closed" size={14} color="#fff" />
+            </View>
+          )}
         </TouchableOpacity>
       </View>
     </View>
@@ -161,4 +189,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   sosIcon: { width: 90, height: 90 },
+  sosLock: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: "#070707",
+    borderWidth: 2,
+    borderColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

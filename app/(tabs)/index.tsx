@@ -21,6 +21,7 @@ import { api } from "@/convex/_generated/api";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { useFallDetection } from "@/context/fall-detection-context";
 import { useCachedQuery } from "@/hooks/use-cached-query";
+import { useProfileCompletion } from "@/hooks/use-profile-completion";
 
 import emergencyIcon from "@/assets/images/emergency_icon.png";
 import emergencyPersonIcon from "@/assets/images/emergency_person_icon.png";
@@ -160,7 +161,7 @@ export default function HomeScreen() {
   );
 
   // Safety readiness — ordered by importance; the first missing item is suggested next
-  const profile = useQuery(api.users.getProfile);
+  const profileCompletion = useProfileCompletion();
   const medical = useCachedQuery("medicalProfile", api.medicalProfile.getMedicalProfile);
   const contacts = useCachedQuery("emergencyContacts", api.emergencyContacts.list);
   const { isFallDetectionEnabled, setIsFallDetectionEnabled } = useFallDetection();
@@ -171,8 +172,8 @@ export default function HomeScreen() {
       onPress: () => router.push("/(tabs)/contacts"),
     },
     {
-      done: !!profile?.phoneNumber,
-      label: "Add your phone number",
+      done: profileCompletion?.missing.length === 0,
+      label: "Complete your profile to unlock SOS",
       onPress: () => router.push("/(tabs)/account"),
     },
     {

@@ -16,6 +16,7 @@ import type * as locations from "../locations.js";
 import type * as medicalProfile from "../medicalProfile.js";
 import type * as news from "../news.js";
 import type * as phone from "../phone.js";
+import type * as profileCompletion from "../profileCompletion.js";
 import type * as users from "../users.js";
 
 import type {
@@ -33,6 +34,7 @@ declare const fullApi: ApiFromModules<{
   medicalProfile: typeof medicalProfile;
   news: typeof news;
   phone: typeof phone;
+  profileCompletion: typeof profileCompletion;
   users: typeof users;
 }>;
 

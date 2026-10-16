@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { LocationObject } from "expo-location";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useSosTimer } from "@/context/sos-timer-context";
@@ -92,6 +92,8 @@ const FALLBACK_TEXT: Record<Fallback, { title: string; body: string }> = {
 
 export default function SosConfirmScreen() {
   const router    = useRouter();
+  // Opened by fall detection — sent even if the profile is incomplete (user may be unconscious)
+  const { source } = useLocalSearchParams<{ source?: string }>();
   const insets    = useSafeAreaInsets();
   const { sosTimer } = useSosTimer();
   const [count, setCount] = useState<number>(sosTimer);
@@ -143,7 +145,7 @@ export default function SosConfirmScreen() {
     // Saved on the phone first (offline outbox); the same clientRequestId makes retries safe
     const sos: PendingSos = {
       args: {
-        type:      "manual",
+        type:      source === "fall" ? "fall_detected" : "manual",
         category,
         latitude:  pos.coords.latitude,
         longitude: pos.coords.longitude,

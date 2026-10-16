@@ -189,7 +189,7 @@ export function FallDetectionProvider({
       clearNotification();
       setIsAlertVisible(false);
       if (navigateToSos) {
-        router.push("/sos-confirm");
+        router.push({ pathname: "/sos-confirm", params: { source: "fall" } });
       }
     },
     [router]
@@ -234,7 +234,7 @@ export function FallDetectionProvider({
           clearCountdown();
           clearNotification();
           setIsAlertVisible(false);
-          router.push("/sos-confirm");
+          router.push({ pathname: "/sos-confirm", params: { source: "fall" } });
         }
       }, 1000);
     },

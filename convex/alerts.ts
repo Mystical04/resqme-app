@@ -3,6 +3,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { normalizePhone } from "./phone";
+import { missingProfileFields } from "./profileCompletion";
 
 // More SOS than this within the window = suspected spam (still sent, but only to contacts)
 const SPAM_WINDOW_MS = 10 * 60 * 1000;
@@ -181,6 +182,19 @@ export const create = mutation({
       ? recent.find((a) => a.clientRequestId === args.clientRequestId)
       : undefined;
     if (duplicate) return duplicate._id;
+
+    // Responders must get the victim's details. Fall detection is exempt: the user may be unconscious.
+    if (args.type === "manual") {
+      const profile = await ctx.db
+        .query("userProfiles")
+        .withIndex("by_userId", (q) => q.eq("userId", user._id))
+        .unique();
+      if (missingProfileFields(user, profile).length > 0) {
+        throw new ConvexError(
+          "Please complete your profile in Account before using SOS. In an emergency, call 999.",
+        );
+      }
+    }
 
     // Never blocked (a real emergency must always go through), only narrowed to contacts
     const now = Date.now();
