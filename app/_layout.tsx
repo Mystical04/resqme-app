@@ -179,6 +179,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
         <Stack.Screen name="(auth)/reset-password"      options={{ headerShown: false }} />
         <Stack.Screen name="(auth)/verify-email"        options={{ headerShown: false }} />
         <Stack.Screen name="(auth)/verify-reset"        options={{ headerShown: false }} />
+        <Stack.Screen name="(auth)/emergency"           options={{ presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="modal"                      options={{ presentation: 'modal', title: 'Modal' }} />
         <Stack.Screen name="sos-confirm"               options={{ presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="sos-broadcast"             options={{ presentation: 'fullScreenModal', headerShown: false }} />

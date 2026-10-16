@@ -508,7 +508,7 @@ export default function LoginPage() {
                     borderWidth: 1,
                     paddingVertical: 12,
                   }}
-                  onPress={() => alert("Fast SOS pressed!")}
+                  onPress={() => router.push("/emergency")}
                 >
                   <Text style={{ color: "#000000", fontSize: 15, fontWeight: "bold" }}>{"Fast SOS"}</Text>
                 </TouchableOpacity>

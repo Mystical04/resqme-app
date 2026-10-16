@@ -2,7 +2,9 @@ import { useFallDetection } from "@/context/fall-detection-context";
 import { useFallTimer } from "@/context/fall-timer-context";
 import { useSosTimer, type TimerOption } from "@/context/sos-timer-context";
 import { api } from "@/convex/_generated/api";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useProfileCompletion } from "@/hooks/use-profile-completion";
+import { disableFastSos, enableFastSos, isFastSosEnabled } from "@/utils/fast-sos-contacts";
 import { useAuth, useUser } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -348,8 +350,45 @@ export default function AccountScreen() {
     isFallDetectionEnabled,
     setIsFallDetectionEnabled,
   } = useFallDetection();
-  const { signOut } = useAuth();
+  const { signOut, userId } = useAuth();
   const { user } = useUser();
+
+  // Fast SOS contacts: emergency numbers kept on this phone for the login page's Fast SOS
+  const emergencyContacts = useCachedQuery("emergencyContacts", api.emergencyContacts.list);
+  const [fastSos, setFastSos] = useState(false);
+  useEffect(() => {
+    if (userId) isFastSosEnabled(userId).then(setFastSos);
+  }, [userId]);
+
+  function toggleFastSos(value: boolean) {
+    if (!userId) return;
+    if (!value) {
+      disableFastSos().then(() => setFastSos(false));
+      return;
+    }
+    const numbers = (emergencyContacts ?? []).map((c) => c.phoneNumber);
+    if (numbers.length === 0) {
+      Alert.alert("No emergency contacts", "Add emergency contacts first, then turn this on.");
+      return;
+    }
+    Alert.alert(
+      "Allow Fast SOS to text your contacts?",
+      "Your emergency contacts' phone numbers will be kept encrypted on this phone, even after you sign out, " +
+        "so Fast SOS on the login page can text them your location.\n\n" +
+        "Only the numbers are kept, and anyone holding your phone could see them in the SMS screen. " +
+        "They are removed when you turn this off or another account signs in on this phone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Turn on",
+          onPress: () =>
+            enableFastSos(userId, numbers)
+              .then(() => setFastSos(true))
+              .catch(() => Alert.alert("Could not turn on", "Please try again.")),
+        },
+      ],
+    );
+  }
   const router = useRouter();
 
   async function handleLogOut() {
@@ -702,6 +741,13 @@ export default function AccountScreen() {
               value: isFallDetectionEnabled,
               onChange: setIsFallDetectionEnabled,
             }}
+          />
+          <SettingsRow
+            icon="chatbubble-ellipses-outline"
+            iconBg="#2BB56F"
+            label="Fast SOS Contacts"
+            description="Let Fast SOS on the login page text your emergency contacts"
+            toggle={{ value: fastSos, onChange: toggleFastSos }}
           />
           <SettingsRow
             icon="timer-outline"
