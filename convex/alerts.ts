@@ -1,3 +1,4 @@
+import { internal } from "./_generated/api";
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
@@ -205,10 +206,11 @@ export const create = mutation({
     for (const a of recent) {
       if (a.status === "active") {
         await ctx.db.patch(a._id, { status: "cancelled", cancelledAt: Date.now() });
+        await ctx.scheduler.runAfter(0, internal.contactAlerts.syncStatus, { alertId: a._id });
       }
     }
 
-    return await ctx.db.insert("alerts", {
+    const alertId = await ctx.db.insert("alerts", {
       victimId:    user._id,
       type:        args.type,
       category:    args.category,
@@ -223,6 +225,9 @@ export const create = mutation({
       shareWithCommunityIds: args.shareWithCommunityIds,
       ...(suspectedSpam ? { suspectedSpam: true } : {}),
     });
+    // Emergency contacts on ResQMe are told wherever they are (scheduled: never delays the SOS)
+    await ctx.scheduler.runAfter(0, internal.contactAlerts.fanOut, { alertId });
+    return alertId;
   },
 });
 
@@ -325,6 +330,7 @@ export const cancel = mutation({
     if (alert.status !== "active") return;
 
     await ctx.db.patch(args.id, { status: "cancelled", cancelledAt: Date.now() });
+    await ctx.scheduler.runAfter(0, internal.contactAlerts.syncStatus, { alertId: args.id });
   },
 });
 
@@ -416,6 +422,7 @@ export const cancelResponse = mutation({
       .unique();
     if (response) {
       await ctx.db.patch(response._id, { status: "declined" });
+      await ctx.scheduler.runAfter(0, internal.contactAlerts.syncStatus, { alertId: args.alertId });
     }
   },
 });
@@ -485,6 +492,7 @@ export const resolve = mutation({
       resolvedAt: Date.now(),
       ...(falseAlarm ? { falseAlarm: true } : {}),
     });
+    await ctx.scheduler.runAfter(0, internal.contactAlerts.syncStatus, { alertId: args.id });
   },
 });
 
@@ -511,6 +519,7 @@ export const markArrived = mutation({
 
     if (response && response.status === "accepted") {
       await ctx.db.patch(response._id, { status: "arrived", arrivedAt: Date.now() });
+      await ctx.scheduler.runAfter(0, internal.contactAlerts.syncStatus, { alertId: args.alertId });
     }
   },
 });
@@ -671,6 +680,7 @@ export const respond = mutation({
         respondedAt: Date.now(),
       });
     }
+    await ctx.scheduler.runAfter(0, internal.contactAlerts.syncStatus, { alertId: args.alertId });
 
     // Upsert responder location so victim's getNearby picks them up immediately
     const existingLoc = await ctx.db

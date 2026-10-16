@@ -271,6 +271,21 @@ export const updatePushToken = mutation({
   },
 });
 
+/**
+ * Called on sign-out so a shared or handed-over phone stops receiving this account's
+ * notifications. No auth needed (the session is already gone); the token itself is the secret.
+ */
+export const removePushToken = mutation({
+  args: { pushToken: v.string() },
+  handler: async (ctx, args) => {
+    const devices = await ctx.db
+      .query("userDevices")
+      .withIndex("by_pushToken", (q) => q.eq("pushToken", args.pushToken))
+      .take(5);
+    for (const d of devices) await ctx.db.delete(d._id);
+  },
+});
+
 export const listAll = query({
   args: {},
   handler: async (ctx) => {

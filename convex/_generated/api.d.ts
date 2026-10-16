@@ -10,6 +10,8 @@
 
 import type * as alerts from "../alerts.js";
 import type * as communities from "../communities.js";
+import type * as contactAlertText from "../contactAlertText.js";
+import type * as contactAlerts from "../contactAlerts.js";
 import type * as crons from "../crons.js";
 import type * as emergencyContacts from "../emergencyContacts.js";
 import type * as locations from "../locations.js";
@@ -28,6 +30,8 @@ import type {
 declare const fullApi: ApiFromModules<{
   alerts: typeof alerts;
   communities: typeof communities;
+  contactAlertText: typeof contactAlertText;
+  contactAlerts: typeof contactAlerts;
   crons: typeof crons;
   emergencyContacts: typeof emergencyContacts;
   locations: typeof locations;

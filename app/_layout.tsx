@@ -19,6 +19,8 @@ import { OfflineBanner } from '@/components/offline-banner';
 import type { Id } from '@/convex/_generated/dataModel';
 import { callEmergency, clearOfflineData, clearPendingSos, EMERGENCY_NUMBER, loadPendingSos, OUTBOX_MAX_AGE_MS } from '@/utils/sos';
 import * as Notifications from 'expo-notifications';
+import { ContactAlertNotifier } from '@/components/contact-alert-notifier';
+import { registerForPush, unregisterPush } from '@/utils/push';
 import { ActivityIndicator, Alert, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 Notifications.setNotificationHandler({
@@ -71,6 +73,13 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
     upsertUser({ phoneNumber: signUpPhone }).catch(console.error);
   }, [isConvexAuthenticated, signUpPhone]);
 
+  // Push token for contact alerts (when a contact who saved you sends an SOS)
+  const updatePushToken = useMutation(api.users.updatePushToken);
+  const removePushToken = useMutation(api.users.removePushToken);
+  useEffect(() => {
+    if (isConvexAuthenticated) registerForPush(updatePushToken);
+  }, [isConvexAuthenticated, updatePushToken]);
+
   // Offline outbox: an SOS saved without signal that never reached the server
   // (e.g. the app was closed). Ask once per launch whether to send it now.
   const createAlert = useMutation(api.alerts.create);
@@ -112,8 +121,11 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
 
   // Contacts / Medical ID copies and any unsent SOS stay on the phone only while signed in
   useEffect(() => {
-    if (isLoaded && !isSignedIn) clearOfflineData();
-  }, [isLoaded, isSignedIn]);
+    if (isLoaded && !isSignedIn) {
+      clearOfflineData();
+      unregisterPush(removePushToken);
+    }
+  }, [isLoaded, isSignedIn, removePushToken]);
 
   // Route once Clerk, the onboarding flag, and the remember-me flag have resolved.
   useEffect(() => {
@@ -198,6 +210,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
         </View>
       )}
       <FallDetectionAlert />
+      {isConvexAuthenticated && <ContactAlertNotifier />}
       <OfflineBanner />
       <StatusBar style="auto" />
     </ThemeProvider>
@@ -293,6 +306,12 @@ export default function RootLayout() {
     if (Platform.OS === 'android') {
       Notifications.setNotificationChannelAsync('fall_detection', {
         name: 'Fall Detection',
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 250, 250, 250],
+        lightColor: '#DE2B2B',
+      });
+      Notifications.setNotificationChannelAsync('contact_alerts', {
+        name: 'Contact SOS Alerts',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
         lightColor: '#DE2B2B',

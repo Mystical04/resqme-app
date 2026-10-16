@@ -20,6 +20,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { useFallDetection } from "@/context/fall-detection-context";
+import { ContactAlertCards } from "@/components/contact-alert-cards";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useProfileCompletion } from "@/hooks/use-profile-completion";
 
@@ -297,6 +298,9 @@ export default function HomeScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
+          {/* ── SOS from people who saved you as a contact (any distance) ── */}
+          <ContactAlertCards />
+
           {/* ── Active Alerts Banner ── */}
           <View style={styles.alertsBannerCard}>
             {activeAlerts === undefined ? (

@@ -10,4 +10,11 @@ crons.interval(
   {}
 );
 
+crons.daily(
+  "delete old contact alerts",
+  { hourUTC: 19, minuteUTC: 0 }, // 3 AM Malaysia time
+  internal.contactAlerts.cleanup,
+  {}
+);
+
 export default crons;

@@ -177,6 +177,31 @@ export default defineSchema({
   }).index("by_userId", ["userId"]),
 
   /**
+   * "Your contact needs help" notices — one row per (SOS, ResQMe user who is one of the
+   * victim's emergency contacts). Written once per SOS (fan-out on write) so each
+   * recipient's live query reads only their own few rows. Status is copied here and
+   * patched only when it changes, so location heartbeats never wake these subscriptions.
+   */
+  contactAlerts: defineTable({
+    recipientId: v.id("users"),
+    alertId:     v.id("alerts"),
+    victimName:  v.string(),
+    type:        v.union(v.literal("manual"), v.literal("fall_detected")),
+    category:    v.optional(v.string()),
+    status: v.union(
+      v.literal("active"),
+      v.literal("responder_on_way"),
+      v.literal("responder_arrived"),
+      v.literal("resolved"),
+      v.literal("cancelled"),
+    ),
+    updatedAt: v.number(),
+  })
+    .index("by_recipientId_and_updatedAt", ["recipientId", "updatedAt"])
+    .index("by_alertId", ["alertId"])
+    .index("by_updatedAt", ["updatedAt"]),
+
+  /**
    * Private contact groups created by a user.
    * Only the creator can see them — memberIds references their own emergencyContacts.
    */
