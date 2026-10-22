@@ -954,32 +954,16 @@ export default function AccountScreen() {
                     mode="date"
                     display={Platform.OS === "ios" ? "inline" : "default"}
                     themeVariant="light"
-                    onChange={(event, date) => {
-                      if (Platform.OS === "android") {
-                        if (event.type === "set" && date) {
-                          setDraftDOB(date);
-                          const y = date.getFullYear();
-                          const mo = String(date.getMonth() + 1).padStart(
-                            2,
-                            "0",
-                          );
-                          const d = String(date.getDate()).padStart(2, "0");
-                          setDraftDOBStr(`${y}-${mo}-${d}`);
-                        }
-                        setPickerField(null);
-                      } else {
-                        if (date) {
-                          setDraftDOB(date);
-                          const y = date.getFullYear();
-                          const mo = String(date.getMonth() + 1).padStart(
-                            2,
-                            "0",
-                          );
-                          const d = String(date.getDate()).padStart(2, "0");
-                          setDraftDOBStr(`${y}-${mo}-${d}`);
-                        }
-                      }
+                    onValueChange={(_event, date) => {
+                      setDraftDOB(date);
+                      const y = date.getFullYear();
+                      const mo = String(date.getMonth() + 1).padStart(2, "0");
+                      const d = String(date.getDate()).padStart(2, "0");
+                      setDraftDOBStr(`${y}-${mo}-${d}`);
+                      // Android shows a dialog that closes once a date is picked
+                      if (Platform.OS === "android") setPickerField(null);
                     }}
+                    onDismiss={() => setPickerField(null)}
                     maximumDate={new Date()}
                     style={
                       Platform.OS === "ios" ? { width: "100%" } : undefined
