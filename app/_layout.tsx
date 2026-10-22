@@ -18,12 +18,12 @@ import { FallDetectionAlert } from '@/components/fall-detection-alert';
 import { OfflineBanner } from '@/components/offline-banner';
 import type { Id } from '@/convex/_generated/dataModel';
 import { callEmergency, clearOfflineData, clearPendingSos, EMERGENCY_NUMBER, loadPendingSos, OUTBOX_MAX_AGE_MS } from '@/utils/sos';
-import * as Notifications from 'expo-notifications';
+import { Notifications } from '@/utils/notifications';
 import { ContactAlertNotifier } from '@/components/contact-alert-notifier';
 import { registerForPush, unregisterPush } from '@/utils/push';
 import { ActivityIndicator, Alert, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-Notifications.setNotificationHandler({
+Notifications?.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
     shouldShowBanner: true,
@@ -295,6 +295,7 @@ export default function RootLayout() {
 
   // Request notification permissions + set up channel/category once on mount
   useEffect(() => {
+    if (!Notifications) return; // not available on Android Expo Go
     Notifications.requestPermissionsAsync({
       ios: {
         allowAlert: true,

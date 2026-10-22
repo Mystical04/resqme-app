@@ -4,13 +4,13 @@ import { useSosTimer, type TimerOption } from "@/context/sos-timer-context";
 import { api } from "@/convex/_generated/api";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useProfileCompletion } from "@/hooks/use-profile-completion";
+import { Notifications } from "@/utils/notifications";
 import { disableFastSos, enableFastSos, isFastSosEnabled } from "@/utils/fast-sos-contacts";
 import { useAuth, useUser } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useMutation, useQuery } from "convex/react";
 import * as Contacts from "expo-contacts";
-import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { StatusBar } from "expo-status-bar";
@@ -485,7 +485,7 @@ export default function AccountScreen() {
   }
 
   async function handleNotificationToggle(value: boolean) {
-    if (value) {
+    if (value && Notifications) {
       const { granted } = await Notifications.requestPermissionsAsync();
       if (granted) {
         setAppNotificationsEnabled(true);
@@ -497,7 +497,7 @@ export default function AccountScreen() {
         );
       }
     } else {
-      setAppNotificationsEnabled(false);
+      setAppNotificationsEnabled(value);
     }
   }
 

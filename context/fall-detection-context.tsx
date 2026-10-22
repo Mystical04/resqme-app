@@ -1,6 +1,6 @@
 import { api } from "@/convex/_generated/api";
 import { Accelerometer } from "expo-sensors";
-import * as Notifications from "expo-notifications";
+import { Notifications } from "@/utils/notifications";
 import * as TaskManager from "expo-task-manager";
 import { useRouter } from "expo-router";
 import { Platform } from "react-native";
@@ -119,7 +119,7 @@ export function FallDetectionProvider({
     if (dbValue === false) {
       // If DB says false, verify OS permission. If OS permission is granted the
       // false was written by a bug (account screen mount effect) — auto-reset it.
-      Notifications.getPermissionsAsync().then(({ granted }) => {
+      Notifications?.getPermissionsAsync().then(({ granted }) => {
         if (granted) {
           setAppNotificationsEnabledState(true);
           saveSettings({ appNotificationsEnabled: true }).catch(() => {});
@@ -176,7 +176,7 @@ export function FallDetectionProvider({
 
   async function clearNotification() {
     if (notifIdRef.current) {
-      await Notifications.dismissNotificationAsync(notifIdRef.current).catch(
+      await Notifications?.dismissNotificationAsync(notifIdRef.current).catch(
         () => {}
       );
       notifIdRef.current = null;
@@ -202,7 +202,7 @@ export function FallDetectionProvider({
       setCountdown(timer);
       setIsAlertVisible(true);
 
-      if (appNotificationsEnabled) {
+      if (appNotificationsEnabled && Notifications) {
         try {
           let { granted } = await Notifications.getPermissionsAsync();
           if (!granted) {
@@ -269,6 +269,7 @@ export function FallDetectionProvider({
 
   // Handle notification action responses (Yes/No tapped from OS notification)
   useEffect(() => {
+    if (!Notifications) return;
     const sub = Notifications.addNotificationResponseReceivedListener(
       (response) => {
         const action = response.actionIdentifier;

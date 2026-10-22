@@ -1,16 +1,18 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
-import * as Notifications from "expo-notifications";
+
+import { Notifications } from "@/utils/notifications";
 
 const PUSH_TOKEN_KEY = "pushToken";
 
-// True once this device has a push token on the server. In-app popups are only
-// needed when it doesn't (e.g. Android Expo Go, which has no remote push).
+// True once this device has a push token on the server. Local popups are only
+// needed when it doesn't (e.g. iOS Expo Go without a token).
 let pushActive = false;
 export const isPushActive = () => pushActive;
 
 /** Gets this device's Expo push token and saves it for the signed-in user. */
 export async function registerForPush(save: (args: { pushToken: string }) => Promise<unknown>) {
+  if (!Notifications) return; // Android Expo Go: no remote push
   try {
     const { granted } = await Notifications.requestPermissionsAsync();
     if (!granted) return;

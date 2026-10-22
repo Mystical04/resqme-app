@@ -1,5 +1,4 @@
 import { useQuery } from "convex/react";
-import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
@@ -7,11 +6,13 @@ import { Platform } from "react-native";
 import { useFallDetection } from "@/context/fall-detection-context";
 import { api } from "@/convex/_generated/api";
 import { contactAlertText } from "@/convex/contactAlertText";
+import { Notifications } from "@/utils/notifications";
 import { isPushActive } from "@/utils/push";
 
 /**
- * Watches the user's contacts' SOS (one small live query). When this device can't receive
- * push (e.g. Android Expo Go) it shows the same notification locally while ResQMe is running.
+ * Watches the user's contacts' SOS (one small live query). When this device has no push token
+ * it shows the same notification locally while ResQMe is running. On Android Expo Go there are
+ * no notifications at all; the Home contact alert card still shows the live status.
  * Tapping any contact-alert notification opens Home, where the contact alert card is shown.
  */
 export function ContactAlertNotifier() {
@@ -25,7 +26,7 @@ export function ContactAlertNotifier() {
     const prev = seenRef.current;
     seenRef.current = new Map(rows.map((r) => [r._id, r.status]));
     // First load: already shown on the Home card. Push devices got a system notification.
-    if (!prev || isPushActive() || !appNotificationsEnabled) return;
+    if (!prev || !Notifications || isPushActive() || !appNotificationsEnabled) return;
 
     for (const r of rows) {
       if (prev.get(r._id) === r.status) continue;
@@ -43,6 +44,7 @@ export function ContactAlertNotifier() {
   }, [rows, appNotificationsEnabled]);
 
   useEffect(() => {
+    if (!Notifications) return;
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
       if (response.notification.request.content.data?.kind === "contact_alert") {
         router.navigate("/(tabs)");
