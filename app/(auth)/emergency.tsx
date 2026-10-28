@@ -5,12 +5,13 @@ import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Palette as P } from "@/constants/theme";
 
 import { loadFastSosNumbers } from "@/utils/fast-sos-contacts";
 import { EMERGENCY_NUMBER, callEmergency, formatAccuracy, getBestFix, sendSosSms } from "@/utils/sos";
 
-const RED = "#DE2A2A";
-const DARK = "#070707";
+const RED = P.red;
+const DARK = P.ink;
 
 /**
  * Fast SOS from the login page — works without signing in, like a phone's lock-screen
@@ -129,7 +130,7 @@ export default function EmergencyScreen() {
         </Text>
 
         <View style={styles.note}>
-          <Ionicons name="information-circle" size={18} color="#666" />
+          <Ionicons name="information-circle" size={18} color={P.textSecondary} />
           <Text style={styles.noteText}>
             You are not signed in, so nearby ResQMe responders and your emergency contacts are not
             alerted. Sign in to send a full SOS.
@@ -163,13 +164,13 @@ const styles = StyleSheet.create({
   },
   callTitle: { color: "#fff", fontSize: 24, fontWeight: "800" },
   callSub: { color: "#fff", fontSize: 13, opacity: 0.9 },
-  card: { backgroundColor: "#F6F6F6", borderRadius: 16, padding: 16, gap: 6 },
+  card: { backgroundColor: P.background, borderRadius: 16, padding: 16, gap: 6 },
   cardHeader: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 },
   cardTitle: { fontSize: 15, fontWeight: "700", color: DARK },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   address: { fontSize: 15, color: DARK, lineHeight: 21 },
   coords: { fontSize: 17, fontWeight: "700", color: DARK, fontVariant: ["tabular-nums"] },
-  muted: { fontSize: 13, color: "#666", lineHeight: 18 },
+  muted: { fontSize: 13, color: P.textSecondary, lineHeight: 18 },
   link: { color: RED, fontSize: 14, fontWeight: "700", marginTop: 4 },
   smsBtn: {
     flexDirection: "row",
@@ -182,7 +183,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   smsText: { color: RED, fontSize: 16, fontWeight: "700" },
-  hint: { fontSize: 12, color: "#888", textAlign: "center", marginTop: -6 },
-  note: { flexDirection: "row", gap: 8, backgroundColor: "#F6F6F6", borderRadius: 12, padding: 12, marginTop: 6 },
-  noteText: { flex: 1, fontSize: 13, color: "#555", lineHeight: 18 },
+  hint: { fontSize: 12, color: P.textTertiary, textAlign: "center", marginTop: -6 },
+  note: { flexDirection: "row", gap: 8, backgroundColor: P.background, borderRadius: 12, padding: 12, marginTop: 6 },
+  noteText: { flex: 1, fontSize: 13, color: P.textSecondary, lineHeight: 18 },
 });

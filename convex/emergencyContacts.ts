@@ -1,5 +1,6 @@
 import { mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+import { MAX_EMERGENCY_CONTACTS } from "./limits";
 import { normalizePhone } from "./phone";
 
 export const list = query({
@@ -54,6 +55,17 @@ export const add = mutation({
       )
       .unique();
     if (!user) throw new Error("User not found.");
+
+    const existing = await ctx.db
+      .query("emergencyContacts")
+      .withIndex("by_userId", (q) => q.eq("userId", user._id))
+      .take(MAX_EMERGENCY_CONTACTS);
+    if (existing.length >= MAX_EMERGENCY_CONTACTS) {
+      throw new ConvexError(`You can have up to ${MAX_EMERGENCY_CONTACTS} emergency contacts. Remove one to add another.`);
+    }
+    if (args.phoneContactId && existing.some((c) => c.phoneContactId === args.phoneContactId)) {
+      throw new ConvexError("This contact is already in your emergency contacts.");
+    }
 
     return await ctx.db.insert("emergencyContacts", {
       userId:         user._id,

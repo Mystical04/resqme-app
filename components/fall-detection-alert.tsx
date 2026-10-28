@@ -2,8 +2,9 @@ import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useFallDetection } from "@/context/fall-detection-context";
+import { Palette as P } from "@/constants/theme";
 
-const RED = "#DE2B2B";
+const RED = P.red;
 
 export function FallDetectionAlert() {
   const { isAlertVisible, countdown, dismissFallAlert } = useFallDetection();
@@ -65,7 +66,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
   },
   card: {
-    backgroundColor: "#fff",
+    backgroundColor: P.surface,
     borderRadius: 20,
     padding: 28,
     width: "100%",
@@ -77,7 +78,7 @@ const styles = StyleSheet.create({
     elevation: 12,
   },
   iconWrap: {
-    backgroundColor: "#FFF0F0",
+    backgroundColor: P.redTint,
     borderRadius: 50,
     width: 80,
     height: 80,
@@ -88,18 +89,18 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 22,
     fontWeight: "700",
-    color: "#070707",
+    color: P.ink,
     marginBottom: 10,
   },
   message: {
     fontSize: 15,
-    color: "#555",
+    color: P.textSecondary,
     textAlign: "center",
     lineHeight: 22,
     marginBottom: 16,
   },
   timerWrap: {
-    backgroundColor: "#FFF0F0",
+    backgroundColor: P.redTint,
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -107,7 +108,7 @@ const styles = StyleSheet.create({
   },
   timerText: {
     fontSize: 13,
-    color: "#555",
+    color: P.textSecondary,
   },
   timerCount: {
     color: RED,
@@ -124,9 +125,9 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: "center",
   },
-  noBtn: { backgroundColor: "#f0f0f0" },
+  noBtn: { backgroundColor: P.background },
   yesBtn: { backgroundColor: RED },
   btnText: { fontSize: 15, fontWeight: "700" },
-  noBtnText: { color: "#070707" },
-  yesBtnText: { color: "#fff" },
+  noBtnText: { color: P.ink },
+  yesBtnText: { color: P.surface },
 });

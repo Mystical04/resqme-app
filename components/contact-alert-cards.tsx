@@ -7,10 +7,11 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { STATUS_LABELS } from "@/convex/contactAlertText";
 import { mapsUrl } from "@/utils/sos";
+import { Palette as P } from "@/constants/theme";
 
-const RED = "#DE2B2B";
-const AMBER = "#D67321";
-const GREEN = "#2BB56F";
+const RED = P.red;
+const AMBER = P.amber;
+const GREEN = P.green;
 
 const CATEGORY_LABELS: Record<string, string> = {
   medical:     "Medical emergency",
@@ -84,7 +85,7 @@ export function ContactAlertCards() {
               ) : (
                 <>
                   <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: color }]} onPress={() => open(r._id, "map")}>
-                    <Ionicons name="navigate" size={15} color="#fff" />
+                    <Ionicons name="navigate" size={15} color={P.surface} />
                     <Text style={styles.primaryText}>View location</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.secondaryBtn} onPress={() => open(r._id, "call")}>
@@ -101,12 +102,12 @@ export function ContactAlertCards() {
   );
 }
 
-const DARK_TEXT = "#070707";
+const DARK_TEXT = P.ink;
 
 const styles = StyleSheet.create({
   list: { gap: 10, marginBottom: 12 },
   card: {
-    backgroundColor: "#fff",
+    backgroundColor: P.surface,
     borderRadius: 14,
     borderLeftWidth: 5,
     padding: 14,
@@ -119,10 +120,10 @@ const styles = StyleSheet.create({
   },
   topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   badge: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeText: { color: "#fff", fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
-  time: { fontSize: 12, color: "#888" },
+  badgeText: { color: P.surface, fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
+  time: { fontSize: 12, color: P.textTertiary },
   name: { fontSize: 17, fontWeight: "700", color: DARK_TEXT, marginTop: 6 },
-  sub: { fontSize: 13, color: "#555" },
+  sub: { fontSize: 13, color: P.textSecondary },
   statusRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
   status: { fontSize: 14, fontWeight: "600" },
   actions: { flexDirection: "row", gap: 8, marginTop: 10 },
@@ -135,7 +136,7 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 20,
   },
-  primaryText: { color: "#fff", fontSize: 14, fontWeight: "700" },
+  primaryText: { color: P.surface, fontSize: 14, fontWeight: "700" },
   secondaryBtn: {
     flex: 1,
     flexDirection: "row",
@@ -145,7 +146,7 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 20,
     borderWidth: 1.5,
-    borderColor: "#DDD",
+    borderColor: P.border,
   },
   secondaryText: { color: DARK_TEXT, fontSize: 14, fontWeight: "700" },
 });

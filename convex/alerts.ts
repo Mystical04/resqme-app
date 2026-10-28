@@ -5,6 +5,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { normalizePhone } from "./phone";
 import { missingProfileFields } from "./profileCompletion";
+import { MIN_RESPONDER_AGE, ageFromDob } from "./age";
 
 // More SOS than this within the window = suspected spam (still sent, but only to contacts)
 const SPAM_WINDOW_MS = 10 * 60 * 1000;
@@ -282,33 +283,48 @@ export const setLocationNote = mutation({
   },
 });
 
+// The alert, only if the signed-in user is a responder who accepted it (else null).
+async function getAlertForResponder(ctx: QueryCtx, alertId: Id<"alerts">) {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) return null;
+  const user = await ctx.db
+    .query("users")
+    .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+    .unique();
+  if (!user) return null;
+
+  const response = await ctx.db
+    .query("alertResponses")
+    .withIndex("by_alertId_and_responderId", (q) =>
+      q.eq("alertId", alertId).eq("responderId", user._id),
+    )
+    .unique();
+  if (!response || response.status === "declined") return null;
+  return await ctx.db.get(alertId);
+}
+
 // Victim's phone number, only for a responder who accepted this alert (to confirm the exact spot).
 export const getVictimPhone = query({
   args: { alertId: v.id("alerts") },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) return null;
-    const user = await ctx.db
-      .query("users")
-      .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
-      .unique();
-    if (!user) return null;
-
-    const response = await ctx.db
-      .query("alertResponses")
-      .withIndex("by_alertId_and_responderId", (q) =>
-        q.eq("alertId", args.alertId).eq("responderId", user._id),
-      )
-      .unique();
-    if (!response || response.status === "declined") return null;
-
-    const alert = await ctx.db.get(args.alertId);
+    const alert = await getAlertForResponder(ctx, args.alertId);
     if (!alert) return null;
     const profile = await ctx.db
       .query("userProfiles")
       .withIndex("by_userId", (q) => q.eq("userId", alert.victimId))
       .unique();
     return profile?.phoneNumber ?? null;
+  },
+});
+
+// Victim's profile picture, only for a responder who accepted this alert (to recognise them).
+export const getVictimPhoto = query({
+  args: { alertId: v.id("alerts") },
+  handler: async (ctx, args) => {
+    const alert = await getAlertForResponder(ctx, args.alertId);
+    if (!alert) return null;
+    const victim = await ctx.db.get(alert.victimId);
+    return victim?.imageUrl ?? null;
   },
 });
 
@@ -662,6 +678,14 @@ export const respond = mutation({
     const alert = await ctx.db.get(args.alertId);
     if (!alert || alert.status !== "active") throw new ConvexError("This emergency has already ended.");
     if (alert.victimId === user._id) throw new ConvexError("You can't respond to your own SOS.");
+    const profile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", user._id))
+      .unique();
+    const age = ageFromDob(profile?.dateOfBirth);
+    if (age === null || age < MIN_RESPONDER_AGE) {
+      throw new ConvexError(`Only responders aged ${MIN_RESPONDER_AGE} and above can respond to an SOS.`);
+    }
 
     const existing = await ctx.db
       .query("alertResponses")

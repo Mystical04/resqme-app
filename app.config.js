@@ -1,9 +1,8 @@
-const appJson = require("./app.json");
-
-module.exports = () => ({
-  ...appJson.expo,
+// `config` holds the values from app.json; this adds the secrets from .env
+module.exports = ({ config }) => ({
+  ...config,
   android: {
-    ...appJson.expo.android,
+    ...config.android,
     config: {
       googleMaps: {
         apiKey: process.env.GOOGLE_MAPS_API_KEY_ANDROID,
@@ -11,10 +10,10 @@ module.exports = () => ({
     },
   },
   ios: {
-    ...appJson.expo.ios,
+    ...config.ios,
     config: {
       googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY_IOS,
     },
   },
-  plugins: [...(appJson.expo.plugins || []), "expo-font"],
+  plugins: [...(config.plugins || []), "expo-font"],
 });

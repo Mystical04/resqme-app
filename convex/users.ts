@@ -1,12 +1,13 @@
 import { mutation, query, action, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { normalizePhone } from "./phone";
+import { MIN_ACCOUNT_AGE, MIN_RESPONDER_AGE, ageFromDob } from "./age";
 
 export const upsertUser = mutation({
-  // phoneNumber: entered at sign-up (Clerk unsafeMetadata). Only fills an empty profile phone.
-  args: { phoneNumber: v.optional(v.string()) },
+  // phoneNumber / dateOfBirth: entered at sign-up (Clerk unsafeMetadata). Only fill empty profile fields.
+  args: { phoneNumber: v.optional(v.string()), dateOfBirth: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
@@ -24,14 +25,22 @@ export const upsertUser = mutation({
 
     const savePhone = async (userId: Id<"users">) => {
       const phoneNumber = args.phoneNumber?.trim().slice(0, 30);
-      if (!phoneNumber) return;
+      // The sign-up form already enforces the minimum age; never store an invalid one
+      const age = ageFromDob(args.dateOfBirth);
+      const dateOfBirth = age !== null && age >= MIN_ACCOUNT_AGE ? args.dateOfBirth : undefined;
+      if (!phoneNumber && !dateOfBirth) return;
       const profile = await ctx.db
         .query("userProfiles")
         .withIndex("by_userId", (q) => q.eq("userId", userId))
         .unique();
-      const normalizedPhone = normalizePhone(phoneNumber);
-      if (!profile) await ctx.db.insert("userProfiles", { userId, phoneNumber, normalizedPhone });
-      else if (!profile.phoneNumber) await ctx.db.patch(profile._id, { phoneNumber, normalizedPhone });
+      const fields = {
+        ...(phoneNumber && !profile?.phoneNumber
+          ? { phoneNumber, normalizedPhone: normalizePhone(phoneNumber) }
+          : {}),
+        ...(dateOfBirth && !profile?.dateOfBirth ? { dateOfBirth } : {}),
+      };
+      if (!profile) await ctx.db.insert("userProfiles", { userId, ...fields });
+      else if (Object.keys(fields).length > 0) await ctx.db.patch(profile._id, fields);
     };
 
     if (existing !== null) {
@@ -147,6 +156,20 @@ export const setAvailability = mutation({
 
     if (!user) throw new Error("User record not found.");
 
+    if (args.isAvailable) {
+      const profile = await ctx.db
+        .query("userProfiles")
+        .withIndex("by_userId", (q) => q.eq("userId", user._id))
+        .unique();
+      const age = ageFromDob(profile?.dateOfBirth);
+      if (age === null) {
+        throw new ConvexError("Add your date of birth in Account → Edit info before going on Responder Duty.");
+      }
+      if (age < MIN_RESPONDER_AGE) {
+        throw new ConvexError(`Responder Duty is only for users aged ${MIN_RESPONDER_AGE} and above.`);
+      }
+    }
+
     await ctx.db.patch(user._id, { isAvailable: args.isAvailable });
   },
 });
@@ -173,6 +196,18 @@ export const updateProfile = mutation({
       .unique();
 
     if (!user) throw new Error("User record not found.");
+
+    if (args.dateOfBirth !== undefined) {
+      const age = ageFromDob(args.dateOfBirth);
+      if (age === null || age > 120) throw new ConvexError("Please enter a valid date of birth.");
+      if (age < MIN_ACCOUNT_AGE) {
+        throw new ConvexError(
+          `ResQMe accounts are for users aged ${MIN_ACCOUNT_AGE} and above. Please ask a parent or guardian.`,
+        );
+      }
+      // Under-18s can't stay on Responder Duty
+      if (age < MIN_RESPONDER_AGE && user.isAvailable) await ctx.db.patch(user._id, { isAvailable: false });
+    }
 
     const { name, ...fields } = args;
     const profileFields = fields.phoneNumber !== undefined
@@ -268,6 +303,25 @@ export const updatePushToken = mutation({
         updatedAt: Date.now(),
       });
     }
+  },
+});
+
+/** Saves (or clears) the link to the user's profile picture, which Clerk hosts. */
+export const setProfileImage = mutation({
+  args: { imageUrl: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .unique();
+    if (!user) throw new Error("User record not found.");
+    // Only images uploaded through Clerk, never arbitrary links
+    if (args.imageUrl !== undefined && !args.imageUrl.startsWith("https://img.clerk.com/")) {
+      throw new ConvexError("This picture can't be used. Please choose another one.");
+    }
+    await ctx.db.patch(user._id, { imageUrl: args.imageUrl });
   },
 });
 

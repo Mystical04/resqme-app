@@ -56,7 +56,20 @@
         }
       ],
       "expo-image",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "ResQMe uses your photos so you can choose a profile picture that helps responders recognise you.",
+          "cameraPermission": "ResQMe uses the camera so you can take a profile picture that helps responders recognise you."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "ResQMe uses Face ID to make sure only you can open your account."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

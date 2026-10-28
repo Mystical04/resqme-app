@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/clerk-expo";
+import { useUser } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -17,12 +17,14 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { Palette as P } from "@/constants/theme";
 import { api } from "@/convex/_generated/api";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { useFallDetection } from "@/context/fall-detection-context";
 import { ContactAlertCards } from "@/components/contact-alert-cards";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useProfileCompletion } from "@/hooks/use-profile-completion";
+import { userMessage } from "@/utils/errors";
 
 import emergencyIcon from "@/assets/images/emergency_icon.png";
 import emergencyPersonIcon from "@/assets/images/emergency_person_icon.png";
@@ -55,14 +57,21 @@ function formatNewsDate(ms: number): string {
   });
 }
 
-const RED = "#DE2B2B";
-const CREAM = "#FFEDED";
-const DARK = "#361717";
+function greeting(): string {
+  const h = new Date().getHours();
+  if (h < 12) return "Good morning";
+  if (h < 18) return "Good afternoon";
+  return "Good evening";
+}
 
-const GREEN = "#2E9E6B";
-const AMBER = "#D67321";
-
-const CARD_COLORS = ["#DE2B2B", "#1A7FC1", "#2E9E6B", "#D67321", "#8B44AC"];
+// Site name for a bulletin, from its link
+function newsSource(link: string): string {
+  const host = link.match(/^https?:\/\/([^/]+)/)?.[1] ?? "";
+  if (host.includes("freemalaysiatoday")) return "Free Malaysia Today";
+  if (host.includes("galencentre") || host.includes("codeblue")) return "CodeBlue";
+  if (host.includes("news.google")) return "Google News";
+  return host.replace(/^www\./, "") || "Health news";
+}
 
 // "Nearby" for the home summary — same 5 km as the broadcast circle on the SOS map
 const NEARBY_RADIUS_KM = 5;
@@ -99,51 +108,44 @@ const QUICK_ITEMS = [
     label: "Emergency contacts",
     subtitle: "Manage your contacts",
     icon: emergencyPersonIcon,
-    iconBg: "#FFE4E4",
   },
   {
     key: "firstaid",
     label: "First aid guides",
     subtitle: "Step-by-step help",
     icon: firstAidIcon,
-    iconBg: "#E4F5EC",
   },
   {
     key: "medid",
     label: "Medical ID",
     subtitle: "Your health profile",
     icon: medicalCardIcon,
-    iconBg: "#E4EEFF",
   },
   {
     key: "facility",
     label: "Health facilities",
     subtitle: "Nearby hospitals",
     icon: socialIcon,
-    iconBg: "#EEE4FF",
   },
   {
     key: "faq",
     label: "FAQ",
     subtitle: "Common questions",
     icon: faqIcon,
-    iconBg: "#FFF5E4",
   },
   {
     key: "history",
     label: "Emergency history",
     subtitle: "Past SOS cases",
     icon: emergencyIcon,
-    iconBg: "#F0F0F0",
   },
 ];
 
 export default function HomeScreen() {
-  const { signOut } = useAuth();
+  const { user } = useUser();
   const router = useRouter();
 
   const convexUser = useQuery(api.users.getCurrentUser);
-  const displayEmail = convexUser?.email ?? "User";
 
   const news = useQuery(api.news.getLatestNews);
   const doRefreshNews = useAction(api.news.refreshNews);
@@ -252,44 +254,48 @@ export default function HomeScreen() {
     }, {}),
   ).sort((x, y) => y[1] - x[1]);
 
+  const displayName =
+    !convexUser?.name || convexUser.name === "Unknown"
+      ? (convexUser?.email?.split("@")[0] ?? "")
+      : convexUser.name;
+  const initials =
+    displayName
+      .split(" ")
+      .filter(Boolean)
+      .map((w) => w[0])
+      .slice(0, 2)
+      .join("")
+      .toUpperCase() || "?";
+
   return (
     <SafeAreaView style={styles.safeAreaTop} edges={["top"]}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <View style={styles.container}>
         {/* ── Header ── */}
         <View style={styles.header}>
-          <View style={{ flex: 1, marginRight: 8 }}>
-            <Text style={styles.headerRole}>ResQMe User</Text>
-            <Text
-              style={styles.headerName}
-              numberOfLines={1}
-              ellipsizeMode="tail"
-            >
-              Hello, {displayEmail}
+          <View style={styles.grow}>
+            <Text style={styles.greeting}>{greeting()}</Text>
+            <Text style={styles.headerName} numberOfLines={1}>
+              {displayName || "Welcome"}
             </Text>
             <Text style={styles.headerSub}>
-              Last Login: {relativeTime(convexUser?.lastLoginAt)}
+              Last login {relativeTime(convexUser?.lastLoginAt).toLowerCase()}
             </Text>
           </View>
-          <View style={styles.headerRight}>
-            <TouchableOpacity>
-              <Ionicons name="notifications" size={24} color="#fff" />
-            </TouchableOpacity>
-            {/* TEMP: logout button for testing */}
-            <TouchableOpacity
-              onPress={() => signOut()}
-              style={{
-                backgroundColor: "#fff",
-                borderRadius: 8,
-                paddingHorizontal: 10,
-                paddingVertical: 6,
-              }}
-            >
-              <Text style={{ color: RED, fontWeight: "bold", fontSize: 12 }}>
-                Log Out
-              </Text>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity style={styles.iconBtn} accessibilityLabel="Notifications">
+            <Ionicons name="notifications-outline" size={22} color={P.ink} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.avatar}
+            onPress={() => router.push("/(tabs)/account")}
+            accessibilityLabel="Account"
+          >
+            {user?.hasImage ? (
+              <Image source={{ uri: user.imageUrl }} style={styles.avatarImage} />
+            ) : (
+              <Text style={styles.avatarText}>{initials}</Text>
+            )}
+          </TouchableOpacity>
         </View>
 
         {/* ── Scrollable body ── */}
@@ -301,143 +307,147 @@ export default function HomeScreen() {
           {/* ── SOS from people who saved you as a contact (any distance) ── */}
           <ContactAlertCards />
 
-          {/* ── Active Alerts Banner ── */}
-          <View style={styles.alertsBannerCard}>
-            {activeAlerts === undefined ? (
-              <View style={styles.alertsClear}>
-                <Ionicons
-                  name="shield-checkmark-outline"
-                  size={36}
-                  color="#BBB8B8"
-                />
-                <Text style={[styles.alertsClearTitle, { color: "#BBB8B8" }]}>
-                  Loading…
-                </Text>
-              </View>
-            ) : nearby.length === 0 ? (
-              <View style={styles.calmCard}>
-                {/* Status */}
-                <View style={styles.calmRow}>
-                  <Ionicons name="shield-checkmark" size={22} color={GREEN} />
-                  <View style={styles.calmGrow}>
-                    <Text style={styles.calmTitle}>
-                      {myCoords
-                        ? `No emergencies within ${NEARBY_RADIUS_KM} km`
-                        : "No active emergencies"}
-                    </Text>
-                    {furtherAway > 0 && (
-                      <Text style={styles.calmSub}>{furtherAway} further away</Text>
-                    )}
-                  </View>
+          {/* ── Status: red only when someone nearby needs help ── */}
+          {activeAlerts === undefined ? (
+            <View style={[styles.card, styles.loadingCard]}>
+              <Ionicons name="shield-outline" size={20} color={P.textTertiary} />
+              <Text style={styles.textSecondary}>Checking for emergencies nearby…</Text>
+            </View>
+          ) : nearby.length === 0 ? (
+            <View style={styles.card}>
+              {/* Status */}
+              <View style={styles.row}>
+                <View style={[styles.statusIcon, { backgroundColor: P.greenTint }]}>
+                  <Ionicons name="shield-checkmark" size={20} color={P.green} />
                 </View>
+                <View style={styles.grow}>
+                  <Text style={styles.statusTitle}>
+                    {myCoords
+                      ? `No emergencies within ${NEARBY_RADIUS_KM} km`
+                      : "No active emergencies"}
+                  </Text>
+                  <Text style={styles.textSecondary}>
+                    {furtherAway > 0
+                      ? `${furtherAway} further away`
+                      : "You'll see it here if someone nearby needs help"}
+                  </Text>
+                </View>
+              </View>
 
-                <View style={styles.calmDivider} />
+              <View style={styles.divider} />
 
-                {/* Responder network */}
-                <View style={styles.calmRow}>
-                  <Ionicons name="people" size={20} color={DARK} />
-                  <Text style={[styles.calmText, styles.calmGrow]} numberOfLines={2}>
+              {/* Responder network */}
+              <View style={styles.row}>
+                <Ionicons name="people-outline" size={20} color={P.textSecondary} />
+                <View style={styles.grow}>
+                  <Text style={styles.rowTitle} numberOfLines={2}>
                     {!myCoords
-                      ? "Turn on location to see responders nearby"
+                      ? "Turn on location to see responders"
                       : respondersNearby === undefined
                         ? "Checking responders nearby…"
                         : `${respondersNearby} responder${respondersNearby === 1 ? "" : "s"} on duty nearby`}
                   </Text>
-                  <Text style={styles.calmSub}>{isOnDuty ? "On duty" : "Off duty"}</Text>
-                  <Switch
-                    value={isOnDuty}
-                    onValueChange={(v) => {
-                      setAvailability({ isAvailable: v }).catch(() =>
-                        Alert.alert("Could not update duty", "Please check your connection and try again."),
-                      );
-                    }}
-                    trackColor={{ true: GREEN, false: "#CCCCCC" }}
-                    thumbColor="#FFFFFF"
-                  />
+                  <Text style={styles.textTertiary}>
+                    {isOnDuty ? "You're on duty" : "You're off duty"}
+                  </Text>
                 </View>
-
-                <View style={styles.calmDivider} />
-
-                {/* Safety readiness */}
-                <TouchableOpacity
-                  style={styles.calmRow}
-                  disabled={!nextStep}
-                  onPress={nextStep?.onPress}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons
-                    name={nextStep ? "checkmark-circle-outline" : "checkmark-circle"}
-                    size={20}
-                    color={nextStep ? AMBER : GREEN}
-                  />
-                  <View style={styles.calmGrow}>
-                    <View style={styles.readinessHeader}>
-                      <Text style={styles.calmText}>Safety readiness</Text>
-                      <Text style={styles.calmSub}>{readyCount}/{readiness.length}</Text>
-                    </View>
-                    <View style={styles.progressTrack}>
-                      <View
-                        style={[
-                          styles.progressFill,
-                          { width: `${(readyCount / readiness.length) * 100}%` },
-                        ]}
-                      />
-                    </View>
-                    <Text style={[styles.calmSub, nextStep && styles.nextStep]}>
-                      {nextStep ? `Next: ${nextStep.label}  ›` : "You're fully prepared"}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
+                <Switch
+                  value={isOnDuty}
+                  onValueChange={(v) => {
+                    setAvailability({ isAvailable: v }).catch((err) =>
+                      Alert.alert("Could not update duty", userMessage(err, "Please check your connection and try again.")),
+                    );
+                  }}
+                  trackColor={{ true: P.green, false: P.border }}
+                  thumbColor={P.surface}
+                />
               </View>
-            ) : (
+
+              <View style={styles.divider} />
+
+              {/* Safety readiness */}
               <TouchableOpacity
-                style={[
-                  styles.summaryCard,
-                  // Red while someone still needs a responder, amber once all have help coming
-                  { backgroundColor: awaitingCount > 0 ? RED : "#D67321" },
-                ]}
-                onPress={() => router.push("/(tabs)/alerts")}
-                activeOpacity={0.9}
+                style={styles.row}
+                disabled={!nextStep}
+                onPress={nextStep?.onPress}
+                activeOpacity={0.7}
               >
-                <View style={styles.alertTopRow}>
-                  <View style={styles.alertBadge}>
-                    <Text style={styles.alertBadgeText}>ACTIVE EMERGENCIES</Text>
+                <Ionicons
+                  name={nextStep ? "checkmark-circle-outline" : "checkmark-circle"}
+                  size={20}
+                  color={nextStep ? P.textSecondary : P.green}
+                />
+                <View style={styles.grow}>
+                  <View style={styles.readinessHeader}>
+                    <Text style={styles.rowTitle}>Safety readiness</Text>
+                    <Text style={styles.textTertiary}>{readyCount} of {readiness.length}</Text>
                   </View>
-                  <Text style={styles.summaryMeta}>
-                    {myCoords ? `Within ${NEARBY_RADIUS_KM} km` : "Location off"}
+                  <View style={styles.progressTrack}>
+                    <View
+                      style={[
+                        styles.progressFill,
+                        { width: `${(readyCount / readiness.length) * 100}%` },
+                      ]}
+                    />
+                  </View>
+                  <Text style={nextStep ? styles.nextStep : styles.textSecondary}>
+                    {nextStep ? `Next: ${nextStep.label}` : "You're fully prepared"}
                   </Text>
                 </View>
-
-                <View style={styles.summaryCountRow}>
-                  <Text style={styles.summaryCount}>{nearby.length}</Text>
-                  <Text style={styles.summaryCountLabel}>
-                    {nearby.length === 1 ? "emergency" : "emergencies"}
-                    {myCoords ? " near you" : ""}
-                  </Text>
-                </View>
-
-                <Text style={styles.summaryCategories} numberOfLines={1}>
-                  {categoryCounts.map(([label, n]) => `${label} ${n}`).join("  ·  ")}
-                </Text>
-
-                <View style={styles.alertBottomRow}>
-                  <Text style={styles.summaryStatus} numberOfLines={1}>
-                    {awaitingCount} awaiting responder · {helpingCount} help on the way
-                  </Text>
-                  <Text style={styles.summaryMeta}>
-                    {nearestKm != null ? `Nearest ${formatDistance(nearestKm)}  ›` : "View map  ›"}
-                  </Text>
-                </View>
+                {nextStep && <Ionicons name="chevron-forward" size={18} color={P.textTertiary} />}
               </TouchableOpacity>
-            )}
-          </View>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={[
+                styles.emergencyCard,
+                // Red while someone still needs a responder, amber once all have help coming
+                { backgroundColor: awaitingCount > 0 ? P.red : P.amber },
+              ]}
+              onPress={() => router.push("/(tabs)/alerts")}
+              activeOpacity={0.9}
+            >
+              <View style={styles.emergencyTop}>
+                <View style={styles.emergencyBadge}>
+                  <View style={styles.emergencyDot} />
+                  <Text style={styles.emergencyBadgeText}>ACTIVE EMERGENCIES</Text>
+                </View>
+                <Text style={styles.emergencyMeta}>
+                  {myCoords ? `Within ${NEARBY_RADIUS_KM} km` : "Location off"}
+                </Text>
+              </View>
 
-          {/* Quick-access grid */}
+              <View style={styles.emergencyCountRow}>
+                <Text style={styles.emergencyCount}>{nearby.length}</Text>
+                <Text style={styles.emergencyCountLabel}>
+                  {nearby.length === 1 ? "emergency" : "emergencies"}
+                  {myCoords ? " near you" : ""}
+                </Text>
+              </View>
+
+              <Text style={styles.emergencyCategories} numberOfLines={1}>
+                {categoryCounts.map(([label, n]) => `${label} ${n}`).join("  ·  ")}
+              </Text>
+
+              <View style={styles.emergencyFooter}>
+                <Text style={styles.emergencyStatus} numberOfLines={1}>
+                  {awaitingCount} awaiting · {helpingCount} help on the way
+                </Text>
+                <Text style={styles.emergencyMeta}>
+                  {nearestKm != null ? `Nearest ${formatDistance(nearestKm)}  ›` : "View map  ›"}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          )}
+
+          {/* ── Quick access ── */}
+          <Text style={styles.sectionLabel}>Quick access</Text>
           <View style={styles.quickGrid}>
             {QUICK_ITEMS.map((item) => (
               <TouchableOpacity
                 key={item.key}
                 style={styles.quickCard}
+                activeOpacity={0.7}
                 onPress={() => {
                   if (item.key === "medid") router.push("/medical-id");
                   else if (item.key === "contacts")
@@ -452,9 +462,7 @@ export default function HomeScreen() {
                     router.push("/faq");
                 }}
               >
-                <View
-                  style={[styles.quickIconBg, { backgroundColor: item.iconBg }]}
-                >
+                <View style={styles.quickIconBg}>
                   <Image
                     source={item.icon}
                     style={styles.quickIcon}
@@ -462,94 +470,54 @@ export default function HomeScreen() {
                   />
                 </View>
                 <Text style={styles.quickLabel}>{item.label}</Text>
-                <Text style={styles.quickSub}>{item.subtitle}</Text>
+                <Text style={styles.textTertiary}>{item.subtitle}</Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          {/* ── Health Bulletins ── */}
-          <Text style={styles.sectionTitle}>Health Bulletins</Text>
-          {bulletinNewsList.length > 0 ? (
-            bulletinNewsList.map((item, index) => (
-              <View
-                key={item._id}
-                style={[
-                  styles.bulletinsCard,
-                  index < bulletinNewsList.length - 1 && { marginBottom: 12 },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.bulletinsPlaceholder,
-                    {
-                      backgroundColor:
-                        CARD_COLORS[(index + 1) % CARD_COLORS.length],
-                    },
-                  ]}
+          {/* ── Health bulletins ── */}
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionLabel, styles.sectionLabelInline]}>Health bulletins</Text>
+            {allBulletins.length > 4 && (
+              <TouchableOpacity onPress={() => setShowAllBulletins((v) => !v)} hitSlop={8}>
+                <Text style={styles.sectionAction}>{showAllBulletins ? "Show less" : "See all"}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          <View style={styles.listCard}>
+            {bulletinNewsList.length > 0 ? (
+              bulletinNewsList.map((item, index) => (
+                <TouchableOpacity
+                  key={item._id}
+                  style={[styles.newsRow, index > 0 && styles.newsRowBorder]}
+                  onPress={() => Linking.openURL(item.link).catch(() => {})}
+                  activeOpacity={0.7}
                 >
-                  {item.imageUrl ? (
-                    <Image
-                      source={{ uri: item.imageUrl }}
-                      style={StyleSheet.absoluteFill}
-                      resizeMode="cover"
-                    />
-                  ) : null}
-                  <View
-                    style={[
-                      styles.bulletinsHeaderContent,
-                      item.imageUrl ? styles.bulletinsHeaderOverlay : null,
-                    ]}
-                  >
-                    <Text style={styles.bulletinsHeaderLabel}>
-                      MOH Malaysia
+                  <View style={styles.newsThumb}>
+                    {item.imageUrl ? (
+                      <Image source={{ uri: item.imageUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                    ) : (
+                      <Ionicons name="newspaper-outline" size={22} color={P.textTertiary} />
+                    )}
+                  </View>
+                  <View style={styles.grow}>
+                    <Text style={styles.newsTitle} numberOfLines={2}>
+                      {item.title}
                     </Text>
-                    <Text style={styles.bulletinsHeaderDate}>
-                      {formatNewsDate(item.pubDateMs)}
+                    <Text style={styles.textTertiary} numberOfLines={1}>
+                      {newsSource(item.link)} · {formatNewsDate(item.pubDateMs)}
                     </Text>
                   </View>
-                </View>
-                <View style={{ padding: 12 }}>
-                  <Text style={styles.bulletinTitle} numberOfLines={2}>
-                    {item.title}
-                  </Text>
-                  {item.description ? (
-                    <Text style={styles.bulletinDesc} numberOfLines={3}>
-                      {item.description}
-                    </Text>
-                  ) : null}
-                </View>
-                <View style={styles.readMoreRow}>
-                  <TouchableOpacity
-                    onPress={() => Linking.openURL(item.link).catch(() => {})}
-                  >
-                    <Text style={styles.readMoreText}>Read More</Text>
-                  </TouchableOpacity>
-                </View>
+                </TouchableOpacity>
+              ))
+            ) : (
+              <View style={styles.newsRow}>
+                <Text style={styles.textSecondary}>
+                  {news === undefined ? "Loading bulletins…" : "No bulletins yet. Check back later."}
+                </Text>
               </View>
-            ))
-          ) : (
-            <View style={styles.bulletinsCard}>
-              <View style={styles.bulletinsPlaceholder} />
-            </View>
-          )}
-
-          {allBulletins.length > 4 ? (
-            <TouchableOpacity
-              style={styles.seeMoreBtn}
-              onPress={() => setShowAllBulletins((v) => !v)}
-            >
-              <Text style={styles.seeMoreText}>
-                {showAllBulletins ? "See less" : "See more"}
-              </Text>
-              <Ionicons
-                name={showAllBulletins ? "chevron-up" : "chevron-down"}
-                size={16}
-                color={RED}
-              />
-            </TouchableOpacity>
-          ) : null}
-
-          <View style={{ height: 16 }} />
+            )}
+          </View>
         </ScrollView>
       </View>
     </SafeAreaView>
@@ -557,213 +525,162 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeAreaTop: {
-    flex: 1,
-    backgroundColor: RED,
-  },
-  container: {
-    flex: 1,
-    backgroundColor: CREAM,
-  },
+  safeAreaTop: { flex: 1, backgroundColor: P.surface },
+  container: { flex: 1, backgroundColor: P.background },
+  grow: { flex: 1 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12 },
+  divider: { height: 1, backgroundColor: P.border },
+  textSecondary: { fontSize: 13, color: P.textSecondary, lineHeight: 18 },
+  textTertiary: { fontSize: 12, color: P.textTertiary },
 
   // Header
   header: {
-    backgroundColor: RED,
+    backgroundColor: P.surface,
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 16,
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: P.border,
   },
-  headerRole: { color: "#FFFFFF", fontSize: 10 },
-  headerName: { color: "#FFFFFF", fontSize: 13, fontWeight: "bold" },
-  headerSub: { color: "#FFFFFF", fontSize: 10 },
-  headerRight: { flexDirection: "row", alignItems: "center", gap: 10 },
-  helpText: { color: "#FFFFFF", fontSize: 16, fontWeight: "bold" },
-  bellIcon: { width: 34, height: 34 },
+  greeting: { fontSize: 13, color: P.textSecondary },
+  headerName: { fontSize: 22, fontWeight: "700", color: P.ink, marginTop: 1 },
+  headerSub: { fontSize: 12, color: P.textTertiary, marginTop: 2 },
+  iconBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: P.ink,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  avatarImage: { width: 40, height: 40 },
+  avatarText: { color: P.surface, fontSize: 14, fontWeight: "700" },
 
   // Scroll
   scroll: { flex: 1 },
-  scrollContent: { padding: 14, paddingBottom: 100 },
+  scrollContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 110 },
 
-  // Active Alerts Banner
-  alertsBannerCard: {
-    minHeight: 160,
-    marginBottom: 26,
-    borderRadius: 11,
-    overflow: "hidden",
-    backgroundColor: "#1E1E1E",
+  // Status card (calm)
+  card: {
+    backgroundColor: P.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: P.border,
+    padding: 16,
+    gap: 14,
   },
-  alertsClear: {
-    flex: 1,
-    minHeight: 160,
+  loadingCard: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 72 },
+  statusIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    backgroundColor: "#F0FAF5",
   },
-  alertsClearTitle: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#2E9E6B",
-  },
-  calmCard: {
-    backgroundColor: "#F0FAF5",
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 10,
-  },
-  calmRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  calmGrow: { flex: 1 },
-  calmTitle: { fontSize: 15, fontWeight: "bold", color: GREEN },
-  calmText: { fontSize: 13, fontWeight: "600", color: DARK },
-  calmSub: { fontSize: 12, color: "#666" },
-  calmDivider: { height: 1, backgroundColor: "rgba(0,0,0,0.06)" },
+  statusTitle: { fontSize: 17, fontWeight: "700", color: P.ink, marginBottom: 2 },
+  rowTitle: { fontSize: 14, fontWeight: "600", color: P.ink },
   readinessHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   progressTrack: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#DCEBE3",
-    marginVertical: 5,
+    backgroundColor: P.border,
+    marginVertical: 7,
     overflow: "hidden",
   },
-  progressFill: { height: 6, borderRadius: 3, backgroundColor: GREEN },
-  nextStep: { color: AMBER, fontWeight: "600" },
-  summaryCard: {
-    flex: 1,
-    minHeight: 160,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    justifyContent: "space-between",
+  progressFill: { height: 6, borderRadius: 3, backgroundColor: P.green },
+  nextStep: { fontSize: 13, color: P.amber, fontWeight: "600" },
+
+  // Status card (emergencies nearby)
+  emergencyCard: { borderRadius: 16, padding: 18, gap: 8 },
+  emergencyTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  emergencyBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
-  summaryCountRow: { flexDirection: "row", alignItems: "baseline", gap: 8 },
-  summaryCount: { color: "#FFFFFF", fontSize: 40, fontWeight: "bold", lineHeight: 44 },
-  summaryCountLabel: { color: "#FFFFFF", fontSize: 16, fontWeight: "600" },
-  summaryCategories: { color: "rgba(255,255,255,0.9)", fontSize: 12, fontWeight: "600" },
-  summaryStatus: { flex: 1, color: "#FFFFFF", fontSize: 12, marginRight: 8 },
-  summaryMeta: { color: "rgba(255,255,255,0.85)", fontSize: 11, fontWeight: "600" },
-  alertTopRow: {
+  emergencyDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: P.surface },
+  emergencyBadgeText: { color: P.surface, fontSize: 10, fontWeight: "700", letterSpacing: 0.8 },
+  emergencyCountRow: { flexDirection: "row", alignItems: "baseline", gap: 8, marginTop: 4 },
+  emergencyCount: { color: P.surface, fontSize: 44, fontWeight: "800", lineHeight: 48 },
+  emergencyCountLabel: { color: P.surface, fontSize: 17, fontWeight: "600" },
+  emergencyCategories: { color: "rgba(255,255,255,0.9)", fontSize: 13, fontWeight: "500" },
+  emergencyFooter: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 2,
-  },
-  alertBadge: {
-    backgroundColor: "rgba(255,255,255,0.25)",
-    borderRadius: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  alertBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 9,
-    fontWeight: "700",
-    letterSpacing: 0.8,
-  },
-  alertBottomRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255,255,255,0.2)",
+    paddingTop: 10,
     marginTop: 4,
   },
+  emergencyStatus: { flex: 1, color: P.surface, fontSize: 13, marginRight: 8 },
+  emergencyMeta: { color: "rgba(255,255,255,0.9)", fontSize: 12, fontWeight: "600" },
 
-
-  // Quick-access grid
-  quickGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-    marginBottom: 20,
+  // Sections
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: P.textTertiary,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    marginTop: 28,
+    marginBottom: 10,
   },
+  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  sectionLabelInline: { flex: 1 },
+  sectionAction: { fontSize: 13, fontWeight: "600", color: P.ink, marginTop: 18 },
+
+  // Quick access
+  quickGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   quickCard: {
-    width: "47.5%",
-    backgroundColor: "#FFFFFF",
+    width: "48.5%",
+    flexGrow: 1,
+    backgroundColor: P.surface,
     borderRadius: 14,
+    borderWidth: 1,
+    borderColor: P.border,
     padding: 14,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 3,
+    gap: 2,
   },
   quickIconBg: {
-    width: 50,
-    height: 50,
-    borderRadius: 13,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: P.background,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 10,
   },
-  quickIcon: { width: 28, height: 28 },
-  quickLabel: {
-    color: DARK,
-    fontSize: 13,
-    fontWeight: "bold",
-    marginBottom: 2,
-  },
-  quickSub: { color: "#888", fontSize: 11 },
+  quickIcon: { width: 24, height: 24 },
+  quickLabel: { color: P.ink, fontSize: 14, fontWeight: "600" },
 
-  // Health Bulletins
-  sectionTitle: {
-    color: DARK,
-    fontSize: 15,
-    fontWeight: "bold",
-    marginBottom: 10,
-  },
-  bulletinsCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 11,
+  // Health bulletins
+  listCard: {
+    backgroundColor: P.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: P.border,
     overflow: "hidden",
   },
-  bulletinsPlaceholder: {
-    height: 90,
-    backgroundColor: "#BBB8B8",
-    justifyContent: "flex-end",
-  },
-  bulletinsHeaderContent: {
-    paddingHorizontal: 12,
-    paddingBottom: 10,
-  },
-  bulletinsHeaderLabel: {
-    color: "rgba(255,255,255,0.8)",
-    fontSize: 10,
-    fontWeight: "600",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  bulletinsHeaderDate: {
-    color: "#FFFFFF",
-    fontSize: 11,
-    marginTop: 2,
-  },
-  bulletinsHeaderOverlay: {
-    backgroundColor: "rgba(0,0,0,0.45)",
-  },
-  bulletinTitle: {
-    color: DARK,
-    fontSize: 13,
-    fontWeight: "bold",
-    lineHeight: 18,
-    marginBottom: 4,
-  },
-  bulletinDesc: {
-    color: "#666",
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  readMoreRow: {
-    alignItems: "flex-end",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  readMoreText: { color: "#0077FF", fontSize: 15, fontWeight: "bold" },
-  seeMoreBtn: {
-    flexDirection: "row",
+  newsRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
+  newsRowBorder: { borderTopWidth: 1, borderTopColor: P.border },
+  newsThumb: {
+    width: 64,
+    height: 64,
+    borderRadius: 10,
+    backgroundColor: P.background,
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
-    paddingVertical: 12,
+    overflow: "hidden",
   },
-  seeMoreText: { color: RED, fontSize: 14, fontWeight: "bold" },
+  newsTitle: { fontSize: 14, fontWeight: "600", color: P.ink, lineHeight: 19, marginBottom: 4 },
 });

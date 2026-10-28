@@ -1,14 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { BottomTabBarProps } from "expo-router/tabs";
 import { useQuery } from "convex/react";
-import { useRouter } from "expo-router";
 import React from "react";
-import { Alert, Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/convex/_generated/api";
-import { useProfileCompletion } from "@/hooks/use-profile-completion";
-import { EMERGENCY_NUMBER, callEmergency } from "@/utils/sos";
+import { useSosButton } from "@/hooks/use-sos-button";
 
 import eclispe1 from "@/assets/images/eclispe1.png";
 import firstAidNavIcon from "@/assets/images/first_aid_navbar_icon.png";
@@ -17,8 +15,9 @@ import personIcon from "@/assets/images/person_icon.png";
 import phoneIcon from "@/assets/images/phone_icon.png";
 import sirenIcon from "@/assets/images/siren_icon.png";
 import sosButtonIcon from "@/assets/images/SOS_Button.png";
+import { Palette as P } from "@/constants/theme";
 
-const RED = "#DE2B2B";
+const RED = P.red;
 
 const TABS = [
   { name: "index", label: "Home", icon: homeIcon },
@@ -28,33 +27,14 @@ const TABS = [
   { name: "account", label: "Account", icon: personIcon },
 ] as const;
 
-export function BottomNavBar({ state, navigation }: BottomTabBarProps) {
+export function BottomNavBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const activeRouteName = state.routes[state.index]?.name;
   // Pending community invitations, shown as a count on the Emergency Contact tab
   const invites = useQuery(api.communities.listMyInvites);
   const pendingInvites = (invites ?? []).filter((i) => i.status === "pending").length;
 
-  // SOS stays locked until the profile is complete (unknown = not locked, never block on loading)
-  const completion = useProfileCompletion();
-  const sosLocked = !!completion && completion.missing.length > 0;
-
-  function handleSos() {
-    if (!completion || !sosLocked) {
-      router.push("/sos-confirm");
-      return;
-    }
-    Alert.alert(
-      "Complete your profile to use SOS",
-      `Responders need your details to help you. Still missing: ${completion.missing.join(", ")}.\n\nIn an emergency, call ${EMERGENCY_NUMBER} now.`,
-      [
-        { text: `Call ${EMERGENCY_NUMBER}`, onPress: callEmergency },
-        { text: "Not now", style: "cancel" },
-        { text: "Complete profile", onPress: () => router.push("/(tabs)/account") },
-      ],
-    );
-  }
+  const { sosLocked, pressSos } = useSosButton();
 
   return (
     <View>
@@ -70,7 +50,10 @@ export function BottomNavBar({ state, navigation }: BottomTabBarProps) {
               <TouchableOpacity
                 key={tab.name}
                 style={styles.navItem}
-                onPress={() => navigation.navigate(tab.name)}
+                onPress={() => {
+                  const route = state.routes.find((r) => r.name === tab.name);
+                  if (route) navigateToTab(route.key);
+                }}
                 activeOpacity={0.7}
               >
                 {isActive && <View style={styles.activeIndicator} />}
@@ -101,13 +84,13 @@ export function BottomNavBar({ state, navigation }: BottomTabBarProps) {
       <View pointerEvents="box-none" style={styles.sosFab}>
         <TouchableOpacity
           style={styles.sosCircle}
-          onPress={handleSos}
+          onPress={pressSos}
           activeOpacity={0.85}
         >
           <Image source={sosButtonIcon} style={styles.sosIcon} resizeMode="contain" />
           {sosLocked && (
             <View style={styles.sosLock}>
-              <Ionicons name="lock-closed" size={14} color="#fff" />
+              <Ionicons name="lock-closed" size={14} color={P.surface} />
             </View>
           )}
         </TouchableOpacity>
@@ -126,15 +109,15 @@ const styles = StyleSheet.create({
   },
   eclipseImg: { width: 130, height: 130 },
 
-  navSafeArea: { backgroundColor: "#FFFFFF" },
+  navSafeArea: { backgroundColor: P.surface },
   navBar: {
     flexDirection: "row",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: P.surface,
     paddingTop: 10,
     paddingHorizontal: 4,
     alignItems: "flex-end",
     borderTopWidth: 1,
-    borderTopColor: "#EFEFEF",
+    borderTopColor: P.border,
   },
   navItem: {
     flex: 1,
@@ -150,7 +133,7 @@ const styles = StyleSheet.create({
     backgroundColor: RED,
     borderRadius: 1.5,
   },
-  navIcon: { width: 26, height: 26, tintColor: "#838383" },
+  navIcon: { width: 26, height: 26, tintColor: P.textTertiary },
   navIconActive: { tintColor: RED },
   badge: {
     position: "absolute",
@@ -164,10 +147,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 3,
   },
-  badgeText: { color: "#fff", fontSize: 10, fontWeight: "700" },
+  badgeText: { color: P.surface, fontSize: 10, fontWeight: "700" },
   navLabel: {
     fontSize: 10,
-    color: "#838383",
+    color: P.textTertiary,
     textAlign: "center",
     lineHeight: 13,
     height: 26,
@@ -196,9 +179,9 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: "#070707",
+    backgroundColor: P.ink,
     borderWidth: 2,
-    borderColor: "#fff",
+    borderColor: P.surface,
     alignItems: "center",
     justifyContent: "center",
   },

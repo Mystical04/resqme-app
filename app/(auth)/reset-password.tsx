@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Palette as P } from "@/constants/theme";
 
 import ambulance from "@/assets/images/Ambulances.png";
 import lockIcon  from "@/assets/images/Lock1.png";
@@ -88,7 +89,7 @@ export default function ResetPasswordPage() {
 
   return (
     <SafeAreaView
-      style={{ flex: 1, backgroundColor: "#DE2A2A" }}
+      style={{ flex: 1, backgroundColor: P.red }}
       edges={["top", "left", "right"]}
     >
       <View style={{ flex: 1 }}>
@@ -126,12 +127,12 @@ export default function ResetPasswordPage() {
           }}
         >
           {/* Password field */}
-          <Text style={{ color: "#030202", fontSize: 20, marginBottom: 8 }}>{"Password"}</Text>
+          <Text style={{ color: P.ink, fontSize: 20, marginBottom: 8 }}>{"Password"}</Text>
           <View
             style={{
               flexDirection: "row",
               alignItems: "center",
-              borderColor: passwordError ? "#DE2A2A" : "#C4C2C2",
+              borderColor: passwordError ? P.red : P.border,
               borderRadius: 18,
               borderWidth: 1,
               paddingHorizontal: 16,
@@ -142,7 +143,7 @@ export default function ResetPasswordPage() {
             <Image source={lockIcon} resizeMode="contain" style={{ width: 22, height: 22, marginRight: 12 }} />
             <TextInput
               placeholder="Enter your new password"
-              placeholderTextColor="rgba(3, 2, 2, 0.3)"
+              placeholderTextColor={P.textTertiary}
               value={password}
               onChangeText={(text) => {
                 setPassword(text);
@@ -150,7 +151,7 @@ export default function ResetPasswordPage() {
               }}
               onBlur={() => setPasswordError(validatePassword(password))}
               secureTextEntry={!showPassword}
-              style={{ flex: 1, color: "#030202", fontSize: 20 }}
+              style={{ flex: 1, color: P.ink, fontSize: 20 }}
             />
             <TouchableOpacity onPress={togglePassword} activeOpacity={1}>
               <Animated.Image
@@ -161,18 +162,18 @@ export default function ResetPasswordPage() {
             </TouchableOpacity>
           </View>
           {passwordError !== "" && (
-            <Text style={{ color: "#DE2A2A", fontSize: 13, marginTop: 6 }}>{passwordError}</Text>
+            <Text style={{ color: P.red, fontSize: 13, marginTop: 6 }}>{passwordError}</Text>
           )}
 
           <View style={{ height: 24 }} />
 
           {/* Confirm Password field */}
-          <Text style={{ color: "#030202", fontSize: 20, marginBottom: 8 }}>{"Confirm Password"}</Text>
+          <Text style={{ color: P.ink, fontSize: 20, marginBottom: 8 }}>{"Confirm Password"}</Text>
           <View
             style={{
               flexDirection: "row",
               alignItems: "center",
-              borderColor: confirmPasswordError ? "#DE2A2A" : "#C4C2C2",
+              borderColor: confirmPasswordError ? P.red : P.border,
               borderRadius: 18,
               borderWidth: 1,
               paddingHorizontal: 16,
@@ -183,7 +184,7 @@ export default function ResetPasswordPage() {
             <Image source={lockIcon} resizeMode="contain" style={{ width: 22, height: 22, marginRight: 12 }} />
             <TextInput
               placeholder="Confirm your new password"
-              placeholderTextColor="rgba(3, 2, 2, 0.3)"
+              placeholderTextColor={P.textTertiary}
               value={confirmPassword}
               onChangeText={(text) => {
                 setConfirmPassword(text);
@@ -195,7 +196,7 @@ export default function ResetPasswordPage() {
                 else                             setConfirmPasswordError("");
               }}
               secureTextEntry={!showConfirmPassword}
-              style={{ flex: 1, color: "#030202", fontSize: 20 }}
+              style={{ flex: 1, color: P.ink, fontSize: 20 }}
             />
             <TouchableOpacity onPress={toggleConfirmPassword} activeOpacity={1}>
               <Animated.Image
@@ -206,7 +207,7 @@ export default function ResetPasswordPage() {
             </TouchableOpacity>
           </View>
           {confirmPasswordError !== "" && (
-            <Text style={{ color: "#DE2A2A", fontSize: 13, marginTop: 6 }}>{confirmPasswordError}</Text>
+            <Text style={{ color: P.red, fontSize: 13, marginTop: 6 }}>{confirmPasswordError}</Text>
           )}
 
           <View style={{ height: 40 }} />
@@ -214,7 +215,8 @@ export default function ResetPasswordPage() {
           {/* Submit */}
           <TouchableOpacity
             style={{
-              backgroundColor: loading ? "#e57373" : "#DE2A2A",
+              backgroundColor: P.ink,
+              opacity: loading ? 0.6 : 1,
               borderRadius: 48,
               paddingVertical: 22,
               alignItems: "center",

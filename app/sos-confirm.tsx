@@ -30,7 +30,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const RED = "#DE2B2B";
+import { Palette as P } from "@/constants/theme";
 
 const CATEGORIES = [
   {
@@ -227,7 +227,7 @@ export default function SosConfirmScreen() {
           onPress={() => router.back()}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Ionicons name="arrow-back" size={24} color="#fff" />
+          <Ionicons name="chevron-back" size={24} color={P.surface} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Emergency</Text>
         <View style={styles.headerSpacer} />
@@ -241,11 +241,13 @@ export default function SosConfirmScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Subtitle */}
-        <Text style={styles.subtitle}>
-          You have {sosTimer} seconds to choose. If the timer hits zero, it
-          automatically broadcasts the SOS.
-        </Text>
+        {/* Countdown */}
+        <View style={styles.timerCard}>
+          <Text style={styles.timerCount}>{count}</Text>
+          <Text style={styles.subtitle}>
+            Choose what&apos;s happening. Your SOS sends automatically when the timer ends.
+          </Text>
+        </View>
 
         {/* Share with */}
         <Text style={styles.servicesLabel}>Share with</Text>
@@ -271,11 +273,7 @@ export default function SosConfirmScreen() {
           })}
         </ScrollView>
 
-        {/* Available services + Timer row */}
-        <View style={styles.servicesRow}>
-          <Text style={styles.servicesLabel}>Available services</Text>
-          <Text style={styles.timerLabel}>Timer: {count}s</Text>
-        </View>
+        <Text style={styles.servicesLabel}>What&apos;s happening?</Text>
 
         {/* Category cards */}
         {CATEGORIES.map((cat) => (
@@ -295,7 +293,7 @@ export default function SosConfirmScreen() {
               <Text style={styles.cardTitle}>{cat.title}</Text>
               <Text style={styles.cardDesc}>{cat.description}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={20} color="#aaa" />
+            <Ionicons name="chevron-forward" size={18} color={P.textTertiary} />
           </TouchableOpacity>
         ))}
 
@@ -310,7 +308,7 @@ export default function SosConfirmScreen() {
       </ScrollView>
       {loading && (
         <View style={styles.loadingOverlay}>
-          <ActivityIndicator color={RED} size="large" />
+          <ActivityIndicator color={P.red} size="large" />
         </View>
       )}
 
@@ -321,23 +319,23 @@ export default function SosConfirmScreen() {
             <Ionicons
               name={fallback === "no_location" ? "location-outline" : "cloud-offline-outline"}
               size={40}
-              color={RED}
+              color={P.red}
             />
             <Text style={styles.fallbackTitle}>{FALLBACK_TEXT[fallback].title}</Text>
             <Text style={styles.fallbackBody}>{FALLBACK_TEXT[fallback].body}</Text>
             {fallback === "offline" && (
               <View style={styles.retryingRow}>
-                <ActivityIndicator color={RED} size="small" />
+                <ActivityIndicator color={P.red} size="small" />
                 <Text style={styles.retryingText}>Still trying to send your SOS…</Text>
               </View>
             )}
 
             <TouchableOpacity style={styles.fallbackBtn} onPress={handleSms} activeOpacity={0.85}>
-              <Ionicons name="chatbubble-ellipses" size={18} color="#fff" />
+              <Ionicons name="chatbubble-ellipses" size={18} color={P.surface} />
               <Text style={styles.fallbackBtnText}>SMS my emergency contacts</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.fallbackBtn} onPress={callEmergency} activeOpacity={0.85}>
-              <Ionicons name="call" size={18} color="#fff" />
+              <Ionicons name="call" size={18} color={P.surface} />
               <Text style={styles.fallbackBtnText}>Call {EMERGENCY_NUMBER}</Text>
             </TouchableOpacity>
             {fallback === "no_location" && (
@@ -363,10 +361,10 @@ export default function SosConfirmScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#FFEEEE",
+    backgroundColor: P.background,
   },
   header: {
-    backgroundColor: RED,
+    backgroundColor: P.red,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -375,7 +373,7 @@ const styles = StyleSheet.create({
   },
   headerSpacer: { width: 24 },
   headerTitle: {
-    color: "#fff",
+    color: P.surface,
     fontSize: 20,
     fontWeight: "700",
   },
@@ -387,32 +385,37 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 20,
   },
-  subtitle: {
-    fontSize: 14,
-    fontWeight: "300",
-    color: "#070707",
-    textAlign: "center",
+  timerCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: P.redTint,
+    borderRadius: 14,
+    padding: 14,
     marginBottom: 20,
+  },
+  timerCount: {
+    fontSize: 28,
+    fontWeight: "800",
+    color: P.red,
+    minWidth: 48,
+    textAlign: "center",
+  },
+  subtitle: {
+    flex: 1,
+    fontSize: 14,
+    color: P.ink,
     lineHeight: 20,
   },
-  servicesRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 12,
-  },
   servicesLabel: {
-    fontSize: 16,
-    fontWeight: "400",
-    color: "#070707",
-  },
-  timerLabel: {
-    fontSize: 16,
-    fontWeight: "400",
-    color: "#070707",
+    fontSize: 12,
+    fontWeight: "700",
+    color: P.textTertiary,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    marginBottom: 10,
   },
   chipsScroll: {
-    marginTop: 8,
     marginBottom: 20,
     marginHorizontal: -20,
   },
@@ -423,32 +426,26 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   chip: {
-    backgroundColor: "#fff",
-    borderRadius: 32,
+    backgroundColor: P.surface,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: P.border,
     paddingHorizontal: 16,
-    paddingVertical: 9,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.12,
-    shadowRadius: 3,
-    elevation: 2,
+    paddingVertical: 8,
   },
-  chipActive: { backgroundColor: "#070707" },
-  chipText: { fontSize: 14, color: "#070707", fontWeight: "500" },
-  chipTextActive: { color: "#fff" },
+  chipActive: { backgroundColor: P.ink, borderColor: P.ink },
+  chipText: { fontSize: 14, color: P.ink, fontWeight: "600" },
+  chipTextActive: { color: P.surface },
   card: {
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    paddingHorizontal: 16,
+    backgroundColor: P.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: P.border,
+    paddingHorizontal: 14,
     paddingVertical: 14,
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 10,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3,
   },
   cardIcon: {
     width: 40,
@@ -460,27 +457,28 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 16,
-    fontWeight: "600",
-    color: "#070707",
+    fontWeight: "700",
+    color: P.ink,
     marginBottom: 2,
   },
   cardDesc: {
-    fontSize: 12,
-    fontWeight: "300",
-    color: "#070707",
-    lineHeight: 16,
+    fontSize: 13,
+    color: P.textSecondary,
+    lineHeight: 18,
   },
   cancelBtn: {
-    backgroundColor: RED,
-    borderRadius: 48,
-    height: 70,
+    backgroundColor: P.surface,
+    borderWidth: 1,
+    borderColor: P.border,
+    borderRadius: 14,
+    height: 56,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 24,
+    marginTop: 14,
   },
   cancelText: {
-    color: "#fff",
-    fontSize: 20,
+    color: P.ink,
+    fontSize: 17,
     fontWeight: "700",
   },
   fallbackOverlay: {
@@ -491,29 +489,29 @@ const styles = StyleSheet.create({
     zIndex: 100,
   },
   fallbackCard: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
+    backgroundColor: P.surface,
+    borderRadius: 20,
     padding: 20,
     alignItems: "center",
     gap: 10,
   },
-  fallbackTitle: { fontSize: 20, fontWeight: "700", color: "#070707" },
-  fallbackBody: { fontSize: 14, color: "#070707", textAlign: "center", lineHeight: 20 },
+  fallbackTitle: { fontSize: 20, fontWeight: "700", color: P.ink },
+  fallbackBody: { fontSize: 14, color: P.textSecondary, textAlign: "center", lineHeight: 20 },
   retryingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  retryingText: { fontSize: 13, color: "rgba(7,7,7,0.6)" },
+  retryingText: { fontSize: 13, color: P.textSecondary },
   fallbackBtn: {
     alignSelf: "stretch",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: RED,
-    borderRadius: 48,
+    backgroundColor: P.red,
+    borderRadius: 14,
     height: 52,
   },
-  fallbackBtnText: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  fallbackBtnText: { color: P.surface, fontSize: 16, fontWeight: "700" },
   fallbackSecondary: { paddingVertical: 6 },
-  fallbackSecondaryText: { color: RED, fontSize: 14, fontWeight: "600" },
+  fallbackSecondaryText: { color: P.ink, fontSize: 14, fontWeight: "600" },
   loadingOverlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(255,255,255,0.75)",

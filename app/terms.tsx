@@ -6,14 +6,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
-const RED   = "#DE2B2B";
-const CREAM = "#FFEDED";
-const DARK  = "#361717";
+import { ScreenHeader } from "@/components/screen-header";
+import { Palette as P } from "@/constants/theme";
 
 const LAST_UPDATED = "30 April 2026";
 const APP_NAME     = "ResQMe";
@@ -89,218 +86,118 @@ export default function TermsScreen() {
   const router = useRouter();
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top"]}>
-      <StatusBar style="light" />
-      <View style={styles.container}>
+    <View style={styles.container}>
+      <StatusBar style="dark" />
+      <ScreenHeader
+        title="Terms of Service"
+        subtitle={`Last updated ${LAST_UPDATED}`}
+        onBack={() => router.back()}
+      />
 
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
-            <Ionicons name="arrow-back" size={24} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Terms of Service</Text>
-          <TouchableOpacity hitSlop={8}>
-            <Ionicons name="notifications" size={24} color="#fff" />
-          </TouchableOpacity>
+      <ScrollView
+        contentContainerStyle={styles.body}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Emergency notice */}
+        <View style={styles.noticeBanner}>
+          <Ionicons name="alert-circle" size={20} color={P.red} />
+          <Text style={styles.noticeText}>
+            {APP_NAME} does <Text style={styles.noticeBold}>not</Text> replace
+            professional emergency services. Always call{" "}
+            <Text style={styles.noticeBold}>999</Text> in a life-threatening
+            situation.
+          </Text>
         </View>
 
-        <ScrollView
-          contentContainerStyle={styles.body}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Page title */}
-          <Text style={styles.pageTitle}>Terms of Service{"\n"}& Liability Waiver</Text>
-          <Text style={styles.lastUpdated}>Last updated: {LAST_UPDATED}</Text>
-
-          {/* Emergency notice */}
-          <View style={styles.noticeBanner}>
-            <View style={styles.noticeIconWrap}>
-              <Ionicons name="alert-circle" size={22} color={RED} />
-            </View>
-            <View style={styles.noticeContent}>
-              <Text style={styles.noticeHeading}>Important Notice</Text>
-              <Text style={styles.noticeText}>
-                {APP_NAME} is a community-based tool and does{" "}
-                <Text style={styles.noticeBold}>not</Text> replace
-                professional emergency services. Always call{" "}
-                <Text style={styles.noticeBold}>999</Text> in a
-                life-threatening situation.
+        {/* Sections */}
+        {SECTIONS.map((sec) => (
+          <View key={sec.num} style={styles.card}>
+            <View style={styles.cardHeader}>
+              <View style={styles.iconTile}>
+                <Ionicons name={sec.icon} size={18} color={P.ink} />
+              </View>
+              <Text style={styles.cardTitle}>
+                {sec.num}. {sec.title}
               </Text>
             </View>
+            <Text style={styles.cardBody}>{sec.body}</Text>
           </View>
+        ))}
 
-          {/* Section cards */}
-          {SECTIONS.map((sec) => (
-            <View key={sec.num} style={styles.card}>
-              {/* Card header */}
-              <View style={styles.cardHeader}>
-                <View style={styles.numBadge}>
-                  <Text style={styles.numText}>{sec.num}</Text>
-                </View>
-                <Ionicons name={sec.icon} size={18} color={RED} style={styles.sectionIcon} />
-                <Text style={styles.cardTitle}>{sec.title}</Text>
-              </View>
-
-              <View style={styles.divider} />
-
-              {/* Card body */}
-              <Text style={styles.cardBody}>{sec.body}</Text>
-            </View>
-          ))}
-
-          {/* Footer */}
-          <View style={styles.footerCard}>
-            <Ionicons name="mail-outline" size={16} color="#888" style={{ marginRight: 6 }} />
-            <Text style={styles.footerText}>
-              Questions? Contact the {ORG_NAME}.
-            </Text>
-          </View>
-        </ScrollView>
-      </View>
-    </SafeAreaView>
+        <Text style={styles.footerText}>
+          Questions? Contact the {ORG_NAME}.
+        </Text>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe:      { flex: 1, backgroundColor: RED },
-  container: { flex: 1, backgroundColor: CREAM },
-
-  header: {
-    backgroundColor: RED,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 16,
-  },
-  headerTitle: {
-    color: "#fff",
-    fontSize: 20,
-    fontWeight: "bold",
-    flex: 1,
-    textAlign: "center",
-  },
+  container: { flex: 1, backgroundColor: P.background },
 
   body: {
-    padding: 16,
+    padding: 20,
     paddingBottom: 48,
   },
 
-  pageTitle: {
-    color: DARK,
-    fontSize: 24,
-    fontWeight: "bold",
-    lineHeight: 32,
-    marginBottom: 4,
-  },
-  lastUpdated: {
-    fontSize: 12,
-    color: "#888",
-    marginBottom: 16,
-  },
-
-  /* Notice banner */
   noticeBanner: {
     flexDirection: "row",
     alignItems: "flex-start",
-    backgroundColor: "#fff8f8",
-    borderWidth: 1,
-    borderColor: "#f5c0c0",
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 20,
-  },
-  noticeIconWrap: {
-    marginRight: 10,
-    marginTop: 1,
-  },
-  noticeContent: { flex: 1 },
-  noticeHeading: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: RED,
-    marginBottom: 4,
+    gap: 10,
+    backgroundColor: P.redTint,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
   },
   noticeText: {
-    fontSize: 12,
-    color: "#444",
-    lineHeight: 18,
+    flex: 1,
+    fontSize: 14,
+    color: P.ink,
+    lineHeight: 21,
   },
   noticeBold: {
     fontWeight: "700",
-    color: RED,
+    color: P.red,
   },
 
-  /* Section card */
   card: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.07,
-    shadowRadius: 4,
-    elevation: 3,
-    overflow: "hidden",
+    backgroundColor: P.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: P.border,
+    padding: 16,
+    marginBottom: 10,
   },
   cardHeader: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    backgroundColor: "#fafafa",
+    gap: 12,
+    marginBottom: 10,
   },
-  numBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: RED,
+  iconTile: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: P.background,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 8,
-    flexShrink: 0,
-  },
-  numText: {
-    color: "#fff",
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  sectionIcon: {
-    marginRight: 6,
   },
   cardTitle: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: "700",
-    color: DARK,
+    color: P.ink,
   },
-
-  divider: {
-    height: 1,
-    backgroundColor: "#f0f0f0",
-  },
-
   cardBody: {
-    fontSize: 13,
-    color: "#444",
-    lineHeight: 21,
-    padding: 14,
+    fontSize: 14,
+    color: P.textSecondary,
+    lineHeight: 22,
   },
 
-  /* Footer */
-  footerCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 8,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: "#ddd",
-  },
   footerText: {
-    fontSize: 12,
-    color: "#888",
+    fontSize: 13,
+    color: P.textTertiary,
     textAlign: "center",
+    marginTop: 12,
   },
 });

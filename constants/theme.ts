@@ -27,6 +27,26 @@ export const Colors = {
   },
 };
 
+/**
+ * ResQMe palette. Neutral surfaces keep the app calm to look at; red is reserved for
+ * emergencies and SOS so it always means "act now". Status colours are muted for
+ * comfort but keep strong contrast on white.
+ */
+export const Palette = {
+  ink: '#1B1F24',
+  textSecondary: '#5B6470',
+  textTertiary: '#8A929C',
+  background: '#F5F6F8',
+  surface: '#FFFFFF',
+  border: '#E4E7EB',
+  red: '#C62828',
+  redTint: '#FCEBEA',
+  green: '#1E7D4F',
+  greenTint: '#E6F3EC',
+  amber: '#B45309',
+  amberTint: '#FDF1E2',
+};
+
 export const Fonts = Platform.select({
   ios: {
     /** iOS `UIFontDescriptorSystemDesignDefault` */

@@ -16,7 +16,8 @@ import {
 } from "react-native";
 import MapView, { type Region } from "react-native-maps";
 import { PingMarker } from "@/components/ping-marker";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ScreenHeader } from "@/components/screen-header";
+import { Palette as P } from "@/constants/theme";
 
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -24,8 +25,6 @@ import { userMessage } from "@/utils/errors";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useRouter } from "expo-router";
 
-const RED = "#DE2B2B";
-const DARK = "#070707";
 const SCREEN_HEIGHT = Dimensions.get("window").height;
 const DRAWER_HEIGHT = SCREEN_HEIGHT * 0.6;
 
@@ -97,46 +96,48 @@ function AlertCard({ item }: { item: ActiveAlert }) {
     }
   }
 
+  const categoryLabel = item.category
+    ? (FILTERS.find((f) => f.key === item.category)?.label ?? item.category)
+    : null;
+
   return (
     <View style={cardStyles.card}>
-      <View style={cardStyles.badgeRow}>
-        <View style={[cardStyles.typeBadge, isfall && cardStyles.typeBadgeFall]}>
-          <Ionicons name={isfall ? "alert-circle" : "warning"} size={14} color="#fff" />
-          <Text style={cardStyles.typeBadgeText}>
-            {isfall ? "Fall Detected SOS" : "Manual SOS"}
+      <View style={cardStyles.tagRow}>
+        <View style={[cardStyles.tag, isfall ? cardStyles.tagFall : cardStyles.tagSos]}>
+          <Ionicons name={isfall ? "alert-circle" : "warning"} size={12} color={isfall ? P.amber : P.red} />
+          <Text style={[cardStyles.tagText, { color: isfall ? P.amber : P.red }]}>
+            {isfall ? "Fall detected" : "Manual SOS"}
           </Text>
         </View>
-        {item.category && (
-          <View style={cardStyles.categoryBadge}>
-            <Text style={cardStyles.categoryBadgeText}>
-              {FILTERS.find((f) => f.key === item.category)?.label ?? item.category}
-            </Text>
+        {categoryLabel && (
+          <View style={cardStyles.tag}>
+            <Text style={cardStyles.tagText}>{categoryLabel}</Text>
           </View>
         )}
+        <Text style={cardStyles.time}>{relativeTime(item.triggeredAt)}</Text>
       </View>
       <Text style={cardStyles.victimName}>{item.victimName}</Text>
       <View style={cardStyles.meta}>
-        <Ionicons name="location-outline" size={13} color="#888" />
+        <Ionicons name="location-outline" size={13} color={P.textTertiary} />
         <Text style={cardStyles.metaText}>
           {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}
         </Text>
-        <Ionicons name="time-outline" size={13} color="#888" style={{ marginLeft: 8 }} />
-        <Text style={cardStyles.metaText}>{relativeTime(item.triggeredAt)}</Text>
       </View>
-      <TouchableOpacity
-        style={[cardStyles.respondBtn, item.hasAcceptedResponder && cardStyles.respondBtnDispatched]}
-        activeOpacity={item.hasAcceptedResponder ? 1 : 0.8}
-        onPress={item.hasAcceptedResponder ? undefined : handleRespond}
-        disabled={item.hasAcceptedResponder || responding}
-      >
-        <Text style={cardStyles.respondBtnText}>
-          {item.hasAcceptedResponder
-            ? "Another responder dispatched"
-            : responding
-            ? "Responding…"
-            : "Respond"}
-        </Text>
-      </TouchableOpacity>
+      {item.hasAcceptedResponder ? (
+        <View style={cardStyles.dispatched}>
+          <Ionicons name="medkit-outline" size={15} color={P.textSecondary} />
+          <Text style={cardStyles.dispatchedText}>Another responder is on the way</Text>
+        </View>
+      ) : (
+        <TouchableOpacity
+          style={cardStyles.respondBtn}
+          activeOpacity={0.85}
+          onPress={handleRespond}
+          disabled={responding}
+        >
+          <Text style={cardStyles.respondBtnText}>{responding ? "Responding…" : "Respond"}</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
@@ -155,7 +156,6 @@ export default function AlertsScreen() {
   const [userCoords, setUserCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState<AlertCategory | "all">("all");
-  const insets = useSafeAreaInsets();
 
   const { isAuthenticated: isConvexAuthenticated } = useConvexAuth();
   const activeAlerts = useQuery(api.alerts.listActive) ?? [];
@@ -287,7 +287,7 @@ export default function AlertsScreen() {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
       <MapView
         ref={mapRef}
@@ -298,61 +298,78 @@ export default function AlertsScreen() {
       </MapView>
 
       <View style={styles.overlay} pointerEvents="box-none">
-        <View style={[styles.header, { paddingTop: 12 + insets.top }]}>
-          <View style={styles.headerBtn} />
-          <Text style={styles.headerTitle}>Active Alerts</Text>
-          <View style={styles.headerRight}>
-            <TouchableOpacity style={styles.headerBtn}>
-              <View>
-                <Ionicons name="notifications" size={24} color="#fff" />
-              </View>
+        <ScreenHeader
+          title="Active alerts"
+          subtitle={isOnDuty ? "Emergencies you can respond to" : "Responder duty is off"}
+          right={
+            <TouchableOpacity style={styles.iconBtn} accessibilityLabel="Notifications">
+              <Ionicons name="notifications-outline" size={22} color={P.ink} />
             </TouchableOpacity>
-          </View>
-        </View>
+          }
+        />
 
         <View style={styles.content} pointerEvents="box-none">
-          <TouchableOpacity
-            style={[styles.alertBanner, !isOnDuty && styles.alertBannerDisabled]}
-            activeOpacity={isOnDuty ? 0.85 : 1}
-            onPress={isOnDuty ? openDrawer : undefined}
-            disabled={!isOnDuty}
-          >
-            {isOnDuty ? (
-              <Text style={styles.alertBannerText}>
-                <Text style={styles.alertBannerBold}>{alertCount} </Text>
-                {alertCount === 1 ? "Emergency Case" : "Emergency Cases"} found.
-                Click to show.
-              </Text>
-            ) : (
-              <Text style={styles.alertBannerText}>
-                To Enable → Account → Responder Duty
-              </Text>
-            )}
-          </TouchableOpacity>
+          {/* Status: red only when there are emergencies to respond to */}
+          {!isOnDuty ? (
+            <TouchableOpacity
+              style={styles.statusCard}
+              activeOpacity={0.8}
+              onPress={() => router.push("/(tabs)/account")}
+            >
+              <View style={[styles.statusIcon, { backgroundColor: P.background }]}>
+                <Ionicons name="shield-outline" size={20} color={P.textSecondary} />
+              </View>
+              <View style={styles.grow}>
+                <Text style={styles.statusTitle}>{"You're off duty"}</Text>
+                <Text style={styles.statusSub}>Turn on Responder Duty in Account to see and respond to SOS alerts.</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={P.textTertiary} />
+            </TouchableOpacity>
+          ) : alertCount > 0 ? (
+            <TouchableOpacity style={[styles.statusCard, styles.statusCardAlert]} activeOpacity={0.85} onPress={openDrawer}>
+              <View style={[styles.statusIcon, styles.statusIconAlert]}>
+                <Ionicons name="warning" size={20} color={P.surface} />
+              </View>
+              <View style={styles.grow}>
+                <Text style={[styles.statusTitle, styles.onRed]}>
+                  {alertCount} active {alertCount === 1 ? "emergency" : "emergencies"}
+                </Text>
+                <Text style={[styles.statusSub, styles.onRedSub]}>Tap to view and respond</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={P.surface} />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity style={styles.statusCard} activeOpacity={0.8} onPress={openDrawer}>
+              <View style={[styles.statusIcon, { backgroundColor: P.greenTint }]}>
+                <Ionicons name="shield-checkmark" size={20} color={P.green} />
+              </View>
+              <View style={styles.grow}>
+                <Text style={styles.statusTitle}>No active emergencies</Text>
+                <Text style={styles.statusSub}>New SOS alerts will appear here</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={P.textTertiary} />
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity
             style={styles.locationCard}
             onPress={goToMyLocation}
             activeOpacity={0.7}
           >
-            <View style={styles.locationTextGroup}>
-              <Text style={styles.locationLabel}>
-                Current Broadcast Location
-              </Text>
-              <Text style={styles.locationValue}>{locationName}</Text>
+            <View style={styles.grow}>
+              <Text style={styles.locationLabel}>Your broadcast location</Text>
+              <Text style={styles.locationValue} numberOfLines={1}>{locationName}</Text>
             </View>
-            <Ionicons
-              name="location"
-              size={22}
-              color={locating ? "#aaa" : RED}
-            />
+            <View style={styles.locateBtn}>
+              <Ionicons name="locate" size={18} color={locating ? P.textTertiary : P.ink} />
+            </View>
           </TouchableOpacity>
 
           <View style={styles.noticeBanner}>
-            <Ionicons name="alert-circle" size={14} color={RED} style={{ marginRight: 6, marginTop: 1 }} />
+            <Ionicons name="information-circle-outline" size={16} color={P.textSecondary} />
             <Text style={styles.noticeText}>
-              ResQMe does <Text style={styles.noticeBold}>not</Text> replace emergency services.
-              Call <Text style={styles.noticeBold}>999</Text> for life-threatening situations.{" "}
+              {"ResQMe doesn't replace emergency services. Call "}
+              <Text style={styles.noticeBold}>999</Text> for life-threatening situations.{" "}
               <Text style={styles.noticeLink} onPress={() => router.push("/terms")}>Read more</Text>
             </Text>
           </View>
@@ -363,7 +380,7 @@ export default function AlertsScreen() {
               activeOpacity={0.7}
               onPress={zoomIn}
             >
-              <Ionicons name="add" size={22} color={DARK} />
+              <Ionicons name="add" size={22} color={P.ink} />
             </TouchableOpacity>
             <View style={styles.zoomSeparator} />
             <TouchableOpacity
@@ -371,7 +388,7 @@ export default function AlertsScreen() {
               activeOpacity={0.7}
               onPress={zoomOut}
             >
-              <Ionicons name="remove" size={22} color={DARK} />
+              <Ionicons name="remove" size={22} color={P.ink} />
             </TouchableOpacity>
           </View>
         </View>
@@ -392,9 +409,9 @@ export default function AlertsScreen() {
           >
             <View style={styles.drawerHandle} />
             <View style={styles.drawerHeader}>
-              <Text style={styles.drawerTitle}>Active Alerts</Text>
-              <View style={styles.drawerBadge}>
-                <Text style={styles.drawerBadgeText}>{alertCount}</Text>
+              <Text style={styles.drawerTitle}>Active alerts</Text>
+              <View style={[styles.drawerBadge, alertCount === 0 && styles.drawerBadgeEmpty]}>
+                <Text style={[styles.drawerBadgeText, alertCount === 0 && styles.drawerBadgeTextEmpty]}>{alertCount}</Text>
               </View>
             </View>
 
@@ -430,12 +447,11 @@ export default function AlertsScreen() {
 
             {filteredAlerts.length === 0 ? (
               <View style={styles.emptyState}>
-                <Ionicons
-                  name="checkmark-circle-outline"
-                  size={48}
-                  color="#ccc"
-                />
-                <Text style={styles.emptyText}>No active alerts nearby</Text>
+                <View style={[styles.statusIcon, { backgroundColor: P.greenTint }]}>
+                  <Ionicons name="shield-checkmark" size={20} color={P.green} />
+                </View>
+                <Text style={styles.emptyTitle}>No active emergencies</Text>
+                <Text style={styles.emptyText}>New SOS alerts will appear here</Text>
               </View>
             ) : (
               <FlatList
@@ -455,88 +471,53 @@ export default function AlertsScreen() {
 
 const cardStyles = StyleSheet.create({
   card: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
+    backgroundColor: P.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: P.border,
     padding: 14,
     marginBottom: 10,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
   },
-  badgeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 8,
-  },
-  typeBadge: {
+  tagRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 10 },
+  tag: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: RED,
-    borderRadius: 6,
-    paddingHorizontal: 8,
+    backgroundColor: P.background,
+    borderRadius: 999,
+    paddingHorizontal: 9,
     paddingVertical: 3,
   },
-  typeBadgeFall: {
-    backgroundColor: "#FF6B00",
+  tagSos: { backgroundColor: P.redTint },
+  tagFall: { backgroundColor: P.amberTint },
+  tagText: { fontSize: 11, fontWeight: "700", color: P.textSecondary },
+  time: { marginLeft: "auto", fontSize: 12, color: P.textTertiary },
+  victimName: { fontSize: 16, fontWeight: "700", color: P.ink, marginBottom: 4 },
+  meta: { flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 14 },
+  metaText: { fontSize: 12, color: P.textTertiary },
+  respondBtn: {
+    backgroundColor: P.red,
+    borderRadius: 12,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  typeBadgeText: {
-    color: "#fff",
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  categoryBadge: {
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: "#D0D0D0",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  categoryBadgeText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#555",
-  },
-  victimName: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: DARK,
-    marginBottom: 6,
-  },
-  meta: {
+  respondBtnText: { color: P.surface, fontSize: 15, fontWeight: "700" },
+  dispatched: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 3,
-    marginBottom: 12,
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: P.background,
+    borderRadius: 12,
+    height: 44,
   },
-  metaText: {
-    fontSize: 12,
-    color: "#888",
-  },
-  respondBtn: {
-    backgroundColor: RED,
-    borderRadius: 8,
-    paddingVertical: 10,
-    alignItems: "center",
-  },
-  respondBtnDone: {
-    backgroundColor: "#4CAF50",
-  },
-  respondBtnDispatched: {
-    backgroundColor: "#9E9E9E",
-  },
-  respondBtnText: {
-    color: "#fff",
-    fontSize: 14,
-    fontWeight: "700",
-  },
+  dispatchedText: { color: P.textSecondary, fontSize: 14, fontWeight: "600" },
 });
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#E8E2D9" },
+  root: { flex: 1, backgroundColor: P.background },
+  grow: { flex: 1 },
 
   mapBg: {
     position: "absolute",
@@ -547,109 +528,88 @@ const styles = StyleSheet.create({
   },
 
   overlay: { flex: 1 },
-
-  header: {
-    backgroundColor: RED,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  headerBtn: { width: 36, alignItems: "center" },
-  headerTitle: {
-    color: "#fff",
-    fontSize: 18,
-    fontWeight: "bold",
-  },
-  headerRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
+  iconBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
 
   content: {
     flex: 1,
     paddingHorizontal: 16,
     paddingTop: 12,
+    gap: 8,
   },
 
-  alertBanner: {
-    backgroundColor: RED,
-    borderRadius: 10,
+  // Status card
+  statusCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: P.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: P.border,
+    padding: 14,
+  },
+  statusCardAlert: { backgroundColor: P.red, borderColor: P.red },
+  statusIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  statusIconAlert: { backgroundColor: "rgba(255,255,255,0.18)" },
+  statusTitle: { fontSize: 16, fontWeight: "700", color: P.ink },
+  statusSub: { fontSize: 13, color: P.textSecondary, marginTop: 2, lineHeight: 18 },
+  onRed: { color: P.surface },
+  onRedSub: { color: "rgba(255,255,255,0.9)" },
+
+  // Location
+  locationCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: P.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: P.border,
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    marginBottom: 6,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 3,
+    paddingVertical: 12,
   },
-  alertBannerText: { color: "#fff", fontSize: 14 },
-  alertBannerBold: { fontWeight: "bold", fontSize: 14 },
-  alertBannerDisabled: { opacity: 0.45 },
+  locationLabel: { fontSize: 12, color: P.textTertiary, marginBottom: 2 },
+  locationValue: { fontSize: 15, fontWeight: "600", color: P.ink },
+  locateBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: P.background,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 
+  // Notice
   noticeBanner: {
     flexDirection: "row",
     alignItems: "flex-start",
-    backgroundColor: "rgba(255,255,255,0.88)",
-    borderLeftWidth: 3,
-    borderLeftColor: RED,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    marginTop: 6,
+    gap: 8,
+    backgroundColor: "rgba(255,255,255,0.94)",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: P.border,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
   },
-  noticeText: {
-    flex: 1,
-    fontSize: 11,
-    color: "#444",
-    lineHeight: 16,
-  },
-  noticeBold: {
-    fontWeight: "700",
-    color: RED,
-  },
-  noticeLink: {
-    fontWeight: "700",
-    color: RED,
-    textDecorationLine: "underline",
-  },
+  noticeText: { flex: 1, fontSize: 12, color: P.textSecondary, lineHeight: 17 },
+  noticeBold: { fontWeight: "700", color: P.red },
+  noticeLink: { fontWeight: "600", color: P.ink, textDecorationLine: "underline" },
 
-  locationCard: {
-    backgroundColor: "#fff",
-    borderRadius: 11,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  locationTextGroup: { flex: 1 },
-  locationLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: DARK,
-    marginBottom: 2,
-  },
-  locationValue: { fontSize: 13, color: DARK },
-
+  // Zoom
   zoomCard: {
     position: "absolute",
-    right: 0,
+    right: 16,
     bottom: 120,
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3,
+    backgroundColor: P.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: P.border,
     overflow: "hidden",
   },
   zoomBtn: {
@@ -658,40 +618,32 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  zoomSeparator: {
-    height: 1,
-    backgroundColor: "#E0E0E0",
-    marginHorizontal: 6,
-  },
+  zoomSeparator: { height: 1, backgroundColor: P.border },
 
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.4)",
+    backgroundColor: "rgba(27,31,36,0.4)",
   },
 
+  // Drawer
   drawer: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
     height: DRAWER_HEIGHT,
-    backgroundColor: "#F5F5F5",
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    backgroundColor: P.background,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingBottom: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 10,
   },
   drawerHandle: {
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#D0D0D0",
+    backgroundColor: P.border,
     alignSelf: "center",
-    marginTop: 12,
+    marginTop: 10,
     marginBottom: 4,
   },
   drawerHeader: {
@@ -699,75 +651,55 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 16,
     paddingTop: 10,
-    paddingBottom: 8,
+    paddingBottom: 10,
     gap: 8,
   },
-  drawerTitle: {
-    fontSize: 17,
-    fontWeight: "700",
-    color: DARK,
-  },
+  drawerTitle: { fontSize: 18, fontWeight: "700", color: P.ink },
   drawerBadge: {
-    backgroundColor: RED,
-    borderRadius: 10,
-    paddingHorizontal: 7,
+    backgroundColor: P.red,
+    borderRadius: 999,
+    minWidth: 24,
+    paddingHorizontal: 8,
     paddingVertical: 2,
-  },
-  drawerBadgeText: {
-    color: "#fff",
-    fontSize: 12,
-    fontWeight: "700",
-  },
-
-  filterScroll: {
-    flexGrow: 0,
-  },
-  filterRow: {
-    paddingHorizontal: 16,
-    paddingBottom: 8,
-    flexDirection: "row",
     alignItems: "center",
   },
+  drawerBadgeEmpty: { backgroundColor: P.border },
+  drawerBadgeText: { color: P.surface, fontSize: 12, fontWeight: "700" },
+  drawerBadgeTextEmpty: { color: P.textSecondary },
+
+  filterScroll: { flexGrow: 0 },
+  filterRow: {
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   filterChip: {
-    borderRadius: 20,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: "#D0D0D0",
-    backgroundColor: "#fff",
-    paddingHorizontal: 18,
-    paddingVertical: 9,
-    marginRight: 8,
+    borderColor: P.border,
+    backgroundColor: P.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
-  filterChipActive: {
-    backgroundColor: DARK,
-    borderColor: DARK,
-  },
-  filterChipText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#555",
-  },
-  filterChipTextActive: {
-    color: "#fff",
-  },
+  filterChipActive: { backgroundColor: P.ink, borderColor: P.ink },
+  filterChipText: { fontSize: 13, fontWeight: "600", color: P.textSecondary },
+  filterChipTextActive: { color: P.surface },
   filterDivider: {
     height: 1,
-    backgroundColor: "#E0E0E0",
+    backgroundColor: P.border,
     marginHorizontal: 16,
-    marginBottom: 4,
+    marginBottom: 10,
   },
 
-  drawerList: {
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-  },
+  drawerList: { paddingHorizontal: 16, paddingBottom: 16 },
   emptyState: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 12,
+    gap: 6,
   },
-  emptyText: {
-    color: "#aaa",
-    fontSize: 15,
-  },
+  emptyTitle: { fontSize: 16, fontWeight: "700", color: P.ink, marginTop: 6 },
+  emptyText: { fontSize: 13, color: P.textSecondary },
 });

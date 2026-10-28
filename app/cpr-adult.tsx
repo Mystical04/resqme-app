@@ -12,7 +12,6 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import step1 from "@/assets/images/Cpr_adult/step1.png";
 import step2 from "@/assets/images/Cpr_adult/step2.png";
@@ -23,9 +22,8 @@ import step6 from "@/assets/images/Cpr_adult/step6.png";
 import step7 from "@/assets/images/Cpr_adult/step7.png";
 import step8 from "@/assets/images/Cpr_adult/step8.png";
 import step9 from "@/assets/images/Cpr_adult/step9.png";
-
-const RED = "#DE2B2B";
-const CREAM = "#FFEDED";
+import { ScreenHeader } from "@/components/screen-header";
+import { Palette as P } from "@/constants/theme";
 
 type Step = {
   num: number;
@@ -117,7 +115,7 @@ function StepCard({
     <View style={styles.stepRow}>
       <View style={styles.leftCol}>
         <View style={[styles.numBadge, isOpen && styles.numBadgeOpen]}>
-          <Text style={styles.numText}>{step.num}</Text>
+          <Text style={[styles.numText, isOpen && styles.numTextOpen]}>{step.num}</Text>
         </View>
         {!isLast && <View style={styles.connector} />}
       </View>
@@ -133,7 +131,7 @@ function StepCard({
             <Ionicons
               name={isOpen ? "chevron-up" : "chevron-down"}
               size={15}
-              color="#aaa"
+              color={P.textTertiary}
             />
           </View>
 
@@ -173,18 +171,10 @@ export default function CprAdultScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top"]}>
-      <StatusBar style="light" />
+    <View style={styles.safe}>
+      <StatusBar style="dark" />
       <View style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
-            <Ionicons name="arrow-back" size={24} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>CPR</Text>
-          <TouchableOpacity hitSlop={8}>
-            <Ionicons name="notifications" size={24} color="#fff" />
-          </TouchableOpacity>
-        </View>
+        <ScreenHeader title="CPR" onBack={() => router.back()} />
 
         <ScrollView
           contentContainerStyle={styles.body}
@@ -233,7 +223,7 @@ export default function CprAdultScreen() {
             <Ionicons
               name="warning"
               size={18}
-              color="#E06C1A"
+              color={P.amber}
               style={{ marginRight: 8, flexShrink: 0, marginTop: 1 }}
             />
             <Text style={styles.warningText}>
@@ -264,63 +254,49 @@ export default function CprAdultScreen() {
           )}
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: RED },
-  container: { flex: 1, backgroundColor: CREAM },
-
-  header: {
-    backgroundColor: RED,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 16,
-  },
-  headerTitle: {
-    color: "#fff",
-    fontSize: 20,
-    fontWeight: "bold",
-    flex: 1,
-    textAlign: "center",
-  },
+  safe: { flex: 1, backgroundColor: P.background },
+  container: { flex: 1, backgroundColor: P.background },
 
   body: {
     paddingBottom: 40,
   },
 
   hero: {
-    backgroundColor: RED,
-    paddingHorizontal: 16,
-    paddingBottom: 24,
+    backgroundColor: P.surface,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: P.border,
   },
   heroEyebrow: {
-    color: "rgba(255,255,255,0.7)",
-    fontSize: 13,
-    fontWeight: "600",
-    letterSpacing: 1.5,
+    color: P.red,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.8,
     textTransform: "uppercase",
-    marginBottom: 2,
+    marginBottom: 4,
   },
   heroTitle: {
-    color: "#fff",
-    fontSize: 30,
-    fontWeight: "800",
+    color: P.ink,
+    fontSize: 26,
+    fontWeight: "700",
     marginBottom: 6,
   },
   heroSub: {
-    color: "rgba(255,255,255,0.82)",
-    fontSize: 13,
-    lineHeight: 19,
+    color: P.textSecondary,
+    fontSize: 14,
+    lineHeight: 21,
     marginBottom: 16,
   },
   factsRow: {
     flexDirection: "row",
-    backgroundColor: "rgba(0,0,0,0.18)",
+    backgroundColor: P.background,
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 8,
@@ -330,18 +306,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   factValue: {
-    color: "#fff",
+    color: P.ink,
     fontSize: 16,
     fontWeight: "700",
   },
   factLabel: {
-    color: "rgba(255,255,255,0.65)",
-    fontSize: 11,
+    color: P.textSecondary,
+    fontSize: 12,
     marginTop: 2,
+    textAlign: "center",
   },
   factDivider: {
     width: 1,
-    backgroundColor: "rgba(255,255,255,0.25)",
+    backgroundColor: P.border,
     marginHorizontal: 4,
   },
 
@@ -357,32 +334,31 @@ const styles = StyleSheet.create({
   leftCol: {
     width: 44,
     alignItems: "center",
-    paddingTop: 10,
+    paddingTop: 12,
   },
   numBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: RED,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: P.redTint,
     alignItems: "center",
     justifyContent: "center",
   },
   numBadgeOpen: {
-    shadowColor: RED,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.5,
-    shadowRadius: 6,
-    elevation: 6,
+    backgroundColor: P.red,
   },
   numText: {
-    color: "#fff",
+    color: P.red,
     fontSize: 14,
     fontWeight: "700",
+  },
+  numTextOpen: {
+    color: P.surface,
   },
   connector: {
     flex: 1,
     width: 2,
-    backgroundColor: "#F5BFBF",
+    backgroundColor: P.border,
     marginTop: 4,
   },
 
@@ -391,73 +367,66 @@ const styles = StyleSheet.create({
   },
 
   card: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    padding: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.07,
-    shadowRadius: 4,
-    elevation: 2,
+    backgroundColor: P.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: P.border,
+    padding: 14,
   },
   cardOpen: {
-    borderWidth: 1.5,
-    borderColor: RED + "40",
-    shadowOpacity: 0.13,
-    elevation: 5,
+    borderColor: P.textTertiary,
   },
   cardHeader: {
     flexDirection: "row",
     alignItems: "center",
   },
   stepTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "700",
-    color: "#111",
+    color: P.ink,
+    lineHeight: 22,
   },
 
   expandContent: {
     marginTop: 12,
   },
   imageWrapper: {
-    marginBottom: 10,
+    marginBottom: 12,
   },
   stepImage: {
     width: "100%",
     height: 200,
-    borderRadius: 8,
-    backgroundColor: "#f8f8f8",
+    borderRadius: 10,
+    backgroundColor: P.background,
   },
   zoomHint: {
     position: "absolute",
     bottom: 8,
     right: 8,
     backgroundColor: "rgba(0,0,0,0.45)",
-    borderRadius: 4,
+    borderRadius: 6,
     padding: 4,
   },
   detail: {
-    fontSize: 13,
-    color: "#444",
-    lineHeight: 20,
+    fontSize: 15,
+    color: P.ink,
+    lineHeight: 24,
   },
 
   warningBox: {
     flexDirection: "row",
     alignItems: "flex-start",
-    backgroundColor: "#FFF3E0",
-    borderRadius: 10,
+    backgroundColor: P.amberTint,
+    borderRadius: 12,
     padding: 14,
     marginHorizontal: 16,
     marginBottom: 16,
-    borderLeftWidth: 3,
-    borderLeftColor: "#E06C1A",
   },
   warningText: {
     flex: 1,
-    fontSize: 13,
-    color: "#5A3500",
-    lineHeight: 19,
+    fontSize: 14,
+    color: P.ink,
+    lineHeight: 21,
   },
 
   fsOverlay: {

@@ -10,17 +10,16 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+
+import { ScreenHeader } from "@/components/screen-header";
+import { Palette as P } from "@/constants/theme";
+import { EMERGENCY_NUMBER, callEmergency } from "@/utils/sos";
 
 import bloodicon from "@/assets/images/bloodicon.png";
 import burnicon from "@/assets/images/burnicon.png";
 import chokeicon from "@/assets/images/chokeicon.png";
 import cpricon from "@/assets/images/cpricon.png";
 import seizureicon from "@/assets/images/seizureicon.png";
-
-const RED = "#DE2B2B";
-const CREAM = "#FFEDED";
-const DARK = "#361717";
 
 const GUIDES = [
   {
@@ -67,146 +66,124 @@ export default function FirstAidScreen() {
   const router = useRouter();
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top"]}>
-      <StatusBar style="light" />
-      <View style={styles.container}>
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={{ width: 24 }} />
-          <Text style={styles.headerTitle}>First Aid Guides</Text>
-          <View style={styles.headerRight}>
-            <TouchableOpacity onPress={() => router.push("/citations")} hitSlop={8} style={styles.infoBtn}>
-              <Text style={styles.infoBtnText}>i</Text>
+    <View style={styles.container}>
+      <StatusBar style="dark" />
+      <ScreenHeader
+        title="First aid guides"
+        subtitle="Step-by-step help until responders arrive"
+        right={
+          <>
+            <TouchableOpacity
+              onPress={() => router.push("/citations")}
+              style={styles.iconBtn}
+              accessibilityLabel="Sources"
+            >
+              <Ionicons name="information-circle-outline" size={23} color={P.ink} />
             </TouchableOpacity>
-            <TouchableOpacity hitSlop={8}>
-              <Ionicons name="notifications" size={24} color="#fff" />
+            <TouchableOpacity style={styles.iconBtn} accessibilityLabel="Notifications">
+              <Ionicons name="notifications-outline" size={22} color={P.ink} />
             </TouchableOpacity>
+          </>
+        }
+      />
+
+      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        {/* First aid never replaces emergency services */}
+        <TouchableOpacity style={styles.callout} onPress={callEmergency} activeOpacity={0.8}>
+          <View style={styles.calloutIcon}>
+            <Ionicons name="call" size={16} color={P.surface} />
           </View>
-        </View>
+          <Text style={styles.calloutText}>
+            Life-threatening? <Text style={styles.calloutStrong}>Call {EMERGENCY_NUMBER} first</Text>, then follow a guide.
+          </Text>
+          <Ionicons name="chevron-forward" size={18} color={P.red} />
+        </TouchableOpacity>
 
-        {/* Body */}
-        <ScrollView
-          contentContainerStyle={styles.body}
-          showsVerticalScrollIndicator={false}
-        >
-          <Text style={styles.sectionTitle}>First Aid Guides</Text>
-
-          {GUIDES.map((guide) => (
+        <Text style={styles.sectionLabel}>Guides</Text>
+        <View style={styles.listCard}>
+          {GUIDES.map((guide, index) => (
             <TouchableOpacity
               key={guide.key}
-              style={styles.card}
-              activeOpacity={0.75}
+              style={[styles.row, index > 0 && styles.rowBorder]}
+              activeOpacity={0.7}
               onPress={() => {
                 const route = ROUTES[guide.key];
                 if (route) router.push(route as never);
               }}
             >
-              <Image
-                source={guide.icon}
-                style={styles.cardIcon}
-                resizeMode="contain"
-              />
-              <View style={styles.cardText}>
-                <Text style={styles.cardTitle}>{guide.title}</Text>
-                <Text style={styles.cardDesc} numberOfLines={2}>
+              <View style={styles.iconTile}>
+                <Image source={guide.icon} style={styles.icon} resizeMode="contain" />
+              </View>
+              <View style={styles.rowText}>
+                <Text style={styles.rowTitle}>{guide.title}</Text>
+                <Text style={styles.rowDesc} numberOfLines={2}>
                   {guide.desc}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#BBBBBB" />
+              <Ionicons name="chevron-forward" size={18} color={P.textTertiary} />
             </TouchableOpacity>
           ))}
-        </ScrollView>
-      </View>
-    </SafeAreaView>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: RED },
-  container: { flex: 1, backgroundColor: CREAM },
+  container: { flex: 1, backgroundColor: P.background },
+  iconBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
 
-  header: {
-    backgroundColor: RED,
+  body: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 110 },
+
+  callout: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 16,
+    gap: 12,
+    backgroundColor: P.redTint,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  headerTitle: {
-    color: "#fff",
-    fontSize: 20,
-    fontWeight: "bold",
-    flex: 1,
-    textAlign: "center",
-  },
-  headerRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  infoBtn: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
-    borderColor: "#fff",
+  calloutIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: P.red,
     alignItems: "center",
     justifyContent: "center",
   },
-  infoBtnText: {
-    color: "#fff",
+  calloutText: { flex: 1, fontSize: 13, color: P.ink, lineHeight: 18 },
+  calloutStrong: { fontWeight: "700", color: P.red },
+
+  sectionLabel: {
     fontSize: 12,
     fontWeight: "700",
-    lineHeight: 15,
+    color: P.textTertiary,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    marginTop: 28,
+    marginBottom: 10,
   },
 
-  body: {
-    padding: 16,
-    paddingBottom: 100,
+  listCard: {
+    backgroundColor: P.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: P.border,
+    overflow: "hidden",
   },
-  sectionTitle: {
-    color: DARK,
-    fontSize: 22,
-    fontWeight: "bold",
-    marginBottom: 16,
-  },
-
-  card: {
-    flexDirection: "row",
+  row: { flexDirection: "row", alignItems: "center", gap: 14, padding: 14 },
+  rowBorder: { borderTopWidth: 1, borderTopColor: P.border },
+  iconTile: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: P.background,
     alignItems: "center",
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 4,
-    minHeight: 72,
+    justifyContent: "center",
   },
-  cardIcon: {
-    width: 40,
-    height: 40,
-    marginRight: 12,
-    flexShrink: 0,
-  },
-  cardText: {
-    flex: 1,
-    marginRight: 8,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#070707",
-    marginBottom: 2,
-  },
-  cardDesc: {
-    fontSize: 12,
-    color: "#555",
-    lineHeight: 17,
-  },
+  icon: { width: 30, height: 30 },
+  rowText: { flex: 1 },
+  rowTitle: { fontSize: 15, fontWeight: "600", color: P.ink, marginBottom: 2 },
+  rowDesc: { fontSize: 13, color: P.textSecondary, lineHeight: 18 },
 });

@@ -9,10 +9,12 @@ import {
   TouchableOpacity,
   View
 } from "react-native";
+import type { TextInputInstance } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import ambulance from "@/assets/images/Ambulances.png";
 import { authMessage } from "@/utils/errors";
+import { Palette as P } from "@/constants/theme";
 
 // Clerk sends a 6-digit OTP code.
 const CODE_LENGTH = 6;
@@ -24,7 +26,7 @@ export default function AuthenticationPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const inputs = useRef<(TextInput | null)[]>([]);
+  const inputs = useRef<(TextInputInstance | null)[]>([]);
 
   // Clerk sign-up hook — the pending signUp object is preserved in Clerk's
   // session state from the moment signUp.create() was called in login.tsx,
@@ -117,7 +119,7 @@ export default function AuthenticationPage() {
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <SafeAreaView
-      style={{ flex: 1, backgroundColor: "#DE2A2A" }}
+      style={{ flex: 1, backgroundColor: P.red }}
       edges={["top", "left", "right"]}
     >
       <View style={{ flex: 1 }}>
@@ -177,7 +179,7 @@ export default function AuthenticationPage() {
         >
           <Text
             style={{
-              color: "#000000",
+              color: P.ink,
               fontSize: 16,
               fontWeight: "bold",
               textAlign: "center",
@@ -189,9 +191,9 @@ export default function AuthenticationPage() {
           </Text>
 
           {/* Timer */}
-          <Text style={{ color: "#000000", fontSize: 13, marginBottom: 10 }}>
+          <Text style={{ color: P.ink, fontSize: 13, marginBottom: 10 }}>
             {"Code valid for "}
-            <Text style={{ color: "#FF0000", fontStyle: "italic" }}>
+            <Text style={{ color: P.ink, fontWeight: "700" }}>
               {timerText}
             </Text>
           </Text>
@@ -220,12 +222,12 @@ export default function AuthenticationPage() {
                 style={{
                   width: 46,
                   height: 57,
-                  borderColor: error ? "#DE2A2A" : "#9A9A9A",
+                  borderColor: error ? P.red : P.border,
                   borderRadius: 18,
                   borderWidth: 1,
                   textAlign: "center",
                   fontSize: 20,
-                  color: "#000000",
+                  color: P.ink,
                   backgroundColor: "#FFFFFF",
                 }}
               />
@@ -234,7 +236,7 @@ export default function AuthenticationPage() {
 
           {/* Error message */}
           {error !== "" && (
-            <Text style={{ color: "#DE2A2A", fontSize: 13, marginBottom: 8 }}>
+            <Text style={{ color: P.red, fontSize: 13, marginBottom: 8 }}>
               {error}
             </Text>
           )}
@@ -247,7 +249,7 @@ export default function AuthenticationPage() {
           >
             <Text
               style={{
-                color: secondsLeft > 0 ? "#C4C1C1" : "#FF0000",
+                color: secondsLeft > 0 ? P.textTertiary : P.red,
                 fontSize: 13,
               }}
             >
@@ -258,7 +260,8 @@ export default function AuthenticationPage() {
           {/* Submit */}
           <TouchableOpacity
             style={{
-              backgroundColor: loading ? "#e57373" : "#DE2A2A",
+              backgroundColor: P.ink,
+              opacity: loading ? 0.6 : 1,
               borderRadius: 48,
               paddingVertical: 22,
               alignItems: "center",

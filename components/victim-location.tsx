@@ -8,9 +8,10 @@ import { Circle } from "react-native-maps";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { formatAccuracy, mapsUrl } from "@/utils/sos";
+import { Palette as P } from "@/constants/theme";
 
-const RED  = "#DE2B2B";
-const DARK = "#070707";
+const RED  = P.red;
+const DARK = P.ink;
 // No update (not even the 30 s heartbeat) for this long = the victim's phone lost signal
 const SIGNAL_LOST_SEC = 90;
 
@@ -106,7 +107,7 @@ export function VictimLocationDetails({ alertId, location }: { alertId?: Id<"ale
           onPress={() => Linking.openURL(mapsUrl(location.coords.latitude, location.coords.longitude)).catch(() => {})}
           activeOpacity={0.8}
         >
-          <Ionicons name="navigate" size={16} color="#fff" />
+          <Ionicons name="navigate" size={16} color={P.surface} />
           <Text style={styles.actionText}>Navigate</Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -115,7 +116,7 @@ export function VictimLocationDetails({ alertId, location }: { alertId?: Id<"ale
           onPress={() => victimPhone && Linking.openURL(`tel:${victimPhone}`).catch(() => {})}
           activeOpacity={0.8}
         >
-          <Ionicons name="call" size={16} color="#fff" />
+          <Ionicons name="call" size={16} color={P.surface} />
           <Text style={styles.actionText}>Call victim</Text>
         </TouchableOpacity>
       </View>
@@ -125,7 +126,7 @@ export function VictimLocationDetails({ alertId, location }: { alertId?: Id<"ale
 
 const styles = StyleSheet.create({
   wrap: { marginBottom: 12, gap: 6 },
-  meta: { fontSize: 12, color: "rgba(7,7,7,0.6)" },
+  meta: { fontSize: 12, color: P.textSecondary },
   lost: { color: RED, fontWeight: "600" },
   noteRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   note: { flex: 1, fontSize: 13, color: DARK },
@@ -141,5 +142,5 @@ const styles = StyleSheet.create({
     height: 40,
   },
   actionDisabled: { opacity: 0.35 },
-  actionText: { color: "#fff", fontSize: 14, fontWeight: "600" },
+  actionText: { color: P.surface, fontSize: 14, fontWeight: "600" },
 });

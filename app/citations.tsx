@@ -10,11 +10,9 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
-const RED = "#DE2B2B";
-const CREAM = "#FFEDED";
-const DARK = "#361717";
+import { ScreenHeader } from "@/components/screen-header";
+import { Palette as P } from "@/constants/theme";
 
 type Citation = {
   title: string;
@@ -25,14 +23,12 @@ type Citation = {
 
 type Section = {
   category: string;
-  accent: string;
   items: Citation[];
 };
 
 const CITATIONS: Section[] = [
   {
     category: "CPR",
-    accent: RED,
     items: [
       {
         title: "Basic Life Support Training Manual (Second Edition)",
@@ -56,7 +52,6 @@ const CITATIONS: Section[] = [
   },
   {
     category: "Bleeding",
-    accent: RED,
     items: [
       {
         title: "Wound Dressing, Bandaging & Soft Tissue Injuries",
@@ -68,7 +63,6 @@ const CITATIONS: Section[] = [
   },
   {
     category: "Seizures",
-    accent: RED,
     items: [
       {
         title: "Guidelines for the Management of Epilepsy in Malaysia",
@@ -84,159 +78,86 @@ export default function CitationsScreen() {
   const router = useRouter();
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top"]}>
-      <StatusBar style="light" />
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
-            <Ionicons name="arrow-back" size={24} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Citations</Text>
-          <TouchableOpacity hitSlop={8}>
-            <Ionicons name="notifications" size={24} color="#fff" />
-          </TouchableOpacity>
+    <View style={styles.container}>
+      <StatusBar style="dark" />
+      <ScreenHeader
+        title="Sources & references"
+        subtitle="Where our first aid guidance comes from"
+        onBack={() => router.back()}
+      />
+
+      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <View style={styles.intro}>
+          <Ionicons name="shield-checkmark-outline" size={20} color={P.green} />
+          <Text style={styles.introText}>
+            All first aid content in this app is based on official guidelines from recognised
+            medical authorities.
+          </Text>
         </View>
 
-        <ScrollView
-          contentContainerStyle={styles.body}
-          showsVerticalScrollIndicator={false}
-        >
-          <Text style={styles.pageTitle}>Sources &{"\n"}References</Text>
-          <Text style={styles.intro}>
-            All first aid content in this app is based on official guidelines
-            from recognised medical authorities.
-          </Text>
-
-          {CITATIONS.map((section) => (
-            <View key={section.category} style={styles.section}>
-              <View style={styles.catHeader}>
-                <View style={[styles.catAccent, { backgroundColor: section.accent }]} />
-                <Text style={styles.catTitle}>{section.category}</Text>
-              </View>
-
+        {CITATIONS.map((section) => (
+          <View key={section.category}>
+            <Text style={styles.sectionLabel}>{section.category}</Text>
+            <View style={styles.listCard}>
               {section.items.map((item, idx) => (
-                <View key={idx} style={styles.card}>
-                  <View style={styles.cardBody}>
+                <TouchableOpacity
+                  key={idx}
+                  style={[styles.row, idx > 0 && styles.rowBorder]}
+                  activeOpacity={0.7}
+                  onPress={() => WebBrowser.openBrowserAsync(item.url).catch(() => {})}
+                  accessibilityLabel={`Open source: ${item.title}`}
+                >
+                  <View style={styles.rowText}>
                     <Text style={styles.citationTitle}>{item.title}</Text>
                     <Text style={styles.citationMeta}>
                       {item.author} · {item.year}
                     </Text>
                   </View>
-                  <TouchableOpacity
-                    style={styles.linkBtn}
-                    activeOpacity={0.75}
-                    onPress={() => WebBrowser.openBrowserAsync(item.url)}
-                  >
-                    <Ionicons name="open-outline" size={14} color={RED} />
-                    <Text style={styles.linkText}>View Source</Text>
-                  </TouchableOpacity>
-                </View>
+                  <Ionicons name="open-outline" size={18} color={P.textTertiary} />
+                </TouchableOpacity>
               ))}
             </View>
-          ))}
-        </ScrollView>
-      </View>
-    </SafeAreaView>
+          </View>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: RED },
-  container: { flex: 1, backgroundColor: CREAM },
+  container: { flex: 1, backgroundColor: P.background },
+  body: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 60 },
 
-  header: {
-    backgroundColor: RED,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 16,
-  },
-  headerTitle: {
-    color: "#fff",
-    fontSize: 20,
-    fontWeight: "bold",
-    flex: 1,
-    textAlign: "center",
-  },
-
-  body: {
-    padding: 16,
-    paddingBottom: 60,
-  },
-  pageTitle: {
-    color: DARK,
-    fontSize: 26,
-    fontWeight: "bold",
-    lineHeight: 34,
-    marginBottom: 8,
-  },
   intro: {
-    fontSize: 13,
-    color: "#666",
-    lineHeight: 20,
-    marginBottom: 28,
-  },
-
-  section: {
-    marginBottom: 24,
-  },
-  catHeader: {
     flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 10,
+    alignItems: "flex-start",
+    gap: 12,
+    backgroundColor: P.greenTint,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  catAccent: {
-    width: 4,
-    height: 18,
-    borderRadius: 2,
-    marginRight: 8,
-  },
-  catTitle: {
-    fontSize: 15,
+  introText: { flex: 1, fontSize: 13, color: P.ink, lineHeight: 19 },
+
+  sectionLabel: {
+    fontSize: 12,
     fontWeight: "700",
-    color: "#222",
-  },
-
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    padding: 14,
-    marginBottom: 10,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  cardBody: {
+    color: P.textTertiary,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    marginTop: 28,
     marginBottom: 10,
   },
-  citationTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#111",
-    lineHeight: 20,
-    marginBottom: 4,
+  listCard: {
+    backgroundColor: P.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: P.border,
+    overflow: "hidden",
   },
-  citationMeta: {
-    fontSize: 12,
-    color: "#888",
-  },
-  linkBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    backgroundColor: "#FFF0F0",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
-    gap: 5,
-  },
-  linkText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: RED,
-  },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
+  rowBorder: { borderTopWidth: 1, borderTopColor: P.border },
+  rowText: { flex: 1 },
+  citationTitle: { fontSize: 14, fontWeight: "600", color: P.ink, lineHeight: 20, marginBottom: 3 },
+  citationMeta: { fontSize: 12, color: P.textTertiary },
 });

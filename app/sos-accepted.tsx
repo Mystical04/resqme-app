@@ -19,9 +19,9 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { PingMarker } from "@/components/ping-marker";
 import { useShareSosLocation } from "@/hooks/use-share-sos-location";
+import { Palette as P } from "@/constants/theme";
 
-const RED = "#DE2B2B";
-const DARK = "#070707";
+const DARK = P.ink;
 const DRAWER_HEIGHT = 260;
 
 type Coords = { latitude: number; longitude: number };
@@ -237,7 +237,7 @@ export default function SosAcceptedScreen() {
           <Text style={styles.locationLabel}>Current Broadcast Location</Text>
           <Text style={styles.locationValue} numberOfLines={1}>{victimLocationName}</Text>
         </View>
-        <Ionicons name="location" size={22} color={RED} />
+        <Ionicons name="location" size={22} color={P.red} />
       </TouchableOpacity>
 
       {/* Zoom controls */}
@@ -256,7 +256,7 @@ export default function SosAcceptedScreen() {
         <Text style={styles.acceptedLabel}>Accepted</Text>
 
         <View style={styles.infoPill}>
-          <Ionicons name="person-circle-outline" size={44} color="rgba(7,7,7,0.2)" />
+          <Ionicons name="person-circle-outline" size={44} color={P.textTertiary} />
           <View style={styles.infoText}>
             <Text style={styles.infoName} numberOfLines={1}>
               {responder?.name ?? "Locating responder…"}
@@ -287,7 +287,7 @@ const markerStyles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: RED,
+    backgroundColor: P.red,
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#000",
@@ -296,7 +296,7 @@ const markerStyles = StyleSheet.create({
     shadowRadius: 3,
     elevation: 4,
   },
-  icon: { width: 26, height: 26, tintColor: "#fff" },
+  icon: { width: 26, height: 26, tintColor: P.surface },
   pin: {
     width: 0,
     height: 0,
@@ -305,7 +305,7 @@ const markerStyles = StyleSheet.create({
     borderTopWidth: 10,
     borderLeftColor: "transparent",
     borderRightColor: "transparent",
-    borderTopColor: RED,
+    borderTopColor: P.red,
     marginTop: -1,
   },
 });
@@ -318,18 +318,18 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    backgroundColor: RED,
+    backgroundColor: P.red,
     alignItems: "center",
     paddingBottom: 14,
     zIndex: 10,
   },
-  headerTitle: { color: "#fff", fontSize: 20, fontWeight: "700" },
+  headerTitle: { color: P.surface, fontSize: 20, fontWeight: "700" },
 
   locationCard: {
     position: "absolute",
     left: 16,
     right: 88,
-    backgroundColor: "#fff",
+    backgroundColor: P.surface,
     borderRadius: 11,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
   zoomCard: {
     position: "absolute",
     right: 16,
-    backgroundColor: "#fff",
+    backgroundColor: P.surface,
     borderRadius: 10,
     overflow: "hidden",
     shadowColor: "#000",
@@ -360,14 +360,14 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   zoomBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  zoomSep: { height: 1, backgroundColor: "#E0E0E0", marginHorizontal: 6 },
+  zoomSep: { height: 1, backgroundColor: P.border, marginHorizontal: 6 },
 
   drawer: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: "#fff",
+    backgroundColor: P.surface,
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
     paddingTop: 20,
@@ -382,8 +382,8 @@ const styles = StyleSheet.create({
   acceptedLabel: { fontSize: 18, fontWeight: "600", color: DARK, marginBottom: 14 },
 
   infoPill: {
-    backgroundColor: "#ECECEC",
-    borderRadius: 48,
+    backgroundColor: P.background,
+    borderRadius: 14,
     height: 65,
     flexDirection: "row",
     alignItems: "center",
@@ -393,16 +393,18 @@ const styles = StyleSheet.create({
   },
   infoText: { flex: 1 },
   infoName: { fontSize: 16, color: DARK, fontWeight: "500" },
-  infoStatus: { fontSize: 13, color: "rgba(7,7,7,0.45)", marginTop: 2 },
+  infoStatus: { fontSize: 13, color: P.textTertiary, marginTop: 2 },
   infoRight: { alignItems: "flex-end", gap: 2, maxWidth: 80 },
-  infoLocation: { fontSize: 11, color: "rgba(7,7,7,0.5)", textAlign: "right" },
+  infoLocation: { fontSize: 11, color: P.textSecondary, textAlign: "right" },
 
   cancelBtn: {
-    backgroundColor: RED,
-    borderRadius: 48,
-    height: 60,
+    backgroundColor: P.surface,
+    borderWidth: 1,
+    borderColor: P.border,
+    borderRadius: 14,
+    height: 56,
     alignItems: "center",
     justifyContent: "center",
   },
-  cancelText: { color: "#fff", fontSize: 18, fontWeight: "700" },
+  cancelText: { color: P.ink, fontSize: 17, fontWeight: "700" },
 });

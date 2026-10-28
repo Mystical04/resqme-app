@@ -10,6 +10,7 @@ import { ConvexProviderWithClerk } from 'convex/react-clerk';
 import { ConvexReactClient, useConvexAuth, useMutation } from 'convex/react';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { Palette as P } from '@/constants/theme';
 import { api } from '@/convex/_generated/api';
 import { SosTimerProvider } from '@/context/sos-timer-context';
 import { FallTimerProvider } from '@/context/fall-timer-context';
@@ -20,6 +21,8 @@ import type { Id } from '@/convex/_generated/dataModel';
 import { callEmergency, clearOfflineData, clearPendingSos, EMERGENCY_NUMBER, loadPendingSos, OUTBOX_MAX_AGE_MS } from '@/utils/sos';
 import { Notifications } from '@/utils/notifications';
 import { ContactAlertNotifier } from '@/components/contact-alert-notifier';
+import { AppLockScreen } from '@/components/app-lock-screen';
+import { AppLockProvider, useAppLock } from '@/context/app-lock-context';
 import { registerForPush, unregisterPush } from '@/utils/push';
 import { ActivityIndicator, Alert, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
@@ -63,6 +66,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
   const { user } = useUser();
   // Phone number entered on the sign-up form (see login.tsx handleSignUp)
   const signUpPhone = user?.unsafeMetadata?.phoneNumber as string | undefined;
+  const signUpDob = user?.unsafeMetadata?.dateOfBirth as string | undefined;
 
   // Sync the Convex user record only after the Convex client has the JWT.
   // Using isConvexAuthenticated (not Clerk's isSignedIn) avoids a race where
@@ -70,8 +74,8 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
   // which caused ctx.auth.getUserIdentity() to return null on the server.
   useEffect(() => {
     if (!isConvexAuthenticated) return;
-    upsertUser({ phoneNumber: signUpPhone }).catch(console.error);
-  }, [isConvexAuthenticated, signUpPhone]);
+    upsertUser({ phoneNumber: signUpPhone, dateOfBirth: signUpDob }).catch(console.error);
+  }, [isConvexAuthenticated, signUpPhone, signUpDob]);
 
   // Push token for contact alerts (when a contact who saved you sends an SOS)
   const updatePushToken = useMutation(api.users.updatePushToken);
@@ -143,7 +147,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
 
     const inTabsGroup = segments[0] === '(tabs)';
     const inAuthGroup = segments[0] === '(auth)';
-    const inRootModal = ['sos-confirm', 'sos-broadcast', 'medical-id', 'responder-accepted', 'responder-arrived', 'sos-accepted', 'case-report', 'responder-report', 'emergency-history', 'faq', 'terms', 'cpr-guides', 'cpr-adult', 'cpr-child', 'cpr-baby', 'bleeding-guides', 'citations', 'seizures-guides', 'choking-guides', 'choking-partial', 'choking-complete', 'burns-guides', 'health-facilities'].includes(segments[0] ?? '');
+    const inRootModal = ['sos-confirm', 'sos-broadcast', 'medical-id', 'responder-accepted', 'responder-arrived', 'sos-accepted', 'case-report', 'responder-report', 'emergency-history', 'faq', 'terms', 'cpr-guides', 'cpr-adult', 'cpr-child', 'cpr-baby', 'bleeding-guides', 'citations', 'seizures-guides', 'choking-guides', 'choking-partial', 'choking-complete', 'burns-guides', 'health-facilities', 'settings'].includes(segments[0] ?? '');
 
     if (isSignedIn && !inTabsGroup && !inRootModal) {
       router.replace('/(tabs)');
@@ -167,6 +171,10 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
   }, [segments]);
 
   const isReady = isLoaded && hasSeenOnboarding !== null && rememberMe !== null;
+
+  // App Lock covers everything except the SOS screens, so an SOS never waits for an unlock
+  const { locked } = useAppLock();
+  const showAppLock = isSignedIn && locked && !['sos-confirm', 'sos-broadcast', 'sos-accepted'].includes(segments[0] ?? '');
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
@@ -204,12 +212,14 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
         <Stack.Screen name="choking-complete"       options={{ headerShown: false }} />
         <Stack.Screen name="burns-guides"           options={{ headerShown: false }} />
         <Stack.Screen name="health-facilities"     options={{ headerShown: false }} />
+        <Stack.Screen name="settings"              options={{ headerShown: false }} />
       </Stack>
       {!isReady && (
         <View style={loadingStyles.overlay}>
-          <ActivityIndicator color="#DE2B2B" size="large" />
+          <ActivityIndicator color={P.ink} size="large" />
         </View>
       )}
+      {showAppLock && <AppLockScreen />}
       <FallDetectionAlert />
       {isConvexAuthenticated && <ContactAlertNotifier />}
       <OfflineBanner />
@@ -262,13 +272,13 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 }
 
 const errorStyles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 12, backgroundColor: '#FFFFFF' },
-  title: { fontSize: 22, fontWeight: '700', color: '#070707' },
-  body: { fontSize: 15, color: '#555555', textAlign: 'center', lineHeight: 21, marginBottom: 8 },
-  primary: { alignSelf: 'stretch', backgroundColor: '#DE2B2B', borderRadius: 48, height: 52, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
-  secondary: { alignSelf: 'stretch', borderWidth: 1.5, borderColor: '#DE2B2B', borderRadius: 48, height: 52, alignItems: 'center', justifyContent: 'center' },
-  secondaryText: { color: '#DE2B2B', fontSize: 16, fontWeight: '700' },
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 12, backgroundColor: P.surface },
+  title: { fontSize: 22, fontWeight: '700', color: P.ink },
+  body: { fontSize: 15, color: P.textSecondary, textAlign: 'center', lineHeight: 21, marginBottom: 8 },
+  primary: { alignSelf: 'stretch', backgroundColor: P.ink, borderRadius: 14, height: 52, alignItems: 'center', justifyContent: 'center' },
+  primaryText: { color: P.surface, fontSize: 16, fontWeight: '700' },
+  secondary: { alignSelf: 'stretch', borderWidth: 1.5, borderColor: P.red, borderRadius: 14, height: 52, alignItems: 'center', justifyContent: 'center' },
+  secondaryText: { color: P.red, fontSize: 16, fontWeight: '700' },
 });
 
 export default function RootLayout() {
@@ -310,13 +320,13 @@ export default function RootLayout() {
         name: 'Fall Detection',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#DE2B2B',
+        lightColor: P.red,
       });
       Notifications.setNotificationChannelAsync('contact_alerts', {
         name: 'Contact SOS Alerts',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#DE2B2B',
+        lightColor: P.red,
       });
       Notifications.setNotificationChannelAsync('fall_detection_monitor', {
         name: 'Fall Detection Monitor',
@@ -340,7 +350,9 @@ export default function RootLayout() {
         <SosTimerProvider>
           <FallTimerProvider>
             <FallDetectionProvider>
-              <InitialLayout hasSeenOnboarding={hasSeenOnboarding} rememberMe={rememberMe} setHasSeenOnboarding={setHasSeenOnboarding} />
+              <AppLockProvider>
+                <InitialLayout hasSeenOnboarding={hasSeenOnboarding} rememberMe={rememberMe} setHasSeenOnboarding={setHasSeenOnboarding} />
+              </AppLockProvider>
             </FallDetectionProvider>
           </FallTimerProvider>
         </SosTimerProvider>

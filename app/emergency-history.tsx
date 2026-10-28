@@ -14,14 +14,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
+import { ScreenHeader } from "@/components/screen-header";
+import { Palette as P } from "@/constants/theme";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-
-const RED  = "#DE2B2B";
-const CREAM = "#FFEDED";
-const DARK  = "#070707";
 
 type VictimItem = {
   _id: Id<"alerts">;
@@ -64,13 +61,7 @@ const CATEGORY_ICON = {
   unsure:      require("@/assets/images/unsure_icon.png"),
 } as const;
 
-const CATEGORY_BG: Record<string, string> = {
-  medical:     "#FFDED0",
-  physical:    "#FFE8D0",
-  security:    "#D0DEFF",
-  fire_hazard: "#FFD0D0",
-  unsure:      "#E0E0E0",
-};
+type StatusTone = "green" | "neutral";
 
 function relativeTime(ts: number): string {
   const diff = Math.floor((Date.now() - ts) / 1000);
@@ -111,8 +102,8 @@ function HistoryCard({
   longitude,
   triggeredAt,
   statusText,
+  statusTone,
   dateTs,
-  role,
   onDetail,
   onDelete,
 }: {
@@ -122,58 +113,44 @@ function HistoryCard({
   longitude: number;
   triggeredAt: number;
   statusText: string;
+  statusTone: StatusTone;
   dateTs: number;
-  role: "victim" | "responder";
   onDetail: () => void;
   onDelete: () => void;
 }) {
   const locationName = useLocationName(latitude, longitude);
   const catKey  = type === "fall_detected" ? "unsure" : (category ?? "unsure");
   const iconSrc = CATEGORY_ICON[catKey as keyof typeof CATEGORY_ICON] ?? CATEGORY_ICON.unsure;
-  const iconBg  = CATEGORY_BG[catKey] ?? "#E0E0E0";
   const label   = type === "fall_detected"
     ? "Fall Detected SOS"
     : (CATEGORY_LABEL[catKey] ?? "Emergency");
+  const green = statusTone === "green";
 
   return (
-    <View style={cardStyles.card}>
+    <TouchableOpacity style={cardStyles.card} onPress={onDetail} activeOpacity={0.7}>
       <View style={cardStyles.top}>
-        <View style={[cardStyles.iconBox, { backgroundColor: iconBg }]}>
+        <View style={cardStyles.iconBox}>
           <Image source={iconSrc} style={cardStyles.categoryIcon} resizeMode="contain" />
         </View>
         <View style={cardStyles.content}>
-          <View style={cardStyles.titleRow}>
-            <Text style={cardStyles.title} numberOfLines={1}>{label}</Text>
-            {role === "victim" ? (
-              <View style={cardStyles.victimBadge}>
-                <Text style={cardStyles.victimBadgeText}>Victim</Text>
-              </View>
-            ) : (
-              <View style={cardStyles.responderBadge}>
-                <Text style={cardStyles.responderBadgeText}>Responder</Text>
-              </View>
-            )}
-          </View>
-          <Text style={cardStyles.location} numberOfLines={2}>Location: {locationName}</Text>
+          <Text style={cardStyles.title} numberOfLines={1}>{label}</Text>
+          <Text style={cardStyles.location} numberOfLines={1}>{locationName}</Text>
         </View>
+        <TouchableOpacity onPress={onDelete} hitSlop={8} style={cardStyles.deleteBtn} accessibilityLabel="Delete record">
+          <Ionicons name="trash-outline" size={18} color={P.textTertiary} />
+        </TouchableOpacity>
       </View>
 
       <View style={cardStyles.metaRow}>
-        <Text style={cardStyles.metaTime}>{relativeTime(triggeredAt)}</Text>
-        <Text style={cardStyles.metaDot}> • </Text>
-        <Text style={cardStyles.metaStatus} numberOfLines={1}>{statusText}</Text>
-        <Text style={cardStyles.metaDate} numberOfLines={1}>{formatDate(dateTs)}</Text>
+        <View style={[cardStyles.tag, green && { backgroundColor: P.greenTint }]}>
+          <Text style={[cardStyles.tagText, green && { color: P.green }]}>{statusText}</Text>
+        </View>
+        <Text style={cardStyles.metaText} numberOfLines={1}>
+          {relativeTime(triggeredAt)} · {formatDate(dateTs)}
+        </Text>
+        <Ionicons name="chevron-forward" size={16} color={P.textTertiary} />
       </View>
-
-      <View style={cardStyles.detailRow}>
-        <TouchableOpacity onPress={onDelete} activeOpacity={0.7} style={cardStyles.deleteBtn}>
-          <Ionicons name="trash-outline" size={18} color={RED} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={onDetail} activeOpacity={0.7} style={cardStyles.detailBtn}>
-          <Text style={cardStyles.detailText}>More detail</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+    </TouchableOpacity>
   );
 }
 
@@ -210,238 +187,163 @@ export default function EmergencyHistoryScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <StatusBar style="light" />
-      <View style={styles.container}>
+    <View style={styles.container}>
+      <StatusBar style="dark" />
+      <ScreenHeader title="Emergency History" onBack={() => router.back()} />
 
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.headerBtn} activeOpacity={0.7}>
-            <Ionicons name="arrow-back" size={24} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Emergency History</Text>
-          <View style={styles.headerBtn} />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Tab switcher */}
+        <View style={styles.segment}>
+          {(["victim", "responder"] as const).map((t) => (
+            <TouchableOpacity
+              key={t}
+              style={[styles.segmentBtn, tab === t && styles.segmentBtnActive]}
+              onPress={() => setTab(t)}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.segmentText, tab === t && styles.segmentTextActive]}>
+                {t === "victim" ? "My SOS" : "Responded"}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </View>
 
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          <Text style={styles.pageTitle}>Emergency History</Text>
-          <Text style={styles.subtitle}>
-            A complete record of your past SOS alerts and emergencies you have responded to.
-          </Text>
-          <View style={styles.divider} />
-
-          {/* Tab switcher */}
-          <View style={styles.tabRow}>
-            <TouchableOpacity
-              style={[styles.tabBtn, tab === "victim" && styles.tabBtnActive]}
-              onPress={() => setTab("victim")}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.tabText, tab === "victim" && styles.tabTextActive]}>Victim</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.tabBtn, tab === "responder" && styles.tabBtnActive]}
-              onPress={() => setTab("responder")}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.tabText, tab === "responder" && styles.tabTextActive]}>Responder</Text>
-            </TouchableOpacity>
-          </View>
-
-          {loading ? (
-            <ActivityIndicator color={RED} size="large" style={styles.loader} />
-          ) : tab === "victim" ? (
-            !victimHistory || victimHistory.length === 0 ? (
-              <View style={styles.emptyBox}>
-                <Ionicons name="time-outline" size={52} color="rgba(7,7,7,0.18)" />
-                <Text style={styles.emptyText}>No SOS history yet</Text>
-              </View>
-            ) : (
-              (victimHistory as VictimItem[]).map((item) => (
-                <HistoryCard
-                  key={String(item._id)}
-                  category={item.category}
-                  type={item.type}
-                  latitude={item.latitude}
-                  longitude={item.longitude}
-                  triggeredAt={item.triggeredAt}
-                  statusText={item.status === "resolved" ? "Status: Resolved" : "Status: Cancelled"}
-                  dateTs={item.resolvedAt ?? item.cancelledAt ?? item.triggeredAt}
-                  role="victim"
-                  onDetail={() =>
-                    router.push({
-                      pathname: "/case-report",
-                      params: { alertId: String(item._id), back: "1" },
-                    } as any)
-                  }
-                  onDelete={() => confirmDelete(() => deleteVictim({ alertId: item._id }))}
-                />
-              ))
-            )
+        {loading ? (
+          <ActivityIndicator color={P.ink} style={styles.loader} />
+        ) : tab === "victim" ? (
+          !victimHistory || victimHistory.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <Ionicons name="time-outline" size={40} color={P.textTertiary} />
+              <Text style={styles.emptyText}>No SOS history yet</Text>
+            </View>
           ) : (
-            !responderHistory || responderHistory.length === 0 ? (
-              <View style={styles.emptyBox}>
-                <Ionicons name="time-outline" size={52} color="rgba(7,7,7,0.18)" />
-                <Text style={styles.emptyText}>No responder history yet</Text>
-              </View>
-            ) : (
-              (responderHistory as ResponderItem[]).map((item) => (
-                <HistoryCard
-                  key={String(item._id)}
-                  category={item.category}
-                  type={item.type}
-                  latitude={item.latitude}
-                  longitude={item.longitude}
-                  triggeredAt={item.triggeredAt}
-                  statusText={item.arrivedAt ? "Status: Arrived at scene" : "Status: Responded"}
-                  dateTs={item.resolvedAt ?? item.triggeredAt}
-                  role="responder"
-                  onDetail={() =>
-                    router.push({
-                      pathname: "/responder-report",
-                      params: { alertId: String(item._id), back: "1" },
-                    } as any)
-                  }
-                  onDelete={() => confirmDelete(() => deleteResponder({ alertId: item._id }))}
-                />
-              ))
-            )
-          )}
-
-          <View style={{ height: 24 }} />
-        </ScrollView>
-      </View>
-    </SafeAreaView>
+            (victimHistory as VictimItem[]).map((item) => (
+              <HistoryCard
+                key={String(item._id)}
+                category={item.category}
+                type={item.type}
+                latitude={item.latitude}
+                longitude={item.longitude}
+                triggeredAt={item.triggeredAt}
+                statusText={item.status === "resolved" ? "Resolved" : "Cancelled"}
+                statusTone={item.status === "resolved" ? "green" : "neutral"}
+                dateTs={item.resolvedAt ?? item.cancelledAt ?? item.triggeredAt}
+                onDetail={() =>
+                  router.push({
+                    pathname: "/case-report",
+                    params: { alertId: String(item._id), back: "1" },
+                  } as any)
+                }
+                onDelete={() => confirmDelete(() => deleteVictim({ alertId: item._id }))}
+              />
+            ))
+          )
+        ) : (
+          !responderHistory || responderHistory.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <Ionicons name="time-outline" size={40} color={P.textTertiary} />
+              <Text style={styles.emptyText}>No responder history yet</Text>
+            </View>
+          ) : (
+            (responderHistory as ResponderItem[]).map((item) => (
+              <HistoryCard
+                key={String(item._id)}
+                category={item.category}
+                type={item.type}
+                latitude={item.latitude}
+                longitude={item.longitude}
+                triggeredAt={item.triggeredAt}
+                statusText={item.arrivedAt ? "Arrived" : "Responded"}
+                statusTone={item.arrivedAt ? "green" : "neutral"}
+                dateTs={item.resolvedAt ?? item.triggeredAt}
+                onDetail={() =>
+                  router.push({
+                    pathname: "/responder-report",
+                    params: { alertId: String(item._id), back: "1" },
+                  } as any)
+                }
+                onDelete={() => confirmDelete(() => deleteResponder({ alertId: item._id }))}
+              />
+            ))
+          )
+        )}
+      </ScrollView>
+    </View>
   );
 }
 
 const cardStyles = StyleSheet.create({
   card: {
-    backgroundColor: "#fff",
-    borderRadius: 11,
-    marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 3,
-    overflow: "hidden",
+    backgroundColor: P.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: P.border,
+    padding: 14,
+    marginBottom: 10,
   },
-  top: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 12,
-    gap: 12,
-  },
+  top: { flexDirection: "row", alignItems: "center", gap: 12 },
   iconBox: {
-    width: 52,
-    height: 52,
-    borderRadius: 10,
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: P.background,
     alignItems: "center",
     justifyContent: "center",
-    flexShrink: 0,
   },
+  categoryIcon: { width: 26, height: 26 },
   content: { flex: 1 },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 4,
-    flexWrap: "nowrap",
-  },
-  title: { flex: 1, fontSize: 15, fontWeight: "600", color: DARK },
-  victimBadge: {
-    backgroundColor: "#F9EC9B",
-    borderRadius: 13,
-    paddingHorizontal: 10,
-    paddingVertical: 2,
-    flexShrink: 0,
-  },
-  victimBadgeText: { fontSize: 11, fontWeight: "600", color: "#964100" },
-  responderBadge: {
-    backgroundColor: "#A3B5FF",
-    borderRadius: 13,
-    paddingHorizontal: 10,
-    paddingVertical: 2,
-    flexShrink: 0,
-  },
-  responderBadgeText: { fontSize: 11, fontWeight: "600", color: "#0033FF" },
-  location: { fontSize: 12, color: "rgba(7,7,7,0.5)", lineHeight: 17 },
+  title: { fontSize: 15, fontWeight: "700", color: P.ink, marginBottom: 2 },
+  location: { fontSize: 13, color: P.textSecondary },
+  deleteBtn: { padding: 4 },
 
   metaRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
-    paddingBottom: 8,
-  },
-  metaTime:   { fontSize: 10, color: "rgba(7,7,7,0.45)", flexShrink: 0 },
-  metaDot:    { fontSize: 10, color: "rgba(7,7,7,0.3)",  flexShrink: 0 },
-  metaStatus: { fontSize: 10, color: "rgba(7,7,7,0.45)", flex: 1 },
-  metaDate:   { fontSize: 10, color: "rgba(7,7,7,0.45)", textAlign: "right", flexShrink: 0 },
-
-  detailRow: {
+    gap: 8,
+    marginTop: 12,
+    paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: "#F0F0F0",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    borderTopColor: P.border,
   },
-  deleteBtn:  { padding: 4 },
-  detailBtn:  { paddingHorizontal: 4 },
-  detailText: { fontSize: 13, color: RED, fontWeight: "600" },
-  categoryIcon:  { width: 32, height: 32 },
+  tag: {
+    backgroundColor: P.background,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  tagText: { fontSize: 11, fontWeight: "700", color: P.textSecondary },
+  metaText: { flex: 1, fontSize: 12, color: P.textTertiary },
 });
 
 const styles = StyleSheet.create({
-  safeArea:  { flex: 1, backgroundColor: RED },
-  container: { flex: 1, backgroundColor: CREAM },
-
-  header: {
-    backgroundColor: RED,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 16,
-  },
-  headerBtn:   { width: 36, alignItems: "center" },
-  headerTitle: { color: "#fff", fontSize: 18, fontWeight: "700" },
+  container: { flex: 1, backgroundColor: P.background },
 
   scroll:        { flex: 1 },
-  scrollContent: { padding: 16 },
+  scrollContent: { padding: 20, paddingBottom: 40 },
 
-  pageTitle: { fontSize: 24, fontWeight: "700", color: DARK, marginBottom: 6 },
-  subtitle:  { fontSize: 14, color: "rgba(7,7,7,0.5)", lineHeight: 20, marginBottom: 14 },
-  divider:   { height: 1, backgroundColor: "#D0D0D0", marginBottom: 16 },
-
-  tabRow: { flexDirection: "row", gap: 10, marginBottom: 16 },
-  tabBtn: {
+  segment: {
+    flexDirection: "row",
+    backgroundColor: P.border,
+    borderRadius: 12,
+    padding: 3,
+    marginBottom: 16,
+  },
+  segmentBtn: {
     flex: 1,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "#fff",
+    height: 38,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1.5,
-    borderColor: "#E0E0E0",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 1,
   },
-  tabBtnActive: { backgroundColor: RED, borderColor: RED },
-  tabText:      { fontSize: 15, fontWeight: "600", color: DARK },
-  tabTextActive: { color: "#fff" },
+  segmentBtnActive: { backgroundColor: P.surface },
+  segmentText:       { fontSize: 14, fontWeight: "600", color: P.textSecondary },
+  segmentTextActive: { color: P.ink },
 
   loader:    { marginTop: 48 },
-  emptyBox:  { alignItems: "center", paddingVertical: 60, gap: 12 },
-  emptyText: { fontSize: 15, color: "rgba(7,7,7,0.35)" },
+  emptyBox:  { alignItems: "center", paddingVertical: 60, gap: 10 },
+  emptyText: { fontSize: 14, color: P.textTertiary },
 });

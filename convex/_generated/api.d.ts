@@ -8,12 +8,15 @@
  * @module
  */
 
+import type * as age from "../age.js";
 import type * as alerts from "../alerts.js";
 import type * as communities from "../communities.js";
 import type * as contactAlertText from "../contactAlertText.js";
 import type * as contactAlerts from "../contactAlerts.js";
 import type * as crons from "../crons.js";
 import type * as emergencyContacts from "../emergencyContacts.js";
+import type * as facilities from "../facilities.js";
+import type * as limits from "../limits.js";
 import type * as locations from "../locations.js";
 import type * as medicalProfile from "../medicalProfile.js";
 import type * as news from "../news.js";
@@ -28,12 +31,15 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  age: typeof age;
   alerts: typeof alerts;
   communities: typeof communities;
   contactAlertText: typeof contactAlertText;
   contactAlerts: typeof contactAlerts;
   crons: typeof crons;
   emergencyContacts: typeof emergencyContacts;
+  facilities: typeof facilities;
+  limits: typeof limits;
   locations: typeof locations;
   medicalProfile: typeof medicalProfile;
   news: typeof news;

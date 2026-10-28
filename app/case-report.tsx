@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -17,11 +16,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 
-const RED    = "#DE2B2B";
-const GREEN  = "#0E7626";
-const DARK   = "#131313";
-const CARD   = "#2E2E2E";
-const BORDER = "#636363";
+import { ScreenHeader } from "@/components/screen-header";
+import { Palette as P } from "@/constants/theme";
 
 function formatTime(ts: number): string {
   return new Date(ts).toLocaleTimeString("en-MY", {
@@ -59,11 +55,11 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 const CATEGORY_BADGE: Record<string, { bg: string; text: string }> = {
-  medical:     { bg: "#FFC4A7", text: "#CC0000" },
-  physical:    { bg: "#FFD0A7", text: "#8B3000" },
-  security:    { bg: "#A7C4FF", text: "#001E8B" },
-  fire_hazard: { bg: "#FFA7A7", text: "#8B0000" },
-  unsure:      { bg: "#D0D0D0", text: "#333333" },
+  medical:     { bg: P.redTint,    text: P.red },
+  physical:    { bg: P.amberTint,  text: P.amber },
+  security:    { bg: P.background, text: P.ink },
+  fire_hazard: { bg: P.redTint,    text: P.red },
+  unsure:      { bg: P.background, text: P.textSecondary },
 };
 
 function InfoRow({
@@ -151,8 +147,8 @@ export default function CaseReportScreen() {
   if (report === undefined) {
     return (
       <View style={[styles.root, styles.centered]}>
-        <StatusBar style="light" />
-        <ActivityIndicator color={RED} size="large" />
+        <StatusBar style="dark" />
+        <ActivityIndicator color={P.ink} size="large" />
       </View>
     );
   }
@@ -160,7 +156,7 @@ export default function CaseReportScreen() {
   if (!report) {
     return (
       <View style={[styles.root, styles.centered]}>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <Text style={styles.errorText}>Report not found.</Text>
         <TouchableOpacity style={styles.homeBtn} onPress={() => router.replace("/(tabs)")}>
           <Text style={styles.homeBtnText}>Back to Home</Text>
@@ -188,20 +184,9 @@ export default function CaseReportScreen() {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        {back ? (
-          <TouchableOpacity onPress={() => router.back()} style={styles.headerSide} activeOpacity={0.7}>
-            <Ionicons name="arrow-back" size={24} color="#fff" />
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.headerSide} />
-        )}
-        <Text style={styles.headerTitle}>Case Report</Text>
-        <View style={styles.headerSide} />
-      </View>
+      <ScreenHeader title="Case Report" subtitle={caseId} onBack={back ? () => router.back() : undefined} />
 
       <ScrollView
         style={styles.scroll}
@@ -238,7 +223,7 @@ export default function CaseReportScreen() {
 
           <InfoRow
             label="How it was triggered"
-            badge={{ text: typeLabel, bg: "#99C0FF", color: "#1822E9" }}
+            badge={{ text: typeLabel, bg: P.background, color: P.textSecondary }}
           />
           <View style={styles.subDivider} />
 
@@ -250,25 +235,25 @@ export default function CaseReportScreen() {
 
           <InfoRow
             label="Final Status"
-            badge={{ text: "Resolved", bg: "#66FF80", color: "#005B02" }}
+            badge={{ text: "Resolved", bg: P.greenTint, color: P.green }}
           />
         </View>
 
         {/* Timeline card */}
         <View style={styles.card}>
-          <Text style={styles.cardSectionTitle}>TIMELINE</Text>
+          <Text style={styles.cardSectionTitle}>Timeline</Text>
           <View style={styles.divider} />
 
           <View style={styles.timeline}>
             <TimelineRow
-              dotColor={RED}
+              dotColor={P.red}
               label="SOS triggered"
               time={formatTime(triggeredAt)}
               isLast={!respondedAt}
             />
             {respondedAt && (
               <TimelineRow
-                dotColor="#FFBB47"
+                dotColor={P.amber}
                 label="Responder accepted"
                 time={formatTime(respondedAt)}
                 delta={responseTimeMs ? formatDeltaLabel(responseTimeMs, "after SOS") : undefined}
@@ -277,7 +262,7 @@ export default function CaseReportScreen() {
             )}
             {arrivedAt && (
               <TimelineRow
-                dotColor="#FF6B00"
+                dotColor={P.ink}
                 label="Responder arrived"
                 time={formatTime(arrivedAt)}
                 delta={acceptToArriveMs ? formatDeltaLabel(acceptToArriveMs, "after accepted") : undefined}
@@ -286,7 +271,7 @@ export default function CaseReportScreen() {
             )}
             {resolvedAt && (
               <TimelineRow
-                dotColor="#07D000"
+                dotColor={P.green}
                 label="Case Resolved"
                 time={formatTime(resolvedAt)}
                 delta={onSceneMs ? formatDeltaLabel(onSceneMs, "on scene") : undefined}
@@ -299,7 +284,7 @@ export default function CaseReportScreen() {
         {/* Responder card */}
         {report.responderName && (
           <View style={styles.card}>
-            <Text style={styles.cardSectionTitle}>RESPONDER</Text>
+            <Text style={styles.cardSectionTitle}>Responder</Text>
             <View style={styles.divider} />
             <View style={styles.responderRow}>
               <View style={styles.responderInfo}>
@@ -373,8 +358,8 @@ const infoStyles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
   },
-  label: { fontSize: 13, color: "rgba(255,255,255,0.55)", flex: 1 },
-  textValue: { fontSize: 13, color: "#fff", fontWeight: "500" },
+  label: { fontSize: 13, color: P.textSecondary, flex: 1 },
+  textValue: { fontSize: 13, color: P.ink, fontWeight: "500" },
   textRight: { textAlign: "right", flex: 1 },
   badge: { borderRadius: 13, paddingHorizontal: 10, paddingVertical: 3 },
   badgeText: { fontSize: 12, fontWeight: "600" },
@@ -384,35 +369,25 @@ const tlStyles = StyleSheet.create({
   row: { flexDirection: "row", paddingHorizontal: 12, paddingTop: 12 },
   dotCol: { alignItems: "center", marginRight: 14, width: 14 },
   dot: { width: 14, height: 14, borderRadius: 7 },
-  line: { width: 2, flex: 1, backgroundColor: "rgba(255,255,255,0.18)", marginTop: 4, minHeight: 28 },
+  line: { width: 2, flex: 1, backgroundColor: P.border, marginTop: 4, minHeight: 28 },
   content: { flex: 1, paddingBottom: 8 },
-  label: { fontSize: 13, color: "#fff", fontWeight: "500" },
-  delta: { fontSize: 11, color: "#FFBB47", marginTop: 2 },
-  time: { fontSize: 12, color: "rgba(255,255,255,0.55)", marginTop: 2 },
+  label: { fontSize: 13, color: P.ink, fontWeight: "500" },
+  delta: { fontSize: 11, color: P.textSecondary, marginTop: 2 },
+  time: { fontSize: 12, color: P.textSecondary, marginTop: 2 },
 });
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: DARK },
+  root: { flex: 1, backgroundColor: P.background },
   centered: { justifyContent: "center", alignItems: "center", gap: 16 },
-  errorText: { color: "#fff", fontSize: 16 },
+  errorText: { color: P.ink, fontSize: 16 },
 
-  header: {
-    backgroundColor: RED,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingBottom: 14,
-  },
-  headerSide:  { width: 36, alignItems: "center" },
-  headerTitle: { color: "#fff", fontSize: 20, fontWeight: "700" },
 
   scroll: { flex: 1 },
   scrollContent: { padding: 16, gap: 12 },
 
   banner: {
-    backgroundColor: GREEN,
-    borderRadius: 11,
+    backgroundColor: P.greenTint,
+    borderRadius: 14,
     padding: 14,
     flexDirection: "row",
     alignItems: "center",
@@ -422,20 +397,20 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: "rgba(255,255,255,0.25)",
+    backgroundColor: P.green,
     alignItems: "center",
     justifyContent: "center",
   },
-  bannerCheck: { color: "#fff", fontSize: 28, fontWeight: "700" },
+  bannerCheck: { color: P.surface, fontSize: 28, fontWeight: "700" },
   bannerText: { flex: 1 },
-  bannerTitle: { color: "#fff", fontSize: 15, fontWeight: "600" },
-  bannerSub: { color: "rgba(255,255,255,0.75)", fontSize: 12, marginTop: 3 },
+  bannerTitle: { color: P.ink, fontSize: 15, fontWeight: "600" },
+  bannerSub: { color: P.textSecondary, fontSize: 12, marginTop: 3 },
 
   card: {
-    backgroundColor: CARD,
-    borderRadius: 11,
+    backgroundColor: P.surface,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: P.border,
     overflow: "hidden",
   },
   cardHeaderRow: {
@@ -444,13 +419,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  sectionMuted: { fontSize: 13, color: "rgba(255,255,255,0.55)" },
-  divider: { height: 1, backgroundColor: BORDER },
-  subDivider: { height: 1, backgroundColor: "rgba(99,99,99,0.4)", marginHorizontal: 12 },
+  sectionMuted: { fontSize: 13, color: P.textSecondary },
+  divider: { height: 1, backgroundColor: P.border },
+  subDivider: { height: 1, backgroundColor: P.border, marginHorizontal: 12 },
   cardSectionTitle: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: "700",
-    color: "#fff",
+    color: P.ink,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
@@ -465,40 +440,40 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   responderInfo: { flex: 1 },
-  responderName: { fontSize: 14, color: "#fff", fontWeight: "500" },
-  responderSub: { fontSize: 12, color: "rgba(255,255,255,0.55)", marginTop: 3 },
+  responderName: { fontSize: 14, color: P.ink, fontWeight: "500" },
+  responderSub: { fontSize: 12, color: P.textSecondary, marginTop: 3 },
   onSceneBadge: {
-    backgroundColor: "#C3FCCC",
+    backgroundColor: P.greenTint,
     borderRadius: 13,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  onSceneText: { fontSize: 12, fontWeight: "600", color: "#151615" },
+  onSceneText: { fontSize: 12, fontWeight: "600", color: P.green },
 
   statsRow: { flexDirection: "row" },
   statCard: {
     flex: 1,
-    backgroundColor: CARD,
-    borderRadius: 11,
+    backgroundColor: P.surface,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: P.border,
     padding: 14,
     minHeight: 100,
     justifyContent: "space-between",
   },
-  statLabel: { fontSize: 12, color: "rgba(255,255,255,0.55)", fontWeight: "300" },
-  statBigNum: { fontSize: 32, color: "#fff", fontWeight: "500" },
-  statUnit: { fontSize: 13, color: "rgba(255,255,255,0.55)", fontWeight: "300" },
+  statLabel: { fontSize: 12, color: P.textSecondary, fontWeight: "300" },
+  statBigNum: { fontSize: 32, color: P.ink, fontWeight: "500" },
+  statUnit: { fontSize: 13, color: P.textSecondary, fontWeight: "300" },
   responseTimeRow: { flexDirection: "row", alignItems: "flex-end" },
-  statUnitInline: { fontSize: 20, color: "#fff", fontWeight: "500", marginBottom: 4 },
+  statUnitInline: { fontSize: 20, color: P.ink, fontWeight: "500", marginBottom: 4 },
 
   homeBtn: {
-    backgroundColor: GREEN,
-    borderRadius: 48,
-    height: 64,
+    backgroundColor: P.ink,
+    borderRadius: 14,
+    height: 56,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 4,
   },
-  homeBtnText: { color: "#fff", fontSize: 20, fontWeight: "700" },
+  homeBtnText: { color: P.surface, fontSize: 17, fontWeight: "700" },
 });

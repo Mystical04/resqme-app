@@ -20,10 +20,11 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { PingMarker } from "@/components/ping-marker";
 import { AccuracyCircle, useVictimLocation, VictimLocationDetails } from "@/components/victim-location";
+import { Palette as P } from "@/constants/theme";
 
-const RED   = "#DE2B2B";
-const DARK  = "#070707";
-const GREEN = "#07D000";
+const RED   = P.red;
+const DARK  = P.ink;
+const GREEN = P.green;
 const SCREEN_HEIGHT = Dimensions.get("window").height;
 const DRAWER_HEIGHT = 410;
 
@@ -35,7 +36,7 @@ const CATEGORY_ASSET: Record<string, { source: number; color: string }> = {
   physical:     { source: require("@/assets/images/physical_icon.png"),   color: "#FF6B00" },
   security:     { source: require("@/assets/images/security_icon.png"),   color: "#1A73E8" },
   fire_hazard:  { source: require("@/assets/images/fire_icon.png"),       color: "#FF4500" },
-  unsure:       { source: require("@/assets/images/unsure_icon.png"),     color: "#9E9E9E" },
+  unsure:       { source: require("@/assets/images/unsure_icon.png"),     color: P.textTertiary },
   fall_detected:{ source: require("@/assets/images/emergency_person_icon.png"), color: "#FF6B00" },
 };
 
@@ -49,7 +50,7 @@ function VictimMarker({ coordinate, category, type }: {
   return (
     <Marker coordinate={coordinate} anchor={{ x: 0.5, y: 1 }} tracksViewChanges zIndex={1}>
       <View style={markerStyles.container}>
-        <View style={[markerStyles.circle, { backgroundColor: "#fff" }]}>
+        <View style={[markerStyles.circle, { backgroundColor: P.surface }]}>
           <Image source={asset.source} style={[markerStyles.icon, { tintColor: RED }]} resizeMode="contain" />
         </View>
         <View style={markerStyles.pin} />
@@ -82,6 +83,8 @@ export default function ResponderAcceptedScreen() {
   const cancelResponse = useMutation(api.alerts.cancelResponse);
   const markArrived    = useMutation(api.alerts.markArrived);
   const alert = useQuery(api.alerts.getById, alertId ? { id: alertId } : "skip");
+  // Victim's profile picture (accepted responders only) to help recognise them
+  const victimPhoto = useQuery(api.alerts.getVictimPhoto, alertId ? { alertId } : "skip");
   // Live victim position (updated by the victim's phone), accuracy, note and freshness
   const victim = useVictimLocation(alert, initialVictimCoords);
   const victimCoords = victim.coords;
@@ -263,7 +266,11 @@ export default function ResponderAcceptedScreen() {
 
         {/* Victim info pill */}
         <View style={styles.infoPill}>
-          <Ionicons name="person-circle-outline" size={44} color="rgba(7,7,7,0.2)" />
+          {victimPhoto ? (
+            <Image source={{ uri: victimPhoto }} style={styles.victimPhoto} />
+          ) : (
+            <Ionicons name="person-circle-outline" size={44} color={P.textTertiary} />
+          )}
           <View style={styles.infoText}>
             <Text style={styles.infoName} numberOfLines={1}>{victimName}</Text>
             <Text style={styles.infoType} numberOfLines={1}>Type: {typeLabel}</Text>
@@ -326,13 +333,13 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     zIndex: 10,
   },
-  headerTitle: { color: "#fff", fontSize: 20, fontWeight: "700" },
+  headerTitle: { color: P.surface, fontSize: 20, fontWeight: "700" },
 
   locationCard: {
     position: "absolute",
     left: 16,
     right: 88,
-    backgroundColor: "#fff",
+    backgroundColor: P.surface,
     borderRadius: 11,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -353,7 +360,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 16,
     bottom: DRAWER_HEIGHT + 20,
-    backgroundColor: "#fff",
+    backgroundColor: P.surface,
     borderRadius: 10,
     overflow: "hidden",
     shadowColor: "#000",
@@ -364,14 +371,14 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   zoomBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  zoomSep: { height: 1, backgroundColor: "#E0E0E0", marginHorizontal: 6 },
+  zoomSep: { height: 1, backgroundColor: P.border, marginHorizontal: 6 },
 
   drawer: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: "#fff",
+    backgroundColor: P.surface,
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
     paddingTop: 20,
@@ -391,8 +398,8 @@ const styles = StyleSheet.create({
   },
 
   infoPill: {
-    backgroundColor: "#ECECEC",
-    borderRadius: 48,
+    backgroundColor: P.background,
+    borderRadius: 14,
     height: 65,
     flexDirection: "row",
     alignItems: "center",
@@ -401,28 +408,30 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   infoText: { flex: 1 },
+  victimPhoto: { width: 44, height: 44, borderRadius: 22 },
   infoName: { fontSize: 16, color: DARK, fontWeight: "500" },
-  infoType: { fontSize: 13, color: "rgba(7,7,7,0.45)", marginTop: 2 },
+  infoType: { fontSize: 13, color: P.textTertiary, marginTop: 2 },
   infoRight: { alignItems: "flex-end", gap: 2, maxWidth: 80 },
-  infoLocation: { fontSize: 11, color: "rgba(7,7,7,0.5)", textAlign: "right" },
+  infoLocation: { fontSize: 11, color: P.textSecondary, textAlign: "right" },
 
   arrivedBtn: {
     backgroundColor: GREEN,
-    borderRadius: 48,
+    borderRadius: 14,
     height: 60,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 10,
   },
-  arrivedText: { color: "#fff", fontSize: 18, fontWeight: "700" },
+  arrivedText: { color: P.surface, fontSize: 18, fontWeight: "700" },
 
   cancelBtn: {
-    borderRadius: 48,
+    borderRadius: 14,
     height: 60,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1.5,
-    borderColor: RED,
+    borderWidth: 1,
+    borderColor: P.border,
+    backgroundColor: P.surface,
   },
-  cancelText: { color: RED, fontSize: 18, fontWeight: "700" },
+  cancelText: { color: P.ink, fontSize: 17, fontWeight: "700" },
 });

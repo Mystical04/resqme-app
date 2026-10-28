@@ -1,5 +1,6 @@
 import { useSignIn, useSignUp } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
+import DateTimePicker from "@react-native-community/datetimepicker";
 import { router } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import React, { useRef, useState } from "react";
@@ -15,12 +16,13 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  TouchableWithoutFeedback,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { MIN_ACCOUNT_AGE, ageFromDob, formatDob } from "@/convex/age";
 import { authMessage } from "@/utils/errors";
+import { Palette as P } from "@/constants/theme";
 
 import ambulance    from "@/assets/images/Ambulances.png";
 import emailIcon    from "@/assets/images/email1.png";
@@ -43,6 +45,17 @@ function validatePhone(phone: string): string {
   const digits = phone.replace(/\D/g, "");
   if (!/^\+?[\d\s-]+$/.test(phone.trim()) || digits.length < 9 || digits.length > 12) {
     return "Please enter a valid phone number.";
+  }
+  return "";
+}
+
+// Children under the minimum age can't create an account (a parent or guardian helps instead)
+function validateDob(dob: Date | null): string {
+  if (!dob) return "Date of birth is required.";
+  const age = ageFromDob(formatDob(dob));
+  if (age === null || age > 120) return "Please enter a valid date of birth.";
+  if (age < MIN_ACCOUNT_AGE) {
+    return `You must be ${MIN_ACCOUNT_AGE} or older to create an account. Please ask a parent or guardian.`;
   }
   return "";
 }
@@ -70,12 +83,21 @@ export default function LoginPage() {
   // --- Sign-up state ---
   const [signupEmail,     setSignupEmail]     = useState("");
   const [signupPhone,     setSignupPhone]     = useState("");
+  const [signupDob,       setSignupDob]       = useState<Date | null>(null);
+  const [showDobPicker,   setShowDobPicker]   = useState(false);
+  // Picker opens at 18 years ago until a date is chosen
+  const [defaultDob] = useState(() => {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() - 18);
+    return d;
+  });
   const [signupPassword,  setSignupPassword]  = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
   // --- Per-field errors ---
   const [emailError,           setEmailError]           = useState("");
   const [phoneError,           setPhoneError]           = useState("");
+  const [dobError,             setDobError]             = useState("");
   const [passwordError,        setPasswordError]        = useState("");
   const [confirmPasswordError, setConfirmPasswordError] = useState("");
 
@@ -102,6 +124,8 @@ export default function LoginPage() {
     if (tab === activeTab) return;
     setEmailError("");
     setPhoneError("");
+    setDobError("");
+    setShowDobPicker(false);
     setPasswordError("");
     setConfirmPasswordError("");
     const outDir = tab === "signup" ? -40 : 40;
@@ -203,6 +227,7 @@ export default function LoginPage() {
 
     const eErr = validateEmail(signupEmail);
     const phErr = validatePhone(signupPhone);
+    const dErr = validateDob(signupDob);
     const pErr = validatePasswordSignUp(signupPassword);
     const cErr = !confirmPassword
       ? "Please confirm your password."
@@ -211,9 +236,10 @@ export default function LoginPage() {
         : "";
     setEmailError(eErr);
     setPhoneError(phErr);
+    setDobError(dErr);
     setPasswordError(pErr);
     setConfirmPasswordError(cErr);
-    if (eErr || phErr || pErr || cErr) return;
+    if (eErr || phErr || dErr || pErr || cErr) return;
 
     setLoading(true);
     try {
@@ -221,7 +247,7 @@ export default function LoginPage() {
         emailAddress: signupEmail.trim(),
         password:     signupPassword,
         // Copied into the Convex profile on first login (see _layout.tsx)
-        unsafeMetadata: { phoneNumber: signupPhone.trim() },
+        unsafeMetadata: { phoneNumber: signupPhone.trim(), dateOfBirth: formatDob(signupDob!) },
       });
       await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
       router.push("/verify-email");
@@ -240,7 +266,7 @@ export default function LoginPage() {
   // ─── Render ───────────────────────────────────────────────────────────────
   return (
     <SafeAreaView
-      style={{ flex: 1, backgroundColor: "#DE2A2A" }}
+      style={{ flex: 1, backgroundColor: P.red }}
       edges={["top", "left", "right"]}
     >
       <View style={{ flex: 1 }}>
@@ -278,7 +304,6 @@ export default function LoginPage() {
           }}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-        <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
         <View
           style={{
             flex: 1,
@@ -292,7 +317,7 @@ export default function LoginPage() {
             style={{
               flexDirection: "row",
               alignItems: "center",
-              backgroundColor: "#ECECEC",
+              backgroundColor: P.background,
               borderRadius: 48,
               padding: 5,
               marginBottom: 4,
@@ -307,7 +332,7 @@ export default function LoginPage() {
                 ]}
                 onPress={() => switchTab(tab)}
               >
-                <Text style={{ color: "#020202", fontSize: 15, fontWeight: activeTab === tab ? "bold" : "normal" }}>
+                <Text style={{ color: P.ink, fontSize: 15, fontWeight: activeTab === tab ? "bold" : "normal" }}>
                   {tab === "login" ? "Log In" : "Sign Up"}
                 </Text>
               </TouchableOpacity>
@@ -317,8 +342,10 @@ export default function LoginPage() {
           {/* Animated form area */}
           <ScrollView
             style={{ flex: 1 }}
-            contentContainerStyle={{ paddingBottom: 16 }}
+            contentContainerStyle={{ paddingBottom: 48 }}
             keyboardShouldPersistTaps="handled"
+            // Tapping outside a field or scrolling closes the keyboard (a wrapper here blocked scrolling)
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
           >
           <Animated.View
@@ -331,15 +358,15 @@ export default function LoginPage() {
           >
             {/* Email field */}
             <View>
-              <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>
+              <Text style={{ color: P.ink, fontSize: 14, marginBottom: 6 }}>
                 {"Email  "}
-                <Text style={{ color: "#FF0000", fontSize: 11 }}>{"*johndoe@gmail.com"}</Text>
+                <Text style={{ color: P.textTertiary, fontSize: 11 }}>{"*johndoe@gmail.com"}</Text>
               </Text>
-              <View style={[fieldStyle, emailError ? { borderColor: "#DE2A2A" } : {}]}>
+              <View style={[fieldStyle, emailError ? { borderColor: P.red } : {}]}>
                 <Image source={emailIcon} resizeMode="stretch" style={{ width: 22, height: 18, marginRight: 10 }} />
                 <TextInput
                   placeholder="Enter your email..."
-                  placeholderTextColor="#C4C1C1"
+                  placeholderTextColor={P.textTertiary}
                   value={isLogin ? loginEmail : signupEmail}
                   onChangeText={(text) => {
                     isLogin ? setLoginEmail(text) : setSignupEmail(text);
@@ -348,26 +375,26 @@ export default function LoginPage() {
                   onBlur={() => setEmailError(validateEmail(isLogin ? loginEmail : signupEmail))}
                   keyboardType="email-address"
                   autoCapitalize="none"
-                  style={{ flex: 1, color: "#020202", fontSize: 14 }}
+                  style={{ flex: 1, color: P.ink, fontSize: 14 }}
                 />
               </View>
               {emailError !== "" && (
-                <Text style={{ color: "#DE2A2A", fontSize: 12, marginTop: 4 }}>{emailError}</Text>
+                <Text style={{ color: P.red, fontSize: 12, marginTop: 4 }}>{emailError}</Text>
               )}
             </View>
 
             {/* Phone field (sign-up only) */}
             {!isLogin && (
               <View>
-                <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>
+                <Text style={{ color: P.ink, fontSize: 14, marginBottom: 6 }}>
                   {"Phone Number  "}
-                  <Text style={{ color: "#FF0000", fontSize: 11 }}>{"*012-345 6789"}</Text>
+                  <Text style={{ color: P.textTertiary, fontSize: 11 }}>{"*012-345 6789"}</Text>
                 </Text>
-                <View style={[fieldStyle, phoneError ? { borderColor: "#DE2A2A" } : {}]}>
-                  <Ionicons name="call-outline" size={20} color="#020202" style={{ marginRight: 10 }} />
+                <View style={[fieldStyle, phoneError ? { borderColor: P.red } : {}]}>
+                  <Ionicons name="call-outline" size={20} color={P.ink} style={{ marginRight: 10 }} />
                   <TextInput
                     placeholder="Enter your phone number..."
-                    placeholderTextColor="#C4C1C1"
+                    placeholderTextColor={P.textTertiary}
                     value={signupPhone}
                     onChangeText={(text) => {
                       setSignupPhone(text);
@@ -375,23 +402,70 @@ export default function LoginPage() {
                     }}
                     onBlur={() => setPhoneError(validatePhone(signupPhone))}
                     keyboardType="phone-pad"
-                    style={{ flex: 1, color: "#020202", fontSize: 14 }}
+                    style={{ flex: 1, color: P.ink, fontSize: 14 }}
                   />
                 </View>
                 {phoneError !== "" && (
-                  <Text style={{ color: "#DE2A2A", fontSize: 12, marginTop: 4 }}>{phoneError}</Text>
+                  <Text style={{ color: P.red, fontSize: 12, marginTop: 4 }}>{phoneError}</Text>
+                )}
+              </View>
+            )}
+
+            {/* Date of birth (sign-up only) */}
+            {!isLogin && (
+              <View>
+                <Text style={{ color: P.ink, fontSize: 14, marginBottom: 6 }}>
+                  {"Date of Birth  "}
+                  <Text style={{ color: P.textTertiary, fontSize: 11 }}>{`*${MIN_ACCOUNT_AGE} years or older`}</Text>
+                </Text>
+                <TouchableOpacity
+                  style={[fieldStyle, dobError ? { borderColor: P.red } : {}]}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setShowDobPicker(true);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="calendar-outline" size={20} color={P.ink} style={{ marginRight: 10 }} />
+                  <Text style={{ flex: 1, color: signupDob ? P.ink : P.textTertiary, fontSize: 14 }}>
+                    {signupDob ? signupDob.toLocaleDateString("en-GB") : "Select your date of birth..."}
+                  </Text>
+                </TouchableOpacity>
+                {showDobPicker && (
+                  <DateTimePicker
+                    value={signupDob ?? defaultDob}
+                    mode="date"
+                    display={Platform.OS === "ios" ? "spinner" : "default"}
+                    themeVariant="light"
+                    maximumDate={new Date()}
+                    onValueChange={(_event, date) => {
+                      setSignupDob(date);
+                      setDobError(validateDob(date));
+                      // Android shows a dialog that closes once a date is picked
+                      if (Platform.OS === "android") setShowDobPicker(false);
+                    }}
+                    onDismiss={() => setShowDobPicker(false)}
+                  />
+                )}
+                {showDobPicker && Platform.OS === "ios" && (
+                  <TouchableOpacity onPress={() => setShowDobPicker(false)} style={{ alignSelf: "flex-end" }}>
+                    <Text style={{ color: P.ink, fontSize: 14, fontWeight: "bold" }}>{"Done"}</Text>
+                  </TouchableOpacity>
+                )}
+                {dobError !== "" && (
+                  <Text style={{ color: P.red, fontSize: 12, marginTop: 4 }}>{dobError}</Text>
                 )}
               </View>
             )}
 
             {/* Password field */}
             <View>
-              <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>{"Password"}</Text>
-              <View style={[fieldStyle, passwordError ? { borderColor: "#DE2A2A" } : {}]}>
+              <Text style={{ color: P.ink, fontSize: 14, marginBottom: 6 }}>{"Password"}</Text>
+              <View style={[fieldStyle, passwordError ? { borderColor: P.red } : {}]}>
                 <Image source={lockIcon} resizeMode="stretch" style={{ width: 18, height: 20, marginRight: 10 }} />
                 <TextInput
                   placeholder="Enter your password..."
-                  placeholderTextColor="#C4C1C1"
+                  placeholderTextColor={P.textTertiary}
                   value={isLogin ? loginPassword : signupPassword}
                   onChangeText={(text) => {
                     isLogin ? setLoginPassword(text) : setSignupPassword(text);
@@ -401,7 +475,7 @@ export default function LoginPage() {
                     if (!isLogin) setPasswordError(validatePasswordSignUp(signupPassword));
                   }}
                   secureTextEntry={!showPassword}
-                  style={{ flex: 1, color: "#020202", fontSize: 14 }}
+                  style={{ flex: 1, color: P.ink, fontSize: 14 }}
                 />
                 <TouchableOpacity onPress={togglePassword} activeOpacity={1}>
                   <Animated.Image
@@ -412,19 +486,19 @@ export default function LoginPage() {
                 </TouchableOpacity>
               </View>
               {passwordError !== "" && (
-                <Text style={{ color: "#DE2A2A", fontSize: 12, marginTop: 4 }}>{passwordError}</Text>
+                <Text style={{ color: P.red, fontSize: 12, marginTop: 4 }}>{passwordError}</Text>
               )}
             </View>
 
             {/* Confirm Password (sign-up only) OR Remember me / Forgot password (login only) */}
             {!isLogin ? (
               <View>
-                <Text style={{ color: "#020202", fontSize: 14, marginBottom: 6 }}>{"Confirm Password"}</Text>
-                <View style={[fieldStyle, confirmPasswordError ? { borderColor: "#DE2A2A" } : {}]}>
+                <Text style={{ color: P.ink, fontSize: 14, marginBottom: 6 }}>{"Confirm Password"}</Text>
+                <View style={[fieldStyle, confirmPasswordError ? { borderColor: P.red } : {}]}>
                   <Image source={lockIcon} resizeMode="stretch" style={{ width: 18, height: 20, marginRight: 10 }} />
                   <TextInput
                     placeholder="Confirm your password..."
-                    placeholderTextColor="#C4C1C1"
+                    placeholderTextColor={P.textTertiary}
                     value={confirmPassword}
                     onChangeText={(text) => {
                       setConfirmPassword(text);
@@ -440,7 +514,7 @@ export default function LoginPage() {
                       }
                     }}
                     secureTextEntry={!showConfirmPassword}
-                    style={{ flex: 1, color: "#020202", fontSize: 14 }}
+                    style={{ flex: 1, color: P.ink, fontSize: 14 }}
                   />
                   <TouchableOpacity onPress={toggleConfirmPassword} activeOpacity={1}>
                     <Animated.Image
@@ -451,7 +525,7 @@ export default function LoginPage() {
                   </TouchableOpacity>
                 </View>
                 {confirmPasswordError !== "" && (
-                  <Text style={{ color: "#DE2A2A", fontSize: 12, marginTop: 4 }}>{confirmPasswordError}</Text>
+                  <Text style={{ color: P.red, fontSize: 12, marginTop: 4 }}>{confirmPasswordError}</Text>
                 )}
               </View>
             ) : (
@@ -464,15 +538,15 @@ export default function LoginPage() {
                   <View style={{
                     width: 18, height: 18, borderRadius: 4, borderWidth: 1, marginRight: 6,
                     alignItems: "center", justifyContent: "center",
-                    borderColor: rememberMe ? "#DE2A2A" : "#000000",
-                    backgroundColor: rememberMe ? "#DE2A2A" : "transparent",
+                    borderColor: rememberMe ? P.ink : P.textTertiary,
+                    backgroundColor: rememberMe ? P.ink : "transparent",
                   }}>
                     {rememberMe && <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>{"✓"}</Text>}
                   </View>
-                  <Text style={{ color: "#020202", fontSize: 13 }}>{"Remember me"}</Text>
+                  <Text style={{ color: P.ink, fontSize: 13 }}>{"Remember me"}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => router.push("/forgot-password")}>
-                  <Text style={{ color: "#DE2A2A", fontSize: 13 }}>{"Forgot Password?"}</Text>
+                  <Text style={{ color: P.ink, fontSize: 13, fontWeight: "600" }}>{"Forgot password?"}</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -482,7 +556,8 @@ export default function LoginPage() {
               <TouchableOpacity
                 style={{
                   alignItems: "center",
-                  backgroundColor: loading ? "#e57373" : "#DE2A2A",
+                  backgroundColor: P.ink,
+                  opacity: loading ? 0.6 : 1,
                   borderRadius: 48,
                   paddingVertical: 12,
                   marginBottom: isLogin ? 8 : 0,
@@ -494,7 +569,7 @@ export default function LoginPage() {
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "bold" }}>
-                    {isLogin ? "Click to Login" : "Click to Register"}
+                    {isLogin ? "Log in" : "Create account"}
                   </Text>
                 )}
               </TouchableOpacity>
@@ -503,14 +578,17 @@ export default function LoginPage() {
                 <TouchableOpacity
                   style={{
                     alignItems: "center",
-                    borderColor: "#DE2A2A",
+                    borderColor: P.red,
                     borderRadius: 48,
                     borderWidth: 1,
                     paddingVertical: 12,
                   }}
                   onPress={() => router.push("/emergency")}
                 >
-                  <Text style={{ color: "#000000", fontSize: 15, fontWeight: "bold" }}>{"Fast SOS"}</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <Ionicons name="warning" size={16} color={P.red} />
+                    <Text style={{ color: P.red, fontSize: 15, fontWeight: "bold" }}>{"Fast SOS"}</Text>
+                  </View>
                 </TouchableOpacity>
               )}
             </View>
@@ -518,9 +596,9 @@ export default function LoginPage() {
             {/* Don't have an account (login tab only) */}
             {isLogin ? (
               <View style={{ alignItems: "center" }}>
-                <Text style={{ color: "#000000", fontSize: 13 }}>
+                <Text style={{ color: P.textSecondary, fontSize: 13 }}>
                   {"Don't have an account? "}
-                  <Text style={{ color: "#DE2A2A", fontWeight: "bold" }} onPress={() => switchTab("signup")}>
+                  <Text style={{ color: P.ink, fontWeight: "bold" }} onPress={() => switchTab("signup")}>
                     {"Create an account"}
                   </Text>
                 </Text>
@@ -531,7 +609,6 @@ export default function LoginPage() {
           </Animated.View>
           </ScrollView>
         </View>
-        </TouchableWithoutFeedback>
         </KeyboardAvoidingView>
       </View>
     </SafeAreaView>
@@ -542,7 +619,7 @@ export default function LoginPage() {
 const fieldStyle = {
   flexDirection: "row" as const,
   alignItems: "center" as const,
-  borderColor: "#C4C1C1",
+  borderColor: P.border,
   borderRadius: 12,
   borderWidth: 1,
   paddingHorizontal: 12,

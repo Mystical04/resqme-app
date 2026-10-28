@@ -11,6 +11,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { Palette as P } from "@/constants/theme";
+
 const ambulanceOpacity  = require("@/assets/images/AmbulancesOpacity.png");
 const ambulanceOpacity2 = require("@/assets/images/AmbulancesOpacity2.png");
 const bellIcon    = require("@/assets/images/bell1.png");
@@ -29,10 +31,10 @@ const FeatureRow = ({
   <View style={{ flexDirection: "row", alignItems: "center", alignSelf: "center", width: "80%" }}>
     <Image source={icon} resizeMode="stretch" style={{ width: 50, height: 44, marginRight: 16 }} />
     <View style={{ flex: 1 }}>
-      <Text style={{ color: "#FFFFFF", fontSize: 22, fontWeight: "bold", marginBottom: 4 }}>
+      <Text style={{ color: P.surface, fontSize: 22, fontWeight: "bold", marginBottom: 4 }}>
         {title}
       </Text>
-      <Text style={{ color: "#FFFFFF", fontSize: 14 }}>{description}</Text>
+      <Text style={{ color: P.surface, fontSize: 14 }}>{description}</Text>
     </View>
   </View>
 );
@@ -45,7 +47,7 @@ export default function GetStarted() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#351616" }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: P.ink }}>
       <View style={{ flex: 1, paddingTop: 7 }}>
 
         {/* Top section */}
@@ -56,10 +58,10 @@ export default function GetStarted() {
             style={{ flex: 1, justifyContent: "space-between", paddingVertical: 23 }}
           >
             <View style={{ alignItems: "center" }}>
-              <Text style={{ color: "#FFFFFF", fontSize: 24 }}>{"ResQMe"}</Text>
+              <Text style={{ color: P.surface, fontSize: 24 }}>{"ResQMe"}</Text>
             </View>
             <View style={{ alignItems: "center" }}>
-              <Text style={{ color: "#FFFFFF", fontSize: 36, fontWeight: "bold", textAlign: "center", width: 272 }}>
+              <Text style={{ color: P.surface, fontSize: 36, fontWeight: "bold", textAlign: "center", width: 272 }}>
                 {"Campus Safety, Connected"}
               </Text>
             </View>
@@ -88,14 +90,14 @@ export default function GetStarted() {
               bottom: 30,
               left: 20,
               right: 20,
-              backgroundColor: "#DE2A2A",
-              borderRadius: 48,
-              paddingVertical: 22,
+              backgroundColor: P.red,
+              borderRadius: 14,
+              paddingVertical: 18,
               alignItems: "center",
             }}
             onPress={handleGetStarted}
           >
-            <Text style={{ color: "#FFFFFF", fontSize: 20, fontWeight: "bold" }}>{"Get Started"}</Text>
+            <Text style={{ color: P.surface, fontSize: 20, fontWeight: "bold" }}>{"Get Started"}</Text>
           </TouchableOpacity>
         </View>
 

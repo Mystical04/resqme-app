@@ -2,6 +2,7 @@ import { internalMutation, mutation, query } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
+import { MAX_COMMUNITIES } from "./limits";
 import { normalizePhone } from "./phone";
 
 async function getAuthedUser(ctx: QueryCtx | MutationCtx) {
@@ -81,6 +82,14 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const user = await getAuthedUser(ctx);
+    const existing = await ctx.db
+      .query("communities")
+      .withIndex("by_userId", (q) => q.eq("userId", user._id))
+      .take(MAX_COMMUNITIES);
+    if (existing.length >= MAX_COMMUNITIES) {
+      throw new ConvexError(`You can have up to ${MAX_COMMUNITIES} communities. Delete one to create another.`);
+    }
+    if (!args.name.trim()) throw new ConvexError("Please give the community a name.");
     return await ctx.db.insert("communities", {
       userId:    user._id,
       name:      args.name.trim().slice(0, 50),

@@ -23,9 +23,10 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useShareSosLocation } from "@/hooks/use-share-sos-location";
 import { formatAccuracy } from "@/utils/sos";
+import { Palette as P } from "@/constants/theme";
 
-const RED  = "#DE2B2B";
-const DARK = "#070707";
+const RED  = P.red;
+const DARK = P.ink;
 
 type Coords = { latitude: number; longitude: number };
 
@@ -388,7 +389,7 @@ export default function SosBroadcastScreen() {
                 value={noteDraft}
                 onChangeText={setNoteDraft}
                 placeholder="e.g. House No. 90, blue gate / Block A, level 3 lab"
-                placeholderTextColor="rgba(7,7,7,0.35)"
+                placeholderTextColor={P.textTertiary}
                 maxLength={200}
                 multiline
               />
@@ -453,7 +454,7 @@ export default function SosBroadcastScreen() {
 function ResponderRow({ name, distanceKm, accepted }: { name: string; distanceKm: number; accepted: boolean }) {
   return (
     <View style={rowStyles.row}>
-      <Ionicons name="person-circle-outline" size={44} color="rgba(3,2,2,0.2)" style={rowStyles.avatar} />
+      <Ionicons name="person-circle-outline" size={44} color={P.textTertiary} style={rowStyles.avatar} />
       <View style={rowStyles.info}>
         <Text style={rowStyles.name} numberOfLines={1}>{name}</Text>
         <Text style={[rowStyles.status, accepted && rowStyles.statusAccepted]}>
@@ -480,7 +481,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingBottom: 14,
   },
-  headerTitle: { color: "#fff", fontSize: 20, fontWeight: "700" },
+  headerTitle: { color: P.surface, fontSize: 20, fontWeight: "700" },
 
   mapArea: { flex: 1 },
   mapDim: { backgroundColor: "#000", opacity: 0.35 },
@@ -490,7 +491,7 @@ const styles = StyleSheet.create({
     top: 12,
     left: 16,
     right: 80,
-    backgroundColor: "#fff",
+    backgroundColor: P.surface,
     borderRadius: 11,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -505,7 +506,7 @@ const styles = StyleSheet.create({
   locationText: { flex: 1 },
   locationLabel: { fontSize: 13, fontWeight: "600", color: DARK, marginBottom: 2 },
   locationValue: { fontSize: 13, color: DARK },
-  locationMeta: { fontSize: 11, color: "rgba(7,7,7,0.55)", marginTop: 2 },
+  locationMeta: { fontSize: 11, color: P.textSecondary, marginTop: 2 },
 
   fixRow: {
     position: "absolute",
@@ -519,7 +520,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#fff",
+    backgroundColor: P.surface,
     borderRadius: 32,
     paddingHorizontal: 12,
     paddingVertical: 7,
@@ -539,7 +540,7 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     bottom: 16,
-    backgroundColor: "#fff",
+    backgroundColor: P.surface,
     borderRadius: 14,
     padding: 12,
     gap: 10,
@@ -549,34 +550,34 @@ const styles = StyleSheet.create({
   adjustButtons: { flexDirection: "row", gap: 8 },
   adjustCancel: {
     flex: 1,
-    borderWidth: 1.5,
-    borderColor: RED,
-    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: P.border,
+    borderRadius: 12,
     height: 44,
     alignItems: "center",
     justifyContent: "center",
   },
-  adjustCancelText: { color: RED, fontSize: 15, fontWeight: "600" },
+  adjustCancelText: { color: P.ink, fontSize: 15, fontWeight: "600" },
   adjustConfirm: {
     flex: 1,
-    backgroundColor: RED,
-    borderRadius: 24,
+    backgroundColor: P.ink,
+    borderRadius: 12,
     height: 44,
     alignItems: "center",
     justifyContent: "center",
   },
-  adjustConfirmText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  adjustConfirmText: { color: P.surface, fontSize: 15, fontWeight: "700" },
 
   sheetBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", padding: 20 },
-  sheet: { backgroundColor: "#fff", borderRadius: 16, padding: 18, gap: 10 },
+  sheet: { backgroundColor: P.surface, borderRadius: 16, padding: 18, gap: 10 },
   sheetTitle: { fontSize: 18, fontWeight: "700", color: DARK },
-  sheetHint: { fontSize: 13, color: "rgba(7,7,7,0.6)" },
+  sheetHint: { fontSize: 13, color: P.textSecondary },
   homeChip: {
     alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "#FFEDED",
+    backgroundColor: P.redTint,
     borderRadius: 16,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -585,7 +586,7 @@ const styles = StyleSheet.create({
   sheetInput: {
     minHeight: 70,
     borderWidth: 1,
-    borderColor: "#C4C1C1",
+    borderColor: P.border,
     borderRadius: 10,
     padding: 10,
     fontSize: 14,
@@ -605,7 +606,7 @@ const styles = StyleSheet.create({
   shareLabel: { fontSize: 14, color: DARK, fontWeight: "500", flexShrink: 0 },
   chipsRow: { flexDirection: "row", gap: 8 },
   chip: {
-    backgroundColor: "#fff",
+    backgroundColor: P.surface,
     borderRadius: 32,
     paddingHorizontal: 16,
     paddingVertical: 9,
@@ -617,7 +618,7 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: DARK },
   chipText: { fontSize: 14, color: DARK, fontWeight: "500" },
-  chipTextActive: { color: "#fff" },
+  chipTextActive: { color: P.surface },
 
   broadcastCenter: {
     ...StyleSheet.absoluteFill,
@@ -629,7 +630,7 @@ const styles = StyleSheet.create({
   },
   broadcastText: {
     fontSize: 16,
-    color: "#fff",
+    color: P.surface,
     fontWeight: "400",
     flex: 1,
     flexWrap: "wrap",
@@ -639,7 +640,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 16,
     bottom: 16,
-    backgroundColor: "#fff",
+    backgroundColor: P.surface,
     borderRadius: 10,
     overflow: "hidden",
     shadowColor: "#000",
@@ -649,10 +650,10 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   zoomBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  zoomSep: { height: 1, backgroundColor: "#E0E0E0", marginHorizontal: 6 },
+  zoomSep: { height: 1, backgroundColor: P.border, marginHorizontal: 6 },
 
   drawer: {
-    backgroundColor: "#fff",
+    backgroundColor: P.surface,
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
     paddingTop: 20,
@@ -669,23 +670,25 @@ const styles = StyleSheet.create({
   responderScroll: { maxHeight: 150 },
   responderLoading: { alignItems: "center", paddingVertical: 16 },
   noRespondersRow: { paddingVertical: 16 },
-  noRespondersText: { fontSize: 14, color: "rgba(3,2,2,0.4)", textAlign: "center" },
+  noRespondersText: { fontSize: 14, color: P.textTertiary, textAlign: "center" },
 
   cancelBtn: {
-    backgroundColor: RED,
-    borderRadius: 48,
-    height: 60,
+    backgroundColor: P.surface,
+    borderWidth: 1,
+    borderColor: P.border,
+    borderRadius: 14,
+    height: 56,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 16,
   },
-  cancelText: { color: "#fff", fontSize: 18, fontWeight: "700" },
+  cancelText: { color: P.ink, fontSize: 17, fontWeight: "700" },
 });
 
 const rowStyles = StyleSheet.create({
   row: {
-    backgroundColor: "#ECECEC",
-    borderRadius: 48,
+    backgroundColor: P.background,
+    borderRadius: 14,
     height: 65,
     flexDirection: "row",
     alignItems: "center",
@@ -695,8 +698,8 @@ const rowStyles = StyleSheet.create({
   avatar: { marginRight: 10 },
   info: { flex: 1 },
   name: { fontSize: 16, color: DARK, fontWeight: "500" },
-  status: { fontSize: 13, color: "rgba(3,2,2,0.45)", marginTop: 2 },
-  statusAccepted: { color: "#4CAF50" },
+  status: { fontSize: 13, color: P.textTertiary, marginTop: 2 },
+  statusAccepted: { color: P.green },
   rightCol: { alignItems: "flex-end", gap: 2 },
-  distance: { fontSize: 12, color: "rgba(3,2,2,0.5)" },
+  distance: { fontSize: 12, color: P.textSecondary },
 });

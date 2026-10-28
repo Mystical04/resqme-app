@@ -9,11 +9,10 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
-const RED = "#DE2B2B";
-const CREAM = "#FFEDED";
-const DARK = "#361717";
+import { ScreenHeader } from "@/components/screen-header";
+import { SectionLabel, SettingsGroup } from "@/components/settings-list";
+import { Palette as P } from "@/constants/theme";
 
 const OPTIONS = [
   { key: "partial", label: "Partial Obstruction" },
@@ -24,96 +23,54 @@ export default function ChokingGuidesScreen() {
   const router = useRouter();
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top"]}>
-      <StatusBar style="light" />
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
-            <Ionicons name="arrow-back" size={24} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Choking</Text>
-          <TouchableOpacity hitSlop={8}>
-            <Ionicons name="notifications" size={24} color="#fff" />
-          </TouchableOpacity>
-        </View>
+    <View style={styles.container}>
+      <StatusBar style="dark" />
+      <ScreenHeader title="Choking" onBack={() => router.back()} />
 
-        <ScrollView
-          contentContainerStyle={styles.body}
-          showsVerticalScrollIndicator={false}
-        >
-          <Text style={styles.pageTitle}>Choking</Text>
-
+      <ScrollView
+        contentContainerStyle={styles.body}
+        showsVerticalScrollIndicator={false}
+      >
+        <SectionLabel title="Choose type" />
+        <SettingsGroup>
           {OPTIONS.map((opt) => (
             <TouchableOpacity
               key={opt.key}
-              style={styles.card}
-              activeOpacity={0.75}
+              style={styles.row}
+              activeOpacity={0.7}
               onPress={() => {
                 if (opt.key === "partial") router.push("/choking-partial");
                 if (opt.key === "complete") router.push("/choking-complete");
               }}
             >
               <Text style={styles.cardLabel}>{opt.label}</Text>
-              <Ionicons name="chevron-forward" size={20} color="#BBBBBB" />
+              <Ionicons name="chevron-forward" size={18} color={P.textTertiary} />
             </TouchableOpacity>
           ))}
-        </ScrollView>
-      </View>
-    </SafeAreaView>
+        </SettingsGroup>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: RED },
-  container: { flex: 1, backgroundColor: CREAM },
-
-  header: {
-    backgroundColor: RED,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 16,
-  },
-  headerTitle: {
-    color: "#fff",
-    fontSize: 20,
-    fontWeight: "bold",
-    flex: 1,
-    textAlign: "center",
-  },
+  container: { flex: 1, backgroundColor: P.background },
 
   body: {
-    padding: 16,
+    paddingHorizontal: 20,
     paddingBottom: 40,
   },
-  pageTitle: {
-    color: DARK,
-    fontSize: 24,
-    fontWeight: "bold",
-    marginBottom: 20,
-  },
 
-  card: {
+  row: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 18,
-    marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 4,
-    minHeight: 72,
+    paddingHorizontal: 16,
+    minHeight: 64,
   },
   cardLabel: {
     flex: 1,
-    fontSize: 20,
+    fontSize: 17,
     fontWeight: "600",
-    color: "#070707",
+    color: P.ink,
   },
 });

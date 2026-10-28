@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Palette as P } from "@/constants/theme";
 
 const ambulance = require("@/assets/images/Ambulances.png");
 const emailIcon = require("@/assets/images/email1.png");
@@ -53,7 +54,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <SafeAreaView
-      style={{ flex: 1, backgroundColor: "#DE2A2A" }}
+      style={{ flex: 1, backgroundColor: P.red }}
       edges={["top", "left", "right"]}
     >
       <View style={{ flex: 1 }}>
@@ -120,10 +121,10 @@ export default function ForgotPasswordPage() {
             elevation: 4,
           }}
         >
-          <Text style={{ color: "#030202", fontSize: 20, marginBottom: 8 }}>
+          <Text style={{ color: P.ink, fontSize: 20, marginBottom: 8 }}>
             {"Email  "}
             <Text
-              style={{ color: "#FF0000", fontSize: 11, fontStyle: "italic" }}
+              style={{ color: P.textTertiary, fontSize: 11 }}
             >
               {"*johndoe@gmail.com"}
             </Text>
@@ -133,7 +134,7 @@ export default function ForgotPasswordPage() {
             style={{
               flexDirection: "row",
               alignItems: "center",
-              borderColor: emailError ? "#DE2A2A" : "#C4C2C2",
+              borderColor: emailError ? P.red : P.border,
               borderRadius: 18,
               borderWidth: 1,
               paddingHorizontal: 16,
@@ -148,7 +149,7 @@ export default function ForgotPasswordPage() {
             />
             <TextInput
               placeholder="Enter your email"
-              placeholderTextColor="rgba(3, 2, 2, 0.3)"
+              placeholderTextColor={P.textTertiary}
               value={email}
               onChangeText={(text) => {
                 setEmail(text);
@@ -157,12 +158,12 @@ export default function ForgotPasswordPage() {
               onBlur={() => setEmailError(validateEmail(email))}
               keyboardType="email-address"
               autoCapitalize="none"
-              style={{ flex: 1, color: "#030202", fontSize: 20 }}
+              style={{ flex: 1, color: P.ink, fontSize: 20 }}
             />
           </View>
 
           {emailError !== "" && (
-            <Text style={{ color: "#DE2A2A", fontSize: 13, marginTop: 6 }}>
+            <Text style={{ color: P.red, fontSize: 13, marginTop: 6 }}>
               {emailError}
             </Text>
           )}
@@ -171,7 +172,8 @@ export default function ForgotPasswordPage() {
 
           <TouchableOpacity
             style={{
-              backgroundColor: loading ? "#e57373" : "#DE2A2A",
+              backgroundColor: P.ink,
+              opacity: loading ? 0.6 : 1,
               borderRadius: 48,
               paddingVertical: 22,
               alignItems: "center",

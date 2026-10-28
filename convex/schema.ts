@@ -16,6 +16,8 @@ export default defineSchema({
     isAvailable:     v.boolean(),
     lastLoginAt:     v.optional(v.number()),
     lastLogoutAt:    v.optional(v.number()),
+    // Profile picture hosted by Clerk; shown to responders who accept this user's SOS
+    imageUrl:        v.optional(v.string()),
   }).index("by_tokenIdentifier", ["tokenIdentifier"]),
 
   /**
@@ -244,6 +246,30 @@ export default defineSchema({
     createdBy:    v.id("users"),
     updatedAt:    v.number(),
   }).index("by_category", ["category"]),
+
+  /**
+   * Nearby health facilities from Google Places, cached per ~1 km area so each
+   * area costs at most one Places lookup a day no matter how many users open the page.
+   */
+  facilityCache: defineTable({
+    areaKey:    v.string(),   // rounded "lat,lon"
+    fetchedAt:  v.number(),
+    facilities: v.array(v.object({
+      id:          v.string(),
+      name:        v.string(),
+      type:        v.union(v.literal("hospital"), v.literal("clinic")),
+      address:     v.string(),
+      lat:         v.number(),
+      lon:         v.number(),
+      phone:       v.optional(v.string()),
+      rating:      v.optional(v.number()),
+      ratingCount: v.optional(v.number()),
+      openNow:     v.optional(v.boolean()),
+      mapsUrl:     v.optional(v.string()),
+      photoUrl:    v.optional(v.string()),
+      photoBy:     v.optional(v.string()),
+    })),
+  }).index("by_areaKey", ["areaKey"]),
 
   /**
    * Cached health news from MOH Malaysia RSS feed.
