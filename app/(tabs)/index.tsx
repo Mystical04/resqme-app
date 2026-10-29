@@ -22,6 +22,7 @@ import { api } from "@/convex/_generated/api";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { useFallDetection } from "@/context/fall-detection-context";
 import { ContactAlertCards } from "@/components/contact-alert-cards";
+import { TourButton, useTour } from "@/components/tour";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useProfileCompletion } from "@/hooks/use-profile-completion";
 import { userMessage } from "@/utils/errors";
@@ -254,6 +255,17 @@ export default function HomeScreen() {
     }, {}),
   ).sort((x, y) => y[1] - x[1]);
 
+  const tour = useTour([
+    { title: "Welcome to ResQMe", text: "A quick look at the main parts of Home. Tap Next to continue." },
+    { key: "status", title: "Safety status", text: "Green means no emergency near you. It turns red when someone nearby needs help. Tap it to open the map." },
+    { key: "duty", title: "Responder duty", text: "Turn on to get SOS alerts from people near you so you can help. Only for users aged 18 and above." },
+    { key: "readiness", title: "Safety readiness", text: "Steps that make your SOS work best. Tap to do the next one." },
+    { key: "quick", title: "Quick access", text: "Shortcuts to your Medical ID, contacts, first aid, history, nearby facilities and FAQ." },
+    { key: "news", title: "Health bulletins", text: "Latest Malaysian health news. Tap a story to read it." },
+    { title: "SOS button", text: "The red button in the middle of the bottom bar sends an SOS to nearby responders and your contacts." },
+    { key: "help", title: "Need help again?", text: "Tap ? on any page to see its tutorial." },
+  ]);
+
   const displayName =
     !convexUser?.name || convexUser.name === "Unknown"
       ? (convexUser?.email?.split("@")[0] ?? "")
@@ -282,9 +294,9 @@ export default function HomeScreen() {
               Last login {relativeTime(convexUser?.lastLoginAt).toLowerCase()}
             </Text>
           </View>
-          <TouchableOpacity style={styles.iconBtn} accessibilityLabel="Notifications">
-            <Ionicons name="notifications-outline" size={22} color={P.ink} />
-          </TouchableOpacity>
+          <View ref={tour.target("help")} collapsable={false} style={styles.iconBtn}>
+            <TourButton onPress={tour.start} />
+          </View>
           <TouchableOpacity
             style={styles.avatar}
             onPress={() => router.push("/(tabs)/account")}
@@ -300,6 +312,7 @@ export default function HomeScreen() {
 
         {/* ── Scrollable body ── */}
         <ScrollView
+          {...tour.scrollProps}
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
@@ -308,6 +321,7 @@ export default function HomeScreen() {
           <ContactAlertCards />
 
           {/* ── Status: red only when someone nearby needs help ── */}
+          <View ref={tour.target("status")} collapsable={false}>
           {activeAlerts === undefined ? (
             <View style={[styles.card, styles.loadingCard]}>
               <Ionicons name="shield-outline" size={20} color={P.textTertiary} />
@@ -337,7 +351,7 @@ export default function HomeScreen() {
               <View style={styles.divider} />
 
               {/* Responder network */}
-              <View style={styles.row}>
+              <View ref={tour.target("duty")} collapsable={false} style={styles.row}>
                 <Ionicons name="people-outline" size={20} color={P.textSecondary} />
                 <View style={styles.grow}>
                   <Text style={styles.rowTitle} numberOfLines={2}>
@@ -367,6 +381,7 @@ export default function HomeScreen() {
 
               {/* Safety readiness */}
               <TouchableOpacity
+                ref={tour.target("readiness")}
                 style={styles.row}
                 disabled={!nextStep}
                 onPress={nextStep?.onPress}
@@ -439,10 +454,11 @@ export default function HomeScreen() {
               </View>
             </TouchableOpacity>
           )}
+          </View>
 
           {/* ── Quick access ── */}
           <Text style={styles.sectionLabel}>Quick access</Text>
-          <View style={styles.quickGrid}>
+          <View ref={tour.target("quick")} collapsable={false} style={styles.quickGrid}>
             {QUICK_ITEMS.map((item) => (
               <TouchableOpacity
                 key={item.key}
@@ -484,7 +500,7 @@ export default function HomeScreen() {
               </TouchableOpacity>
             )}
           </View>
-          <View style={styles.listCard}>
+          <View ref={tour.target("news")} collapsable={false} style={styles.listCard}>
             {bulletinNewsList.length > 0 ? (
               bulletinNewsList.map((item, index) => (
                 <TouchableOpacity
@@ -520,6 +536,7 @@ export default function HomeScreen() {
           </View>
         </ScrollView>
       </View>
+      {tour.overlay}
     </SafeAreaView>
   );
 }

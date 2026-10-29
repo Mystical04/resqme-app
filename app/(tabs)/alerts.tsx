@@ -17,7 +17,9 @@ import {
 import MapView, { type Region } from "react-native-maps";
 import { PingMarker } from "@/components/ping-marker";
 import { ScreenHeader } from "@/components/screen-header";
+import { TourButton, useTour } from "@/components/tour";
 import { Palette as P } from "@/constants/theme";
+import { approxAddress } from "@/utils/sos";
 
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -238,7 +240,7 @@ export default function AlertsScreen() {
     if (results.length > 0) {
       const r = results[0];
       setLocationName(
-        r.name ?? r.street ?? r.district ?? r.city ?? "Unknown location",
+        approxAddress(r),
       );
     }
   }
@@ -285,6 +287,14 @@ export default function AlertsScreen() {
     }
   }
 
+  const tour = useTour([
+    { key: "status", title: "Alert status", text: "Shows if anyone near you needs help. Red means there are emergencies. Tap it to see the list and respond." },
+    { key: "location", title: "Your location", text: "Where you are now. Tap it to centre the map on you." },
+    { key: "notice", title: "Call 999 first", text: "ResQMe helps nearby people reach you faster, but it doesn't replace emergency services." },
+    { key: "zoom", title: "Zoom", text: "Zoom the map in or out. You can also pinch the map." },
+    { title: "Responding", text: "When you're on duty, open an alert and tap Respond. You'll get directions to the person and their Medical ID." },
+  ]);
+
   return (
     <View style={styles.root}>
       <StatusBar style="dark" />
@@ -301,15 +311,12 @@ export default function AlertsScreen() {
         <ScreenHeader
           title="Active alerts"
           subtitle={isOnDuty ? "Emergencies you can respond to" : "Responder duty is off"}
-          right={
-            <TouchableOpacity style={styles.iconBtn} accessibilityLabel="Notifications">
-              <Ionicons name="notifications-outline" size={22} color={P.ink} />
-            </TouchableOpacity>
-          }
+          right={<TourButton onPress={tour.start} />}
         />
 
         <View style={styles.content} pointerEvents="box-none">
           {/* Status: red only when there are emergencies to respond to */}
+          <View ref={tour.target("status")} collapsable={false}>
           {!isOnDuty ? (
             <TouchableOpacity
               style={styles.statusCard}
@@ -350,8 +357,10 @@ export default function AlertsScreen() {
               <Ionicons name="chevron-forward" size={18} color={P.textTertiary} />
             </TouchableOpacity>
           )}
+          </View>
 
           <TouchableOpacity
+            ref={tour.target("location")}
             style={styles.locationCard}
             onPress={goToMyLocation}
             activeOpacity={0.7}
@@ -365,7 +374,7 @@ export default function AlertsScreen() {
             </View>
           </TouchableOpacity>
 
-          <View style={styles.noticeBanner}>
+          <View ref={tour.target("notice")} collapsable={false} style={styles.noticeBanner}>
             <Ionicons name="information-circle-outline" size={16} color={P.textSecondary} />
             <Text style={styles.noticeText}>
               {"ResQMe doesn't replace emergency services. Call "}
@@ -374,7 +383,7 @@ export default function AlertsScreen() {
             </Text>
           </View>
 
-          <View style={styles.zoomCard} pointerEvents="box-none">
+          <View ref={tour.target("zoom")} collapsable={false} style={styles.zoomCard} pointerEvents="box-none">
             <TouchableOpacity
               style={styles.zoomBtn}
               activeOpacity={0.7}
@@ -465,6 +474,7 @@ export default function AlertsScreen() {
           </Animated.View>
         </>
       )}
+      {tour.overlay}
     </View>
   );
 }

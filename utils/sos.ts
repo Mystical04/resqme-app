@@ -15,6 +15,16 @@ export function mapsUrl(latitude: number, longitude: number) {
   return `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
 }
 
+// Reverse-geocoded house numbers are guessed along the street, so leave them out
+export function approxAddress(r: Location.LocationGeocodedAddress | undefined) {
+  if (!r) return "Unknown location";
+  const area = r.district ?? r.city;
+  if (r.street) return `Near ${r.street}${area ? `, ${area}` : ""}`;
+  // A named place such as a building, but not a bare house number
+  if (r.name && !/\d/.test(r.name)) return r.name;
+  return area ?? "Unknown location";
+}
+
 export function formatAccuracy(metres: number | undefined) {
   return metres == null ? "" : `±${Math.round(metres)} m`;
 }

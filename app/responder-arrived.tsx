@@ -247,7 +247,7 @@ export default function ResponderArrivedScreen() {
       >
         <View style={styles.locationText}>
           <Text style={styles.locationLabel}>Victim Location</Text>
-          <Text style={styles.locationValue} numberOfLines={1}>{victim.address}</Text>
+          <Text style={styles.locationValue} numberOfLines={2}>{victim.address}</Text>
         </View>
         <Ionicons name="location" size={22} color={RED} />
       </TouchableOpacity>

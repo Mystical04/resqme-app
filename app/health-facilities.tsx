@@ -17,6 +17,7 @@ import {
 } from "react-native";
 
 import { ScreenHeader } from "@/components/screen-header";
+import { TourButton, useTour } from "@/components/tour";
 import { Palette as P } from "@/constants/theme";
 import { api } from "@/convex/_generated/api";
 import { userMessage } from "@/utils/errors";
@@ -176,12 +177,23 @@ export default function HealthFacilitiesScreen() {
   const filtered =
     filter === "all" ? facilities : facilities.filter((f) => f.type === filter);
 
+  const tour = useTour([
+    { key: "filter", title: "Filter", text: "Show all places, only hospitals, or only clinics." },
+    { key: "card", title: "Facility", text: "Photo, opening status, distance, rating and address. Tap the card to open it in Google Maps." },
+    { key: "card", title: "Directions and Call", text: "Directions starts navigation from where you are. Call phones the facility." },
+  ]);
+
   return (
     <View style={styles.container}>
       <StatusBar style="dark" />
-      <ScreenHeader title="Health Facilities" subtitle="Within 10 km of you" onBack={() => router.back()} />
+      <ScreenHeader
+        title="Health Facilities"
+        subtitle="Within 10 km of you"
+        onBack={() => router.back()}
+        right={<TourButton onPress={tour.start} />}
+      />
 
-      <View style={styles.segmentWrap}>
+      <View ref={tour.target("filter")} collapsable={false} style={styles.segmentWrap}>
         <View style={styles.segment}>
           {FILTERS.map((f) => (
             <TouchableOpacity
@@ -220,14 +232,24 @@ export default function HealthFacilitiesScreen() {
         </View>
       ) : (
         <FlatList
+          {...tour.scrollProps}
           data={filtered}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <FacilityCard item={item} />}
+          renderItem={({ item, index }) =>
+            index === 0 ? (
+              <View ref={tour.target("card")} collapsable={false}>
+                <FacilityCard item={item} />
+              </View>
+            ) : (
+              <FacilityCard item={item} />
+            )
+          }
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
           ListFooterComponent={<Text style={styles.attribution}>Places data © Google</Text>}
         />
       )}
+      {tour.overlay}
     </View>
   );
 }

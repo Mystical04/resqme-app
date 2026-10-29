@@ -7,7 +7,7 @@ import { Circle } from "react-native-maps";
 
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
-import { formatAccuracy, mapsUrl } from "@/utils/sos";
+import { approxAddress, formatAccuracy, mapsUrl } from "@/utils/sos";
 import { Palette as P } from "@/constants/theme";
 
 const RED  = P.red;
@@ -36,26 +36,25 @@ export function useVictimLocation(alert: Doc<"alerts"> | null | undefined, fallb
   const [address, setAddress] = useState("Locating…");
   const now = useNow(10_000);
 
-  // Re-label only when the pin moves ~10 m (4 decimal places)
+  // Re-label when the pin moves ~10 m (4 decimal places), using the exact position
   const latKey = coords.latitude.toFixed(4);
   const lngKey = coords.longitude.toFixed(4);
   useEffect(() => {
-    Location.reverseGeocodeAsync({ latitude: Number(latKey), longitude: Number(lngKey) })
-      .then((results) => {
-        const r = results[0];
-        if (r) setAddress(r.name ?? r.street ?? r.district ?? r.city ?? "Unknown location");
-      })
+    let live = true;
+    Location.reverseGeocodeAsync(coords)
+      .then((results) => { if (live && results[0]) setAddress(approxAddress(results[0])); })
       .catch(() => {});
+    return () => { live = false; };
   }, [latKey, lngKey]);
 
   const ageSec = alert?.locationUpdatedAt != null ? Math.max(0, (now - alert.locationUpdatedAt) / 1000) : null;
 
   return {
     coords,
-    address,
+    // The victim's own words beat the geocoder's guess
+    address:  alert?.locationNote || address,
     accuracy: alert?.locationAccuracy,
     pinned:   alert?.locationPinned ?? false,
-    note:     alert?.locationNote,
     ageSec,
   };
 }
@@ -95,12 +94,6 @@ export function VictimLocationDetails({ alertId, location }: { alertId?: Id<"ale
       <Text style={[styles.meta, lost && styles.lost]} numberOfLines={1}>
         {[quality, text].filter(Boolean).join(" · ")}
       </Text>
-      {location.note ? (
-        <View style={styles.noteRow}>
-          <Ionicons name="home-outline" size={14} color={DARK} />
-          <Text style={styles.note} numberOfLines={2}>{location.note}</Text>
-        </View>
-      ) : null}
       <View style={styles.actions}>
         <TouchableOpacity
           style={styles.actionBtn}
@@ -128,8 +121,6 @@ const styles = StyleSheet.create({
   wrap: { marginBottom: 12, gap: 6 },
   meta: { fontSize: 12, color: P.textSecondary },
   lost: { color: RED, fontWeight: "600" },
-  noteRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  note: { flex: 1, fontSize: 13, color: DARK },
   actions: { flexDirection: "row", gap: 8 },
   actionBtn: {
     flex: 1,

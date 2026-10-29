@@ -12,6 +12,7 @@ import {
 } from "react-native";
 
 import { ScreenHeader } from "@/components/screen-header";
+import { TourButton, useTour } from "@/components/tour";
 import { Palette as P } from "@/constants/theme";
 import { EMERGENCY_NUMBER, callEmergency } from "@/utils/sos";
 
@@ -64,6 +65,11 @@ const ROUTES: Partial<Record<string, string>> = {
 
 export default function FirstAidScreen() {
   const router = useRouter();
+  const tour = useTour([
+    { key: "call", title: "Call 999 first", text: "For anything life-threatening, tap here to call 999, then follow a guide while you wait." },
+    { key: "guides", title: "Guides", text: "Pick the situation. Each guide shows short steps with pictures. Tap a step to open it." },
+    { key: "sources", title: "Sources", text: "See where the first aid steps come from." },
+  ]);
 
   return (
     <View style={styles.container}>
@@ -74,22 +80,21 @@ export default function FirstAidScreen() {
         right={
           <>
             <TouchableOpacity
+              ref={tour.target("sources")}
               onPress={() => router.push("/citations")}
               style={styles.iconBtn}
               accessibilityLabel="Sources"
             >
               <Ionicons name="information-circle-outline" size={23} color={P.ink} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.iconBtn} accessibilityLabel="Notifications">
-              <Ionicons name="notifications-outline" size={22} color={P.ink} />
-            </TouchableOpacity>
+            <TourButton onPress={tour.start} />
           </>
         }
       />
 
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView {...tour.scrollProps} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         {/* First aid never replaces emergency services */}
-        <TouchableOpacity style={styles.callout} onPress={callEmergency} activeOpacity={0.8}>
+        <TouchableOpacity ref={tour.target("call")} style={styles.callout} onPress={callEmergency} activeOpacity={0.8}>
           <View style={styles.calloutIcon}>
             <Ionicons name="call" size={16} color={P.surface} />
           </View>
@@ -100,7 +105,7 @@ export default function FirstAidScreen() {
         </TouchableOpacity>
 
         <Text style={styles.sectionLabel}>Guides</Text>
-        <View style={styles.listCard}>
+        <View ref={tour.target("guides")} collapsable={false} style={styles.listCard}>
           {GUIDES.map((guide, index) => (
             <TouchableOpacity
               key={guide.key}
@@ -125,6 +130,7 @@ export default function FirstAidScreen() {
           ))}
         </View>
       </ScrollView>
+      {tour.overlay}
     </View>
   );
 }

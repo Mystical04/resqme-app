@@ -20,6 +20,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ScreenHeader } from "@/components/screen-header";
+import { TourButton, useTour } from "@/components/tour";
 import { SectionLabel, SettingsGroup, SettingsRow } from "@/components/settings-list";
 import { Palette as P } from "@/constants/theme";
 import { useAppLock } from "@/context/app-lock-context";
@@ -174,16 +175,24 @@ export default function SettingsScreen() {
 
   const pickerValue = timerPicker === "sos" ? sosTimer : fallTimer;
 
+  const tour = useTour([
+    { key: "emergency", title: "Emergency", text: "Fall detection sends an SOS if your phone senses a hard fall. The countdowns give you time to cancel by mistake." },
+    { key: "alerts", title: "Notifications", text: "Keep this on so you get SOS alerts from your contacts and people nearby." },
+    { key: "privacy", title: "Privacy & security", text: "App Lock asks for your fingerprint or face to open the app. Fast SOS contacts lets the login page alert your contacts. 2FA adds a code when you log in." },
+  ]);
+
   return (
     <View style={styles.screen}>
       <StatusBar style="dark" />
-      <ScreenHeader title="Settings" onBack={() => router.back()} />
+      <ScreenHeader title="Settings" onBack={() => router.back()} right={<TourButton onPress={tour.start} />} />
 
       <ScrollView
+        {...tour.scrollProps}
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}
       >
         <SectionLabel title="Emergency" />
+        <View ref={tour.target("emergency")} collapsable={false}>
         <SettingsGroup>
           <SettingsRow
             icon="body-outline"
@@ -204,8 +213,10 @@ export default function SettingsScreen() {
             disabled={!isFallDetectionEnabled}
           />
         </SettingsGroup>
+        </View>
 
         <SectionLabel title="Alerts" />
+        <View ref={tour.target("alerts")} collapsable={false}>
         <SettingsGroup>
           <SettingsRow
             icon="notifications-outline"
@@ -213,8 +224,10 @@ export default function SettingsScreen() {
             toggle={{ value: appNotificationsEnabled, onChange: handleNotificationToggle }}
           />
         </SettingsGroup>
+        </View>
 
         <SectionLabel title="Privacy & security" />
+        <View ref={tour.target("privacy")} collapsable={false}>
         <SettingsGroup>
           <SettingsRow
             icon="finger-print-outline"
@@ -237,6 +250,7 @@ export default function SettingsScreen() {
             toggle={{ value: contactsAccess, onChange: handleContactsToggle }}
           />
         </SettingsGroup>
+        </View>
       </ScrollView>
 
       {/* Countdown picker */}
@@ -307,6 +321,7 @@ export default function SettingsScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+      {tour.overlay}
     </View>
   );
 }

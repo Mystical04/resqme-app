@@ -25,6 +25,7 @@ import {
 } from "react-native";
 
 import { ScreenHeader } from "@/components/screen-header";
+import { TourButton, useTour } from "@/components/tour";
 import { SectionLabel, SettingsGroup, SettingsRow } from "@/components/settings-list";
 import { Palette as P } from "@/constants/theme";
 import { api } from "@/convex/_generated/api";
@@ -354,25 +355,37 @@ export default function AccountScreen() {
   const email = user?.primaryEmailAddress?.emailAddress ?? "";
   const profileComplete = completion?.missing.length === 0;
 
+  const tour = useTour([
+    { key: "profile", title: "Your profile", text: "Tap your photo to change it. Responders see this photo so they can find you." },
+    { key: "lock", title: "Unlock SOS", text: "SOS works once every detail is filled in. Tap here to finish your profile." },
+    { key: "safety", title: "Safety", text: "Turn on Responder duty to help people near you (18+). Medical ID tells responders your blood type, allergies and more." },
+    { key: "details", title: "Personal details", text: "Your name, phone, date of birth and address. Tap any row to edit." },
+    { key: "settings", title: "Settings", text: "Fall detection, SOS countdown, App Lock and other options." },
+  ]);
+
   return (
     <View style={styles.screen}>
       <StatusBar style="dark" />
       <ScreenHeader
         title="Account"
         right={
-          <TouchableOpacity style={styles.iconBtn} onPress={() => router.push("/settings" as never)} accessibilityLabel="Settings">
-            <Ionicons name="settings-outline" size={22} color={P.ink} />
-          </TouchableOpacity>
+          <>
+            <TourButton onPress={tour.start} />
+            <TouchableOpacity ref={tour.target("settings")} style={styles.iconBtn} onPress={() => router.push("/settings" as never)} accessibilityLabel="Settings">
+              <Ionicons name="settings-outline" size={22} color={P.ink} />
+            </TouchableOpacity>
+          </>
         }
       />
 
       <ScrollView
+        {...tour.scrollProps}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         {/* ── Profile ── */}
-        <View style={styles.profileCard}>
+        <View ref={tour.target("profile")} collapsable={false} style={styles.profileCard}>
           <TouchableOpacity
             style={styles.avatar}
             onPress={changePhoto}
@@ -410,7 +423,7 @@ export default function AccountScreen() {
 
         {/* SOS is locked until every account detail is filled */}
         {completion && completion.missing.length > 0 && (
-          <TouchableOpacity style={styles.lockCard} onPress={openEditInfo} activeOpacity={0.8}>
+          <TouchableOpacity ref={tour.target("lock")} style={styles.lockCard} onPress={openEditInfo} activeOpacity={0.8}>
             <View style={styles.lockHeader}>
               <Ionicons name="lock-closed" size={16} color={P.red} />
               <Text style={styles.lockTitle}>Complete your profile to unlock SOS</Text>
@@ -425,6 +438,7 @@ export default function AccountScreen() {
 
         {/* ── Safety ── */}
         <SectionLabel title="Safety" />
+        <View ref={tour.target("safety")} collapsable={false}>
         <SettingsGroup>
           <SettingsRow
             icon="shield-checkmark-outline"
@@ -440,9 +454,11 @@ export default function AccountScreen() {
           />
           <SettingsRow icon="medkit-outline" label="Medical ID" onPress={() => router.push("/medical-id")} />
         </SettingsGroup>
+        </View>
 
         {/* ── Personal details ── */}
         <SectionLabel title="Personal details" action="Edit" onAction={openEditInfo} />
+        <View ref={tour.target("details")} collapsable={false}>
         <SettingsGroup>
           <SettingsRow icon="person-outline" label="Name" value={strValue(isLoading, convexUser?.name)} onPress={openEditInfo} />
           <SettingsRow icon="call-outline" label="Phone" value={strValue(isLoading, userProfile?.phoneNumber)} onPress={openEditInfo} />
@@ -452,6 +468,7 @@ export default function AccountScreen() {
           <SettingsRow icon="flag-outline" label="Citizenship" value={strValue(isLoading, userProfile?.citizenship)} onPress={openEditInfo} />
           <SettingsRow icon="location-outline" label="Address" value={strValue(isLoading, userProfile?.address)} onPress={openEditInfo} />
         </SettingsGroup>
+        </View>
 
         {/* ── App ── */}
         <SectionLabel title="App" />
@@ -618,6 +635,7 @@ export default function AccountScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+      {tour.overlay}
     </View>
   );
 }

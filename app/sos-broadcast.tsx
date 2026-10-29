@@ -22,7 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useShareSosLocation } from "@/hooks/use-share-sos-location";
-import { formatAccuracy } from "@/utils/sos";
+import { approxAddress, formatAccuracy } from "@/utils/sos";
 import { Palette as P } from "@/constants/theme";
 
 const RED  = P.red;
@@ -78,14 +78,17 @@ export default function SosBroadcastScreen() {
     ? { latitude: alert.latitude, longitude: alert.longitude }
     : coords;
 
-  function labelLocation(c: Coords) {
-    Location.reverseGeocodeAsync(c)
-      .then((results) => {
-        const r = results[0];
-        if (r) setLocationName(r.name ?? r.street ?? r.district ?? r.city ?? "Unknown location");
-      })
+  // Re-label whenever the shared position moves ~10 m, so a rough first fix
+  // doesn't keep its address once GPS gets precise
+  const labelKey = sharedCoords && `${sharedCoords.latitude.toFixed(4)},${sharedCoords.longitude.toFixed(4)}`;
+  useEffect(() => {
+    if (!sharedCoords) return;
+    let live = true;
+    Location.reverseGeocodeAsync(sharedCoords)
+      .then((results) => { if (live && results[0]) setLocationName(approxAddress(results[0])); })
       .catch(() => {});
-  }
+    return () => { live = false; };
+  }, [labelKey]);
 
   useEffect(() => {
     if (!fix) return;
@@ -96,7 +99,6 @@ export default function SosBroadcastScreen() {
     if (!hasCentredRef.current) {
       hasCentredRef.current = true;
       mapRef.current?.animateToRegion({ ...c, latitudeDelta: 0.005, longitudeDelta: 0.005 }, 800);
-      labelLocation(c);
     }
   }, [fix]);
 
@@ -104,7 +106,6 @@ export default function SosBroadcastScreen() {
     const r = currentRegion.current;
     const c = { latitude: r.latitude, longitude: r.longitude };
     setAdjusting(false);
-    labelLocation(c);
     if (alertId) {
       updateLocation({ id: alertId, ...c, pinned: true })
         .catch(() => Alert.alert("Error", "Could not update your location. It will retry when you're back online."));
@@ -113,7 +114,6 @@ export default function SosBroadcastScreen() {
 
   function switchToGps() {
     if (!alertId || !fix) return;
-    labelLocation(fix);
     updateLocation({ id: alertId, ...fix, pinned: false }).catch(() => {});
   }
 
@@ -268,15 +268,20 @@ export default function SosBroadcastScreen() {
           >
             <View style={styles.locationText}>
               <Text style={styles.locationLabel}>Current Broadcast Location</Text>
-              <Text style={styles.locationValue} numberOfLines={1}>{locationName}</Text>
+              {/* Responders see the victim's own address over the geocoder's guess */}
+              <Text style={styles.locationValue} numberOfLines={2}>{alert?.locationNote || locationName}</Text>
               <Text style={styles.locationMeta} numberOfLines={1}>
                 {pinned
                   ? "Pin set by you"
                   : fix?.accuracy
                     ? `Approximate ${formatAccuracy(fix.accuracy)}`
                     : "Getting a precise fix…"}
-                {alert?.locationNote ? ` · ${alert.locationNote}` : ""}
               </Text>
+              <TouchableOpacity onPress={openDetails} hitSlop={8}>
+                <Text style={styles.locationFix}>
+                  {alert?.locationNote ? "Edit address" : "Wrong address? Fix it"}
+                </Text>
+              </TouchableOpacity>
             </View>
             <Ionicons name="location" size={22} color={RED} />
           </TouchableOpacity>
@@ -377,7 +382,7 @@ export default function SosBroadcastScreen() {
           <View style={styles.sheetBackdrop}>
             <View style={styles.sheet}>
               <Text style={styles.sheetTitle}>Help responders find you</Text>
-              <Text style={styles.sheetHint}>House number, building, floor or a landmark.</Text>
+              <Text style={styles.sheetHint}>Your exact address, building, floor or a landmark. Responders see this first.</Text>
               {profile?.address ? (
                 <TouchableOpacity style={styles.homeChip} onPress={() => setNoteDraft(`At home: ${profile.address}`)}>
                   <Ionicons name="home-outline" size={16} color={DARK} />
@@ -507,6 +512,7 @@ const styles = StyleSheet.create({
   locationLabel: { fontSize: 13, fontWeight: "600", color: DARK, marginBottom: 2 },
   locationValue: { fontSize: 13, color: DARK },
   locationMeta: { fontSize: 11, color: P.textSecondary, marginTop: 2 },
+  locationFix: { fontSize: 12, fontWeight: "700", color: RED, marginTop: 4 },
 
   fixRow: {
     position: "absolute",

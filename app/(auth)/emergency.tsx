@@ -41,7 +41,8 @@ export default function EmergencyScreen() {
       const [place] = await Location.reverseGeocodeAsync(pos.coords);
       if (place) {
         setAddress(
-          [place.name, place.street, place.district, place.city, place.region]
+          // Skip the house number: the geocoder only guesses it
+          [place.name && !/\d/.test(place.name) ? place.name : null, place.street, place.district, place.city, place.region]
             .filter((p, i, all) => p && all.indexOf(p) === i)
             .join(", ") || null,
         );

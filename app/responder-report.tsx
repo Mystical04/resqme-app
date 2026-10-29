@@ -18,6 +18,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 
 import { ScreenHeader } from "@/components/screen-header";
 import { Palette as P } from "@/constants/theme";
+import { approxAddress } from "@/utils/sos";
 
 function formatTime(ts: number): string {
   return new Date(ts).toLocaleTimeString("en-MY", {
@@ -139,7 +140,7 @@ export default function ResponderReportScreen() {
       .then((results) => {
         if (results.length > 0) {
           const r = results[0];
-          setLocationName(r.name ?? r.street ?? r.district ?? r.city ?? "Unknown location");
+          setLocationName(approxAddress(r));
         }
       })
       .catch(() => {});

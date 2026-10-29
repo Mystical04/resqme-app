@@ -19,6 +19,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ScreenHeader } from "@/components/screen-header";
+import { TourButton, useTour } from "@/components/tour";
 import { SectionLabel } from "@/components/settings-list";
 import { Palette as P } from "@/constants/theme";
 import { userMessage } from "@/utils/errors";
@@ -139,12 +140,25 @@ export default function MedicalIdScreen() {
   const w = parseFloat(weight);
   const bmi = !isNaN(h) && !isNaN(w) && h > 0 && w > 0 ? w / Math.pow(h / 100, 2) : null;
 
+  const tour = useTour([
+    { title: "Medical ID", text: "Responders who accept your SOS see this page, so they know how to help you safely." },
+    { key: "critical", title: "Critical info", text: "Tap your blood type and list allergies, conditions and medicines. This matters most in an emergency." },
+    { key: "directives", title: "Directives", text: "Organ donor and DNR (no CPR). Only turn on DNR if you really mean it." },
+    { key: "save", title: "Save", text: "Tap Save after any change." },
+  ]);
+
   return (
     <View style={styles.screen}>
       <StatusBar style="dark" />
-      <ScreenHeader title="Medical ID" subtitle="Shown to responders in an emergency" onBack={() => router.back()} />
+      <ScreenHeader
+        title="Medical ID"
+        subtitle="Shown to responders in an emergency"
+        onBack={() => router.back()}
+        right={<TourButton onPress={tour.start} />}
+      />
 
       <ScrollView
+        {...tour.scrollProps}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -152,7 +166,7 @@ export default function MedicalIdScreen() {
       >
         {/* ── Critical info ── */}
         <SectionLabel title="Critical info" />
-        <View style={styles.card}>
+        <View ref={tour.target("critical")} collapsable={false} style={styles.card}>
           <Text style={styles.label}>Blood type</Text>
           <View style={styles.bloodGrid}>
             {BLOOD_TYPES.map((t) => {
@@ -200,7 +214,7 @@ export default function MedicalIdScreen() {
 
         {/* ── Directives ── */}
         <SectionLabel title="Directives" />
-        <View style={[styles.card, styles.cardList]}>
+        <View ref={tour.target("directives")} collapsable={false} style={[styles.card, styles.cardList]}>
           <View style={[styles.toggleRow, loading && styles.disabled]}>
             <View style={styles.iconTile}>
               <Ionicons name="heart-outline" size={18} color={P.ink} />
@@ -277,6 +291,7 @@ export default function MedicalIdScreen() {
       {/* Always-visible save */}
       <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
         <TouchableOpacity
+          ref={tour.target("save")}
           style={[styles.saveBtn, (saving || loading) && { opacity: 0.6 }]}
           onPress={handleSave}
           disabled={saving || loading}
@@ -284,6 +299,7 @@ export default function MedicalIdScreen() {
           {saving ? <ActivityIndicator color={P.surface} /> : <Text style={styles.saveText}>Save Medical ID</Text>}
         </TouchableOpacity>
       </View>
+      {tour.overlay}
     </View>
   );
 }

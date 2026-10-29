@@ -20,6 +20,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ScreenHeader } from "@/components/screen-header";
+import { TourButton, useTour } from "@/components/tour";
 import { Palette as P } from "@/constants/theme";
 import { MAX_COMMUNITIES, MAX_EMERGENCY_CONTACTS } from "@/convex/limits";
 import { userMessage } from "@/utils/errors";
@@ -350,6 +351,13 @@ export default function ContactsScreen() {
     return map;
   }, [communities, membersModalId]);
 
+  const tour = useTour([
+    { key: "contacts", title: "My contacts", text: "People who are told when you send an SOS. Tap Add to pick from your phone (up to 10)." },
+    { key: "contacts", title: "On ResQMe or SMS only", text: "On ResQMe contacts get an alert in the app. SMS only contacts get a text message with your location." },
+    { key: "communities", title: "My communities", text: "Groups like family or housemates. You can send an SOS to a community only. Members must accept your invite first." },
+    { title: "Invitations", text: "When someone adds you to their community, the invite appears at the top of this page. Accept it to get their SOS alerts." },
+  ]);
+
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
@@ -358,14 +366,11 @@ export default function ContactsScreen() {
       <ScreenHeader
         title="Emergency contacts"
         subtitle="Who gets your SOS"
-        right={
-          <TouchableOpacity style={styles.iconBtn} accessibilityLabel="Notifications">
-            <Ionicons name="notifications-outline" size={22} color={P.ink} />
-          </TouchableOpacity>
-        }
+        right={<TourButton onPress={tour.start} />}
       />
 
       <ScrollView
+        {...tour.scrollProps}
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -406,6 +411,7 @@ export default function ContactsScreen() {
         )}
 
         {/* ── My contacts ─────────────────────────────────────────── */}
+        <View ref={tour.target("contacts")} collapsable={false}>
         <SectionHeader
           title="My contacts"
           count={`${contactCount} of ${MAX_EMERGENCY_CONTACTS}`}
@@ -460,8 +466,10 @@ export default function ContactsScreen() {
             )}
           </View>
         )}
+        </View>
 
         {/* ── My communities ──────────────────────────────────────── */}
+        <View ref={tour.target("communities")} collapsable={false}>
         <SectionHeader
           title="My communities"
           count={`${communityCount} of ${MAX_COMMUNITIES}`}
@@ -520,6 +528,7 @@ export default function ContactsScreen() {
             )}
           </View>
         )}
+        </View>
 
         {/* ── Communities I joined (other people's) ───────────────── */}
         {joinedCommunities.length > 0 && (
@@ -791,6 +800,7 @@ export default function ContactsScreen() {
           )}
         </View>
       </Modal>
+      {tour.overlay}
     </View>
   );
 }

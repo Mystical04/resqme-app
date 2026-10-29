@@ -20,6 +20,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { PingMarker } from "@/components/ping-marker";
 import { useShareSosLocation } from "@/hooks/use-share-sos-location";
 import { Palette as P } from "@/constants/theme";
+import { approxAddress } from "@/utils/sos";
 
 const DARK = P.ink;
 const DRAWER_HEIGHT = 260;
@@ -99,7 +100,7 @@ export default function SosAcceptedScreen() {
         if (results.length > 0) {
           const r = results[0];
           setVictimLocationName(
-            r.name ?? r.street ?? r.district ?? r.city ?? "Unknown location",
+            approxAddress(r),
           );
         }
       })

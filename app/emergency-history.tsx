@@ -16,7 +16,9 @@ import {
 } from "react-native";
 
 import { ScreenHeader } from "@/components/screen-header";
+import { TourButton, useTour } from "@/components/tour";
 import { Palette as P } from "@/constants/theme";
+import { approxAddress } from "@/utils/sos";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 
@@ -87,7 +89,7 @@ function useLocationName(lat: number, lon: number): string {
       .then((r) => {
         if (r.length > 0) {
           const x = r[0];
-          setName(x.name ?? x.street ?? x.district ?? x.city ?? "Unknown location");
+          setName(approxAddress(x));
         }
       })
       .catch(() => setName("Unknown location"));
@@ -167,6 +169,12 @@ export default function EmergencyHistoryScreen() {
 
   const loading = tab === "victim" ? victimHistory === undefined : responderHistory === undefined;
 
+  const tour = useTour([
+    { key: "tabs", title: "My SOS or Responded", text: "My SOS lists the alerts you sent. Responded lists the people you helped." },
+    { key: "record", title: "Record", text: "Each record shows the emergency type, place, status and time. Tap it to see the full case report." },
+    { key: "record", title: "Delete", text: "Tap the bin icon to remove a record from your history." },
+  ]);
+
   function confirmDelete(onConfirm: () => Promise<unknown>) {
     Alert.alert(
       "Delete Record",
@@ -189,15 +197,16 @@ export default function EmergencyHistoryScreen() {
   return (
     <View style={styles.container}>
       <StatusBar style="dark" />
-      <ScreenHeader title="Emergency History" onBack={() => router.back()} />
+      <ScreenHeader title="Emergency History" onBack={() => router.back()} right={<TourButton onPress={tour.start} />} />
 
       <ScrollView
+        {...tour.scrollProps}
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         {/* Tab switcher */}
-        <View style={styles.segment}>
+        <View ref={tour.target("tabs")} collapsable={false} style={styles.segment}>
           {(["victim", "responder"] as const).map((t) => (
             <TouchableOpacity
               key={t}
@@ -212,6 +221,7 @@ export default function EmergencyHistoryScreen() {
           ))}
         </View>
 
+        <View ref={tour.target("record")} collapsable={false}>
         {loading ? (
           <ActivityIndicator color={P.ink} style={styles.loader} />
         ) : tab === "victim" ? (
@@ -271,7 +281,9 @@ export default function EmergencyHistoryScreen() {
             ))
           )
         )}
+        </View>
       </ScrollView>
+      {tour.overlay}
     </View>
   );
 }
