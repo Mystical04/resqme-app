@@ -443,19 +443,32 @@ export const cancelResponse = mutation({
   },
 });
 
+// The first accepted/arrived response, only for the victim of this alert while it is active,
+// so nobody else can follow a responder's location or get their number.
+async function getAcceptedResponseForVictim(ctx: QueryCtx, alertId: Id<"alerts">) {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) return null;
+  const user = await ctx.db
+    .query("users")
+    .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+    .unique();
+  const alert = await ctx.db.get(alertId);
+  if (!user || alert?.victimId !== user._id || alert.status !== "active") return null;
+
+  const responses = await ctx.db
+    .query("alertResponses")
+    .withIndex("by_alertId", (q) => q.eq("alertId", alertId))
+    .take(50);
+  return responses.find((r) => r.status === "accepted" || r.status === "arrived") ?? null;
+}
+
 // Returns the first accepted/arrived responder's name + real-time location for the victim's accepted screen.
 export const getAcceptedResponder = query({
   args: { alertId: v.id("alerts") },
   handler: async (ctx, args) => {
-    const responses = await ctx.db
-      .query("alertResponses")
-      .withIndex("by_alertId", (q) => q.eq("alertId", args.alertId))
-      .take(50);
+    const resp = await getAcceptedResponseForVictim(ctx, args.alertId);
+    if (!resp) return null;
 
-    const accepted = responses.filter((r) => r.status === "accepted" || r.status === "arrived");
-    if (accepted.length === 0) return null;
-
-    const resp = accepted[0];
     const user = await ctx.db.get(resp.responderId);
     if (!user) return null;
 
@@ -473,6 +486,21 @@ export const getAcceptedResponder = query({
       latitude:  loc?.latitude  ?? null,
       longitude: loc?.longitude ?? null,
     };
+  },
+});
+
+// Accepted responder's phone number, only for the victim of this alert (to call them).
+export const getResponderPhone = query({
+  args: { alertId: v.id("alerts") },
+  handler: async (ctx, args) => {
+    const resp = await getAcceptedResponseForVictim(ctx, args.alertId);
+    if (!resp) return null;
+
+    const profile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", resp.responderId))
+      .unique();
+    return profile?.phoneNumber ?? null;
   },
 });
 

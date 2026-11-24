@@ -258,6 +258,8 @@ export default function SosBroadcastScreen() {
           {/* Gray dim overlay — always visible to signal "broadcasting" */}
           {!adjusting && <View style={[StyleSheet.absoluteFill, styles.mapDim]} pointerEvents="none" />}
 
+          {/* Card, share chips and pin buttons stacked, so spacing holds however tall the card gets */}
+          <View style={styles.topStack} pointerEvents="box-none">
           {/* Location card — tap to re-centre map */}
           <TouchableOpacity
             style={styles.locationCard}
@@ -334,6 +336,7 @@ export default function SosBroadcastScreen() {
               </TouchableOpacity>
             </View>
           )}
+          </View>
 
           {/* Broadcasting indicator — centered in map area */}
           {adjusting ? (
@@ -491,11 +494,15 @@ const styles = StyleSheet.create({
   mapArea: { flex: 1 },
   mapDim: { backgroundColor: "#000", opacity: 0.35 },
 
-  locationCard: {
+  topStack: {
     position: "absolute",
     top: 12,
     left: 16,
-    right: 80,
+    right: 16,
+    gap: 10,
+  },
+  locationCard: {
+    marginRight: 64,
     backgroundColor: P.surface,
     borderRadius: 11,
     paddingHorizontal: 14,
@@ -515,10 +522,6 @@ const styles = StyleSheet.create({
   locationFix: { fontSize: 12, fontWeight: "700", color: RED, marginTop: 4 },
 
   fixRow: {
-    position: "absolute",
-    top: 150,
-    left: 16,
-    right: 16,
     flexDirection: "row",
     gap: 8,
   },
@@ -601,10 +604,6 @@ const styles = StyleSheet.create({
   },
 
   shareRow: {
-    position: "absolute",
-    top: 100,
-    left: 16,
-    right: 16,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,

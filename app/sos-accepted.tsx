@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Image,
+  Linking,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -20,10 +21,10 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { PingMarker } from "@/components/ping-marker";
 import { useShareSosLocation } from "@/hooks/use-share-sos-location";
 import { Palette as P } from "@/constants/theme";
-import { approxAddress } from "@/utils/sos";
+import { approxAddress, mapsUrl } from "@/utils/sos";
 
 const DARK = P.ink;
-const DRAWER_HEIGHT = 260;
+const DRAWER_HEIGHT = 314;
 
 type Coords = { latitude: number; longitude: number };
 
@@ -74,6 +75,7 @@ export default function SosAcceptedScreen() {
     api.alerts.getAcceptedResponder,
     alertId ? { alertId } : "skip",
   );
+  const responderPhone = useQuery(api.alerts.getResponderPhone, alertId ? { alertId } : "skip");
 
   const mapRef = useRef<MapView>(null);
   const currentRegion = useRef<Region | null>(null);
@@ -274,6 +276,30 @@ export default function SosAcceptedScreen() {
           </View>
         </View>
 
+        <View style={styles.actions}>
+          <TouchableOpacity
+            style={[styles.actionBtn, !responderCoords && styles.actionDisabled]}
+            disabled={!responderCoords}
+            onPress={() =>
+              responderCoords &&
+              Linking.openURL(mapsUrl(responderCoords.latitude, responderCoords.longitude)).catch(() => {})
+            }
+            activeOpacity={0.8}
+          >
+            <Ionicons name="navigate" size={16} color={P.surface} />
+            <Text style={styles.actionText}>Navigate</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.actionBtn, !responderPhone && styles.actionDisabled]}
+            disabled={!responderPhone}
+            onPress={() => responderPhone && Linking.openURL(`tel:${responderPhone}`).catch(() => {})}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="call" size={16} color={P.surface} />
+            <Text style={styles.actionText}>Call responder</Text>
+          </TouchableOpacity>
+        </View>
+
         <TouchableOpacity style={styles.cancelBtn} onPress={handleCancelSos} activeOpacity={0.85}>
           <Text style={styles.cancelText}>Cancel SOS</Text>
         </TouchableOpacity>
@@ -397,6 +423,20 @@ const styles = StyleSheet.create({
   infoStatus: { fontSize: 13, color: P.textTertiary, marginTop: 2 },
   infoRight: { alignItems: "flex-end", gap: 2, maxWidth: 80 },
   infoLocation: { fontSize: 11, color: P.textSecondary, textAlign: "right" },
+
+  actions: { flexDirection: "row", gap: 8, marginBottom: 14 },
+  actionBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: DARK,
+    borderRadius: 24,
+    height: 40,
+  },
+  actionDisabled: { opacity: 0.35 },
+  actionText: { color: P.surface, fontSize: 14, fontWeight: "600" },
 
   cancelBtn: {
     backgroundColor: P.surface,
