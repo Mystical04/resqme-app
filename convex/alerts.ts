@@ -7,9 +7,13 @@ import { normalizePhone } from "./phone";
 import { missingProfileFields } from "./profileCompletion";
 import { MIN_RESPONDER_AGE, ageFromDob } from "./age";
 
-// More SOS than this within the window = suspected spam (still sent, but only to contacts)
+// Manual SOS in SPAM_WINDOW_MS: the 3rd warns and goes to contacts only, the 5th locks the app
+// for SPAM_LOCK_MS, and a second lock within SPAM_REPEAT_MS blocks the account.
 const SPAM_WINDOW_MS = 10 * 60 * 1000;
 const SPAM_LIMIT = 3;
+const SPAM_LOCK_LIMIT = 5;
+const SPAM_LOCK_MS = 5 * 60 * 1000;
+const SPAM_REPEAT_MS = 24 * 60 * 60 * 1000;
 
 export async function getUserPhone(ctx: QueryCtx, userId: Id<"users">) {
   const profile = await ctx.db
@@ -171,6 +175,14 @@ export const create = mutation({
         "Your account has been suspended for misuse of SOS. Please call 999 or contact the ResQMe admin.",
       );
     }
+    // Fall detection is exempt: the user may be unconscious
+    const now = Date.now();
+    if (args.type === "manual" && (user.spamLockedUntil ?? 0) > now) {
+      const minutes = Math.ceil((user.spamLockedUntil! - now) / 60000);
+      throw new ConvexError(
+        `Too many SOS in a short time. Your account is locked for ${minutes} more min. In an emergency, call 999.`,
+      );
+    }
     await assertOwnsCommunities(ctx, user._id, args.shareWithCommunityIds ?? []);
 
     const recent = await ctx.db
@@ -198,10 +210,19 @@ export const create = mutation({
       }
     }
 
-    // Never blocked (a real emergency must always go through), only narrowed to contacts
-    const now = Date.now();
-    const suspectedSpam =
-      recent.filter((a) => a.triggeredAt >= now - SPAM_WINDOW_MS).length >= SPAM_LIMIT;
+    // Counts this SOS too; after a lock only newer SOS count, so one SOS right after it isn't a repeat
+    const since = Math.max(now - SPAM_WINDOW_MS, user.spamLockedUntil ?? 0);
+    const sosCount = args.type === "manual"
+      ? recent.filter((a) => a.type === "manual" && a.triggeredAt >= since).length + 1
+      : 0;
+    // Still sent, only narrowed to contacts: a real emergency must always go through
+    const suspectedSpam = sosCount >= SPAM_LIMIT;
+    if (sosCount >= SPAM_LOCK_LIMIT) {
+      const repeat = user.lastSpamLockAt !== undefined && now - user.lastSpamLockAt < SPAM_REPEAT_MS;
+      await ctx.db.patch(user._id, repeat
+        ? { isActive: false }
+        : { spamLockedUntil: now + SPAM_LOCK_MS, lastSpamLockAt: now });
+    }
 
     // Cancel any existing active alert for this user
     for (const a of recent) {

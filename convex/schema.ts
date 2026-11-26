@@ -18,6 +18,10 @@ export default defineSchema({
     lastLogoutAt:    v.optional(v.number()),
     // Profile picture hosted by Clerk; shown to responders who accept this user's SOS
     imageUrl:        v.optional(v.string()),
+    // SOS spam lock: app locked until this time. A second lock within 24 h of
+    // lastSpamLockAt blocks the account (isActive = false) until an admin restores it.
+    spamLockedUntil: v.optional(v.number()),
+    lastSpamLockAt:  v.optional(v.number()),
   }).index("by_tokenIdentifier", ["tokenIdentifier"]),
 
   /**

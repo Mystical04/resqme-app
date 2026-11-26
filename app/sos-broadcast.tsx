@@ -69,6 +69,18 @@ export default function SosBroadcastScreen() {
   const hasCentredRef = useRef(false);
   const hasNavigatedRef = useRef(false);
 
+  // Repeated SOS: warn once (the server locks the app on the 5th in 10 min)
+  const warnedRef = useRef(false);
+  useEffect(() => {
+    if (!alert?.suspectedSpam || warnedRef.current) return;
+    warnedRef.current = true;
+    Alert.alert(
+      "Repeated SOS",
+      "You have sent several SOS in a short time, so this one only goes to your emergency contacts. " +
+        "Sending 5 in 10 minutes locks your account for 5 minutes, and doing it again blocks it.",
+    );
+  }, [alert?.suspectedSpam]);
+
   // Live high-accuracy position, also sent to the alert so responders follow it
   const fix = useShareSosLocation(alertId);
   const coords: Coords | null = fix ? { latitude: fix.latitude, longitude: fix.longitude } : null;

@@ -22,6 +22,7 @@ import { callEmergency, clearOfflineData, clearPendingSos, EMERGENCY_NUMBER, loa
 import { Notifications } from '@/utils/notifications';
 import { ContactAlertNotifier } from '@/components/contact-alert-notifier';
 import { AppLockScreen } from '@/components/app-lock-screen';
+import { SpamBlockScreen } from '@/components/spam-block-screen';
 import { AppLockProvider, useAppLock } from '@/context/app-lock-context';
 import { registerForPush, unregisterPush } from '@/utils/push';
 import { ActivityIndicator, Alert, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -220,6 +221,8 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
         </View>
       )}
       {showAppLock && <AppLockScreen />}
+      {/* Spam lock/block covers the app, except the SOS that is still live so it can be followed or cancelled */}
+      {isConvexAuthenticated && !['sos-broadcast', 'sos-accepted'].includes(segments[0] ?? '') && <SpamBlockScreen />}
       <FallDetectionAlert />
       {isConvexAuthenticated && <ContactAlertNotifier />}
       <OfflineBanner />

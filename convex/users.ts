@@ -396,6 +396,7 @@ export const listAll = query({
           isActive:     user.isActive,
           isAvailable:  user.isAvailable,
           lastLoginAt:  user.lastLoginAt ?? null,
+          spamLockedUntil: user.spamLockedUntil ?? null,
           isVictim:     victimIds.has(user._id),
           isResponding: respondingIds.has(user._id),
           address:      profile?.address     ?? null,
@@ -414,7 +415,7 @@ export const adminUpdateUser = mutation({
     name:        v.string(),
     email:       v.string(),
     isAdmin:     v.boolean(),
-    // false = suspended: the user can no longer send an SOS
+    // false = suspended/blocked: the user can't use the app. true also clears any SOS spam lock.
     isActive:    v.optional(v.boolean()),
     phoneNumber: v.optional(v.string()),
   },
@@ -432,7 +433,12 @@ export const adminUpdateUser = mutation({
 
     const { userId, phoneNumber, isActive, ...userUpdates } = args;
     if (isActive === false && userId === caller._id) throw new Error("You cannot suspend yourself.");
-    await ctx.db.patch(userId, { ...userUpdates, ...(isActive !== undefined ? { isActive } : {}) });
+    await ctx.db.patch(userId, {
+      ...userUpdates,
+      ...(isActive !== undefined ? { isActive } : {}),
+      // Restored by the admin: start the spam rules fresh
+      ...(isActive ? { spamLockedUntil: undefined, lastSpamLockAt: undefined } : {}),
+    });
 
     if (phoneNumber !== undefined) {
       const profile = await ctx.db
