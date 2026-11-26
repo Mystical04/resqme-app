@@ -397,6 +397,9 @@ export const listAll = query({
           isAvailable:  user.isAvailable,
           lastLoginAt:  user.lastLoginAt ?? null,
           spamLockedUntil: user.spamLockedUntil ?? null,
+          blockedReason:   user.blockedReason ?? null,
+          blockedAt:       user.blockedAt ?? null,
+          spamLockCount:   user.spamLockCount ?? 0,
           isVictim:     victimIds.has(user._id),
           isResponding: respondingIds.has(user._id),
           address:      profile?.address     ?? null,
@@ -433,11 +436,17 @@ export const adminUpdateUser = mutation({
 
     const { userId, phoneNumber, isActive, ...userUpdates } = args;
     if (isActive === false && userId === caller._id) throw new Error("You cannot suspend yourself.");
+    const target = await ctx.db.get(userId);
+    if (!target) throw new Error("User not found.");
     await ctx.db.patch(userId, {
       ...userUpdates,
       ...(isActive !== undefined ? { isActive } : {}),
-      // Restored by the admin: start the spam rules fresh
-      ...(isActive ? { spamLockedUntil: undefined, lastSpamLockAt: undefined } : {}),
+      // Blocked by hand (an already-blocked user keeps its original reason)
+      ...(isActive === false && target.isActive ? { blockedReason: "admin" as const, blockedAt: Date.now() } : {}),
+      // Restored by the admin: start the spam rules fresh (spamLockCount stays as history)
+      ...(isActive
+        ? { spamLockedUntil: undefined, lastSpamLockAt: undefined, blockedReason: undefined, blockedAt: undefined }
+        : {}),
     });
 
     if (phoneNumber !== undefined) {
@@ -452,6 +461,48 @@ export const adminUpdateUser = mutation({
         await ctx.db.insert("userProfiles", { userId, phoneNumber, normalizedPhone });
       }
     }
+  },
+});
+
+// Admin: a user's last 50 SOS, so spam can be told apart from real emergencies
+export const adminUserSosHistory = query({
+  args: { userId: v.id("users") },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+
+    const caller = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) =>
+        q.eq("tokenIdentifier", identity.tokenIdentifier)
+      )
+      .unique();
+    if (!caller?.isAdmin) throw new Error("Not authorised.");
+
+    const alerts = await ctx.db
+      .query("alerts")
+      .withIndex("by_victimId", (q) => q.eq("victimId", args.userId))
+      .order("desc")
+      .take(50);
+
+    return await Promise.all(
+      alerts.map(async (a) => {
+        const responses = await ctx.db
+          .query("alertResponses")
+          .withIndex("by_alertId", (q) => q.eq("alertId", a._id))
+          .take(50);
+        return {
+          _id:           a._id,
+          triggeredAt:   a.triggeredAt,
+          type:          a.type,
+          status:        a.status,
+          endedAt:       a.cancelledAt ?? a.resolvedAt ?? null,
+          suspectedSpam: a.suspectedSpam ?? false,
+          falseAlarm:    a.falseAlarm ?? false,
+          accepted:      responses.some((r) => r.status === "accepted" || r.status === "arrived"),
+        };
+      })
+    );
   },
 });
 

@@ -22,6 +22,10 @@ export default defineSchema({
     // lastSpamLockAt blocks the account (isActive = false) until an admin restores it.
     spamLockedUntil: v.optional(v.number()),
     lastSpamLockAt:  v.optional(v.number()),
+    // Why/when isActive went false, and every spam lock ever triggered (kept as history for admins)
+    blockedReason:   v.optional(v.union(v.literal("spam"), v.literal("admin"))),
+    blockedAt:       v.optional(v.number()),
+    spamLockCount:   v.optional(v.number()),
   }).index("by_tokenIdentifier", ["tokenIdentifier"]),
 
   /**
@@ -107,6 +111,8 @@ export default defineSchema({
     suspectedSpam: v.optional(v.boolean()),
     // Set by a responder who closed the case as a false alarm
     falseAlarm:    v.optional(v.boolean()),
+    // Last time an admin re-pushed this SOS to nearby responders (cooldown)
+    adminNotifiedAt: v.optional(v.number()),
   })
     .index("by_status", ["status"])
     .index("by_victimId", ["victimId"]),

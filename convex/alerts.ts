@@ -5,6 +5,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { normalizePhone } from "./phone";
 import { missingProfileFields } from "./profileCompletion";
+import { queuePush } from "./contactAlerts";
 import { MIN_RESPONDER_AGE, ageFromDob } from "./age";
 
 // Manual SOS in SPAM_WINDOW_MS: the 3rd warns and goes to contacts only, the 5th locks the app
@@ -219,9 +220,10 @@ export const create = mutation({
     const suspectedSpam = sosCount >= SPAM_LIMIT;
     if (sosCount >= SPAM_LOCK_LIMIT) {
       const repeat = user.lastSpamLockAt !== undefined && now - user.lastSpamLockAt < SPAM_REPEAT_MS;
+      const spamLockCount = (user.spamLockCount ?? 0) + 1;
       await ctx.db.patch(user._id, repeat
-        ? { isActive: false }
-        : { spamLockedUntil: now + SPAM_LOCK_MS, lastSpamLockAt: now });
+        ? { isActive: false, blockedReason: "spam", blockedAt: now, spamLockCount }
+        : { spamLockedUntil: now + SPAM_LOCK_MS, lastSpamLockAt: now, spamLockCount });
     }
 
     // Cancel any existing active alert for this user
@@ -1110,6 +1112,7 @@ export const getAlertDetails = query({
         gender:      victimProfile?.gender      ?? null,
         dateOfBirth: victimProfile?.dateOfBirth ?? null,
         citizenship: victimProfile?.citizenship ?? null,
+        phoneNumber: victimProfile?.phoneNumber ?? null,
       } : null,
       medical: medical ? {
         bloodType:             medical.bloodType             ?? null,
@@ -1159,5 +1162,438 @@ export const deleteResponderHistory = mutation({
       .unique();
     if (!response) throw new Error("Response not found.");
     await ctx.db.patch(response._id, { hiddenByResponder: true });
+  },
+});
+
+// ── Admin: live map + analytics ───────────────────────────────────────────────
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MYT_OFFSET_MS = 8 * 60 * 60 * 1000; // Malaysia time (no DST) for day/hour buckets
+const ANALYTICS_ALERT_LIMIT = 1000;
+
+async function assertAdmin(ctx: QueryCtx) {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) throw new Error("Not authenticated.");
+  const caller = await ctx.db
+    .query("users")
+    .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+    .unique();
+  if (!caller?.isAdmin) throw new Error("Not authorised.");
+}
+
+function displayName(u: Doc<"users"> | null) {
+  if (!u) return "Unknown";
+  return !u.name || u.name === "Unknown" ? u.email.split("@")[0] : u.name;
+}
+
+// Active SOS alerts + available/responding responders with their last known location.
+export const adminLiveMap = query({
+  args: {},
+  handler: async (ctx) => {
+    await assertAdmin(ctx);
+    const now = Date.now();
+
+    const activeAlerts = await ctx.db
+      .query("alerts")
+      .withIndex("by_status", (q) => q.eq("status", "active"))
+      .order("desc")
+      .take(50);
+
+    const respondingTo: Record<string, string> = {};
+    const alerts = await Promise.all(
+      activeAlerts.map(async (alert) => {
+        const victim = await ctx.db.get(alert.victimId);
+        const responses = await ctx.db
+          .query("alertResponses")
+          .withIndex("by_alertId", (q) => q.eq("alertId", alert._id))
+          .take(20);
+        const active = responses.filter((r) => r.status === "accepted" || r.status === "arrived");
+        for (const r of active) respondingTo[r.responderId] ??= alert._id;
+        let responderStatus: "waiting" | "en_route" | "arrived" = "waiting";
+        if (active.some((r) => r.status === "arrived")) responderStatus = "arrived";
+        else if (active.length > 0) responderStatus = "en_route";
+        return {
+          _id:              alert._id as string,
+          victimName:       displayName(victim),
+          category:         alert.category ?? null,
+          type:             alert.type,
+          latitude:         alert.latitude,
+          longitude:        alert.longitude,
+          locationAccuracy: alert.locationAccuracy ?? null,
+          locationNote:     alert.locationNote ?? null,
+          triggeredAt:      alert.triggeredAt,
+          elapsedMs:        now - alert.triggeredAt,
+          responderStatus,
+          responderCount:   active.length,
+          adminNotifiedAt:  alert.adminNotifiedAt ?? null,
+        };
+      })
+    );
+
+    const victimIds = new Set(activeAlerts.map((a) => a.victimId as string));
+    const users = await ctx.db.query("users").take(1000);
+    const responders = [];
+    for (const u of users) {
+      if (u.isAdmin || victimIds.has(u._id)) continue;
+      if (!u.isAvailable && !respondingTo[u._id]) continue;
+      const loc = await ctx.db
+        .query("locations")
+        .withIndex("by_userId", (q) => q.eq("userId", u._id))
+        .unique();
+      if (!loc) continue;
+      responders.push({
+        _id:       u._id as string,
+        name:      displayName(u),
+        latitude:  loc.latitude,
+        longitude: loc.longitude,
+        updatedAt: loc.updatedAt,
+        alertId:   respondingTo[u._id] ?? null,
+      });
+    }
+
+    return { alerts, responders };
+  },
+});
+
+// Alert + responder statistics over the last `days` days (max 90).
+export const adminAnalytics = query({
+  args: { days: v.number() },
+  handler: async (ctx, args) => {
+    await assertAdmin(ctx);
+    const days = Math.min(Math.max(Math.round(args.days), 1), 90);
+    const now = Date.now();
+    const since = now - days * DAY_MS;
+
+    const alerts = await ctx.db
+      .query("alerts")
+      .withIndex("by_creation_time", (q) => q.gte("_creationTime", since))
+      .order("desc")
+      .take(ANALYTICS_ALERT_LIMIT);
+
+    const dayKey = (ms: number) => new Date(ms + MYT_OFFSET_MS).toISOString().slice(0, 10);
+    const daily = Array.from({ length: days }, (_, i) => ({
+      day: dayKey(now - (days - 1 - i) * DAY_MS),
+      resolved: 0,
+      cancelled: 0,
+      active: 0,
+    }));
+    const dayIndex = new Map(daily.map((d, i) => [d.day, i]));
+
+    const byStatus   = { active: 0, resolved: 0, cancelled: 0 };
+    const byType     = { manual: 0, fall_detected: 0 };
+    const byCategory = { medical: 0, physical: 0, security: 0, fire_hazard: 0, unsure: 0 };
+    const byHour     = Array.from({ length: 24 }, () => 0);
+    let falseAlarms = 0;
+    let suspectedSpam = 0;
+    const triggeredAt = new Map<Id<"alerts">, number>();
+
+    for (const a of alerts) {
+      byStatus[a.status]++;
+      byType[a.type]++;
+      byCategory[a.category ?? "unsure"]++;
+      byHour[new Date(a.triggeredAt + MYT_OFFSET_MS).getUTCHours()]++;
+      const i = dayIndex.get(dayKey(a.triggeredAt));
+      if (i !== undefined) daily[i][a.status]++;
+      if (a.falseAlarm) falseAlarms++;
+      if (a.suspectedSpam) suspectedSpam++;
+      triggeredAt.set(a._id, a.triggeredAt);
+    }
+
+    const responses = await ctx.db
+      .query("alertResponses")
+      .withIndex("by_creation_time", (q) => q.gte("_creationTime", since))
+      .take(ANALYTICS_ALERT_LIMIT * 2);
+
+    const firstAccept = new Map<Id<"alerts">, number>();
+    const firstArrive = new Map<Id<"alerts">, number>();
+    const perResponder = new Map<Id<"users">, { accepted: number; arrived: number; backedOut: number }>();
+
+    for (const r of responses) {
+      const s = perResponder.get(r.responderId) ?? { accepted: 0, arrived: 0, backedOut: 0 };
+      s.accepted++;
+      if (r.status === "arrived") s.arrived++;
+      if (r.status === "declined") s.backedOut++;
+      perResponder.set(r.responderId, s);
+
+      if (!triggeredAt.has(r.alertId)) continue;
+      firstAccept.set(r.alertId, Math.min(firstAccept.get(r.alertId) ?? Infinity, r.respondedAt));
+      if (r.arrivedAt !== undefined) {
+        firstArrive.set(r.alertId, Math.min(firstArrive.get(r.alertId) ?? Infinity, r.arrivedAt));
+      }
+    }
+
+    // Same sanity windows as adminDashboard: drop negative or stale outliers
+    const avgMinutes = (firsts: Map<Id<"alerts">, number>, maxMins: number) => {
+      const mins = [...firsts]
+        .map(([id, t]) => (t - triggeredAt.get(id)!) / 60000)
+        .filter((m) => m > 0 && m <= maxMins);
+      return mins.length > 0
+        ? Math.round((mins.reduce((s, m) => s + m, 0) / mins.length) * 10) / 10
+        : null;
+    };
+
+    const topResponders = await Promise.all(
+      [...perResponder]
+        .sort(([, a], [, b]) => b.arrived - a.arrived || b.accepted - a.accepted)
+        .slice(0, 10)
+        .map(async ([id, s]) => {
+          const u = await ctx.db.get(id);
+          return { _id: id as string, name: displayName(u), email: u?.email ?? "", ...s };
+        })
+    );
+
+    return {
+      days,
+      truncated: alerts.length === ANALYTICS_ALERT_LIMIT,
+      total: alerts.length,
+      byStatus,
+      byType,
+      byCategory,
+      byHour,
+      daily,
+      falseAlarms,
+      suspectedSpam,
+      answered: firstAccept.size,
+      avgAcceptMinutes: avgMinutes(firstAccept, 120),
+      avgArriveMinutes: avgMinutes(firstArrive, 240),
+      topResponders,
+    };
+  },
+});
+
+const NOTIFY_RADIUS_KM = 5;               // same as the app's "nearby emergencies" radius
+const NOTIFY_FRESH_MS = 30 * 60 * 1000;   // location shared recently, as in countRespondersNearby
+const NOTIFY_COOLDOWN_MS = 2 * 60 * 1000;
+
+// Admin re-pushes an active SOS to on-duty responders nearby who haven't responded yet.
+// Respects the alert's audience (contacts / communities / suspected spam).
+export const adminNotifyNearby = mutation({
+  args: { alertId: v.id("alerts") },
+  handler: async (ctx, { alertId }) => {
+    await assertAdmin(ctx);
+    const alert = await ctx.db.get(alertId);
+    if (!alert || alert.status !== "active") throw new ConvexError("This emergency has already ended.");
+    const now = Date.now();
+    if (alert.adminNotifiedAt && now - alert.adminNotifiedAt < NOTIFY_COOLDOWN_MS) {
+      throw new ConvexError("Responders were just notified. Try again in a couple of minutes.");
+    }
+
+    const responses = await ctx.db
+      .query("alertResponses")
+      .withIndex("by_alertId", (q) => q.eq("alertId", alertId))
+      .take(50);
+    const responded = new Set(responses.map((r) => r.responderId as string));
+    const audience = await getAlertAudience(ctx, alert);
+
+    const recipients: Id<"users">[] = [];
+    const locations = await ctx.db.query("locations").take(500);
+    for (const loc of locations) {
+      if (loc.updatedAt < now - NOTIFY_FRESH_MS) continue;
+      if (loc.userId === alert.victimId || responded.has(loc.userId)) continue;
+      if (haversineKm(alert.latitude, alert.longitude, loc.latitude, loc.longitude) > NOTIFY_RADIUS_KM) continue;
+      const user = await ctx.db.get(loc.userId);
+      if (!user?.isAvailable || !user.isActive || user.isAdmin) continue;
+      if (audience && !inAudience(audience, user._id, await getUserPhone(ctx, user._id))) continue;
+      recipients.push(user._id);
+    }
+
+    await ctx.db.patch(alertId, { adminNotifiedAt: now });
+    const kind = alert.category && alert.category !== "unsure"
+      ? `a ${alert.category.replace("_hazard", "")} emergency`
+      : "an emergency";
+    await queuePush(ctx, recipients, {
+      title: "SOS nearby still needs help",
+      body:  `Someone within ${NOTIFY_RADIUS_KM} km needs help with ${kind}. Open ResQMe to respond.`,
+    });
+    return { notified: recipients.length };
+  },
+});
+
+const HOTSPOT_ALERT_LIMIT = 2000;
+
+// Where real SOS happened (false alarms and suspected spam left out), for the hotspot map.
+export const adminHotspots = query({
+  args: { days: v.number() },
+  handler: async (ctx, args) => {
+    await assertAdmin(ctx);
+    const days = Math.min(Math.max(Math.round(args.days), 1), 365);
+    const alerts = await ctx.db
+      .query("alerts")
+      .withIndex("by_creation_time", (q) => q.gte("_creationTime", Date.now() - days * DAY_MS))
+      .order("desc")
+      .take(HOTSPOT_ALERT_LIMIT);
+    return {
+      truncated: alerts.length === HOTSPOT_ALERT_LIMIT,
+      points: alerts
+        .filter((a) => !a.falseAlarm && !a.suspectedSpam)
+        .map((a) => ({ lat: a.latitude, lng: a.longitude, category: a.category ?? "unsure" })),
+    };
+  },
+});
+
+// Active SOS with what an admin needs to triage them: stage timings, nearby / nearest responders,
+// location quality and flags. Priority is worked out client-side so it updates as time passes.
+export const adminActiveAlerts = query({
+  args: {},
+  handler: async (ctx) => {
+    await assertAdmin(ctx);
+    const now = Date.now();
+
+    const activeAlerts = await ctx.db
+      .query("alerts")
+      .withIndex("by_status", (q) => q.eq("status", "active"))
+      .order("desc")
+      .take(50);
+
+    // On-duty responders with a recent location, loaded once and shared by every alert
+    const candidates: { userId: Id<"users">; name: string; lat: number; lng: number }[] = [];
+    for (const loc of await ctx.db.query("locations").take(500)) {
+      if (loc.updatedAt < now - NOTIFY_FRESH_MS) continue;
+      const u = await ctx.db.get(loc.userId);
+      if (!u?.isAvailable || !u.isActive || u.isAdmin) continue;
+      candidates.push({ userId: u._id, name: displayName(u), lat: loc.latitude, lng: loc.longitude });
+    }
+    const phones = new Map<Id<"users">, string | undefined>();
+    const phoneOf = async (id: Id<"users">) => {
+      if (!phones.has(id)) phones.set(id, await getUserPhone(ctx, id));
+      return phones.get(id);
+    };
+    const round = (km: number) => Math.round(km * 100) / 100;
+    const earliest = (times: (number | undefined)[]) => {
+      const t = times.filter((x): x is number => x !== undefined);
+      return t.length > 0 ? Math.min(...t) : null;
+    };
+
+    const rows = [];
+    for (const alert of activeAlerts) {
+      const victim = await ctx.db.get(alert.victimId);
+      const responses = await ctx.db
+        .query("alertResponses")
+        .withIndex("by_alertId", (q) => q.eq("alertId", alert._id))
+        .take(50);
+      const active = responses.filter((r) => r.status === "accepted" || r.status === "arrived");
+      const responded = new Set(responses.map((r) => r.responderId as string));
+
+      const firstAcceptAt = earliest(active.map((r) => r.respondedAt));
+      const firstArriveAt = earliest(active.map((r) => r.arrivedAt));
+      const stage: "waiting" | "en_route" | "arrived" =
+        firstArriveAt !== null ? "arrived" : active.length > 0 ? "en_route" : "waiting";
+
+      // Who could still help: on duty, within range, in the alert's audience, not already responded
+      const audience = await getAlertAudience(ctx, alert);
+      let nearbyCount = 0;
+      let nearestAvailable: { name: string; distanceKm: number } | null = null;
+      for (const c of candidates) {
+        if (c.userId === alert.victimId || responded.has(c.userId)) continue;
+        const d = haversineKm(alert.latitude, alert.longitude, c.lat, c.lng);
+        if (d > NOTIFY_RADIUS_KM) continue;
+        if (audience && !inAudience(audience, c.userId, await phoneOf(c.userId))) continue;
+        nearbyCount++;
+        if (!nearestAvailable || d < nearestAvailable.distanceKm) nearestAvailable = { name: c.name, distanceKm: d };
+      }
+
+      // Closest responder already on this case
+      let nearestResponder: { name: string; distanceKm: number; arrived: boolean } | null = null;
+      for (const r of active) {
+        const loc = await ctx.db
+          .query("locations")
+          .withIndex("by_userId", (q) => q.eq("userId", r.responderId))
+          .unique();
+        if (!loc) continue;
+        const d = haversineKm(alert.latitude, alert.longitude, loc.latitude, loc.longitude);
+        if (nearestResponder && d >= nearestResponder.distanceKm) continue;
+        nearestResponder = { name: displayName(await ctx.db.get(r.responderId)), distanceKm: d, arrived: r.status === "arrived" };
+      }
+
+      const contactRows = await ctx.db
+        .query("contactAlerts")
+        .withIndex("by_alertId", (q) => q.eq("alertId", alert._id))
+        .take(50);
+
+      rows.push({
+        _id:               alert._id as string,
+        victimName:        displayName(victim),
+        victimEmail:       victim?.email ?? "",
+        category:          alert.category ?? null,
+        type:              alert.type,
+        triggeredAt:       alert.triggeredAt,
+        stage,
+        stageSince:        stage === "arrived" ? firstArriveAt! : stage === "en_route" ? firstAcceptAt! : alert.triggeredAt,
+        firstResponseAt:   earliest(responses.map((r) => r.respondedAt)),
+        responderCount:    active.length,
+        backedOut:         responses.filter((r) => r.status === "declined").length,
+        nearbyCount,
+        nearestAvailable:  nearestAvailable && { ...nearestAvailable, distanceKm: round(nearestAvailable.distanceKm) },
+        nearestResponder:  nearestResponder && { ...nearestResponder, distanceKm: round(nearestResponder.distanceKm) },
+        latitude:          alert.latitude,
+        longitude:         alert.longitude,
+        locationAccuracy:  alert.locationAccuracy ?? null,
+        locationPinned:    alert.locationPinned ?? false,
+        locationUpdatedAt: alert.locationUpdatedAt ?? alert.triggeredAt,
+        locationNote:      alert.locationNote ?? null,
+        suspectedSpam:     alert.suspectedSpam ?? false,
+        restricted:        !!(alert.shareWithContacts || alert.shareWithCommunityIds?.length),
+        adminNotifiedAt:   alert.adminNotifiedAt ?? null,
+        contactsNotified:  contactRows.length,
+      });
+    }
+    return rows;
+  },
+});
+
+const HISTORY_ALERT_LIMIT = 1000;
+
+// Ended SOS (resolved / cancelled) over the last `days` days, for the alerts History tab.
+// Search, filters and paging run client-side over this bounded set.
+export const adminAlertHistory = query({
+  args: { days: v.number() },
+  handler: async (ctx, args) => {
+    await assertAdmin(ctx);
+    const days = Math.min(Math.max(Math.round(args.days), 1), 365);
+    const since = Date.now() - days * DAY_MS;
+
+    const alerts = await ctx.db
+      .query("alerts")
+      .withIndex("by_creation_time", (q) => q.gte("_creationTime", since))
+      .order("desc")
+      .take(HISTORY_ALERT_LIMIT);
+
+    // One range read for all responses instead of a query per alert
+    const responses = await ctx.db
+      .query("alertResponses")
+      .withIndex("by_creation_time", (q) => q.gte("_creationTime", since))
+      .order("desc")
+      .take(HISTORY_ALERT_LIMIT * 3);
+    const byAlert = new Map<Id<"alerts">, Doc<"alertResponses">[]>();
+    for (const r of responses) byAlert.set(r.alertId, [...(byAlert.get(r.alertId) ?? []), r]);
+
+    const victims = new Map<Id<"users">, Doc<"users"> | null>();
+    const rows = [];
+    for (const a of alerts) {
+      if (a.status === "active") continue;
+      if (!victims.has(a.victimId)) victims.set(a.victimId, await ctx.db.get(a.victimId));
+      const victim = victims.get(a.victimId) ?? null;
+      const rs = byAlert.get(a._id) ?? [];
+      const helped = rs.filter((r) => r.status !== "declined");
+      const arrivals = helped.map((r) => r.arrivedAt).filter((t): t is number => t !== undefined);
+      rows.push({
+        _id:            a._id as string,
+        victimName:     displayName(victim),
+        victimEmail:    victim?.email ?? "",
+        category:       a.category ?? null,
+        type:           a.type,
+        status:         a.status,
+        falseAlarm:     a.falseAlarm ?? false,
+        suspectedSpam:  a.suspectedSpam ?? false,
+        triggeredAt:    a.triggeredAt,
+        endedAt:        a.resolvedAt ?? a.cancelledAt ?? null,
+        firstAcceptMs:  helped.length > 0 ? Math.min(...helped.map((r) => r.respondedAt)) - a.triggeredAt : null,
+        firstArriveMs:  arrivals.length > 0 ? Math.min(...arrivals) - a.triggeredAt : null,
+        responderCount: helped.length,
+        backedOut:      rs.length - helped.length,
+        adminNotified:  a.adminNotifiedAt !== undefined,
+      });
+    }
+    return { truncated: alerts.length === HISTORY_ALERT_LIMIT, rows };
   },
 });

@@ -53,7 +53,7 @@ async function deriveStatus(ctx: QueryCtx, alert: Doc<"alerts">): Promise<Contac
 }
 
 // Schedules one push per device of each recipient (skips users who turned notifications off)
-async function queuePush(
+export async function queuePush(
   ctx: MutationCtx,
   recipientIds: Id<"users">[],
   text: { title: string; body: string },
