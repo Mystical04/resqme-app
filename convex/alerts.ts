@@ -351,6 +351,37 @@ export const getVictimPhoto = query({
   },
 });
 
+// Victim's Medical ID plus age/gender, only for a responder who accepted this alert (to prepare first aid).
+// Always returns an object, so the responder sees "Not provided" instead of nothing.
+export const getVictimMedical = query({
+  args: { alertId: v.id("alerts") },
+  handler: async (ctx, args) => {
+    const alert = await getAlertForResponder(ctx, args.alertId);
+    if (!alert) return null;
+    const [profile, medical] = await Promise.all([
+      ctx.db.query("userProfiles").withIndex("by_userId", (q) => q.eq("userId", alert.victimId)).unique(),
+      ctx.db.query("medicalProfiles").withIndex("by_userId", (q) => q.eq("userId", alert.victimId)).unique(),
+    ]);
+    return {
+      filled:                medical !== null,
+      age:                   ageFromDob(profile?.dateOfBirth),
+      gender:                profile?.gender ?? null,
+      bloodType:             medical?.bloodType ?? null,
+      allergy:               medical?.allergy ?? null,
+      medicalCondition:      medical?.medicalCondition ?? null,
+      currentMedications:    medical?.currentMedications ?? null,
+      emergencyMedicalNotes: medical?.emergencyMedicalNotes ?? null,
+      height:                medical?.height ?? null,
+      weight:                medical?.weight ?? null,
+      organDonor:            medical?.organDonor ?? null,
+      doNotResuscitate:      medical?.doNotResuscitate ?? null,
+      primaryDoctorName:     medical?.primaryDoctorName ?? null,
+      primaryDoctorPhone:    medical?.primaryDoctorPhone ?? null,
+      preferredHospital:     medical?.preferredHospital ?? null,
+    };
+  },
+});
+
 export const cancel = mutation({
   args: { id: v.id("alerts") },
   handler: async (ctx, args) => {

@@ -20,13 +20,14 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { PingMarker } from "@/components/ping-marker";
 import { AccuracyCircle, useVictimLocation, VictimLocationDetails } from "@/components/victim-location";
+import { VictimMedicalRow } from "@/components/victim-medical";
 import { Palette as P } from "@/constants/theme";
 
 const RED   = P.red;
 const DARK  = P.ink;
 const GREEN = P.green;
 const SCREEN_HEIGHT = Dimensions.get("window").height;
-const DRAWER_HEIGHT = 410;
+const DRAWER_HEIGHT = 480;
 
 type AlertCategory = "medical" | "physical" | "security" | "fire_hazard" | "unsure";
 type Coords = { latitude: number; longitude: number };
@@ -280,6 +281,8 @@ export default function ResponderAcceptedScreen() {
             <Text style={styles.infoLocation} numberOfLines={1}>{victim.address}</Text>
           </View>
         </View>
+
+        <VictimMedicalRow alertId={alertId} />
 
         <VictimLocationDetails alertId={alertId} location={victim} />
 
