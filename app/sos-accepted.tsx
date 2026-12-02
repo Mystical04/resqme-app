@@ -19,12 +19,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { PingMarker } from "@/components/ping-marker";
+import { VerifiedBadge } from "@/components/verified-badge";
 import { useShareSosLocation } from "@/hooks/use-share-sos-location";
 import { Palette as P } from "@/constants/theme";
 import { approxAddress, mapsUrl } from "@/utils/sos";
 
 const DARK = P.ink;
-const DRAWER_HEIGHT = 314;
+const DRAWER_HEIGHT = 338;
 
 type Coords = { latitude: number; longitude: number };
 
@@ -269,6 +270,11 @@ export default function SosAcceptedScreen() {
                 ? `Accepted, ${formatDistance(distanceKm)}`
                 : "Accepted, on route…"}
             </Text>
+            {responder?.verifiedType && (
+              <View style={styles.badgeGap}>
+                <VerifiedBadge type={responder.verifiedType} />
+              </View>
+            )}
           </View>
           <View style={styles.infoRight}>
             <Ionicons name="navigate" size={18} color={DARK} />
@@ -411,14 +417,16 @@ const styles = StyleSheet.create({
   infoPill: {
     backgroundColor: P.background,
     borderRadius: 14,
-    height: 65,
+    minHeight: 65,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 14,
+    paddingVertical: 8,
     marginBottom: 14,
     gap: 8,
   },
   infoText: { flex: 1 },
+  badgeGap: { marginTop: 4 },
   infoName: { fontSize: 16, color: DARK, fontWeight: "500" },
   infoStatus: { fontSize: 13, color: P.textTertiary, marginTop: 2 },
   infoRight: { alignItems: "flex-end", gap: 2, maxWidth: 80 },

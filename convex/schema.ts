@@ -1,6 +1,13 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+export const certType = v.union(
+  v.literal("first_aid"),
+  v.literal("nurse_paramedic"),
+  v.literal("doctor"),
+  v.literal("other"),
+);
+
 export default defineSchema({
   /**
    * Core user record. Created on first sign-in via Clerk.
@@ -26,6 +33,9 @@ export default defineSchema({
     blockedReason:   v.optional(v.union(v.literal("spam"), v.literal("admin"))),
     blockedAt:       v.optional(v.number()),
     spamLockCount:   v.optional(v.number()),
+    // Verified responder badge, set when an admin approves a certificate. Shown only while verifiedUntil is in the future.
+    verifiedType:    v.optional(certType),
+    verifiedUntil:   v.optional(v.number()),
   }).index("by_tokenIdentifier", ["tokenIdentifier"]),
 
   /**
@@ -212,6 +222,27 @@ export default defineSchema({
     .index("by_recipientId_and_updatedAt", ["recipientId", "updatedAt"])
     .index("by_alertId", ["alertId"])
     .index("by_updatedAt", ["updatedAt"]),
+
+  /**
+   * Training certificates uploaded by users who want the verified responder badge.
+   * The file is private: only the owner and admins get its URL.
+   */
+  certifications: defineTable({
+    userId:       v.id("users"),
+    type:         certType,
+    issuer:       v.string(),
+    certNumber:   v.string(),
+    expiresAt:    v.number(),
+    fileId:       v.id("_storage"),
+    status:       v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected"), v.literal("revoked")),
+    rejectReason: v.optional(v.string()),
+    submittedAt:  v.number(),
+    reviewedAt:   v.optional(v.number()),
+    reviewedBy:   v.optional(v.id("users")),
+  })
+    .index("by_userId", ["userId"])
+    .index("by_userId_and_status", ["userId", "status"])
+    .index("by_status", ["status"]),
 
   /**
    * Private contact groups created by a user.

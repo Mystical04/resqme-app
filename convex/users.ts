@@ -4,6 +4,7 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { normalizePhone } from "./phone";
 import { MIN_ACCOUNT_AGE, MIN_RESPONDER_AGE, ageFromDob } from "./age";
+import { activeVerification } from "./certifications";
 
 export const upsertUser = mutation({
   // phoneNumber / dateOfBirth: entered at sign-up (Clerk unsafeMetadata). Only fill empty profile fields.
@@ -400,6 +401,7 @@ export const listAll = query({
           blockedReason:   user.blockedReason ?? null,
           blockedAt:       user.blockedAt ?? null,
           spamLockCount:   user.spamLockCount ?? 0,
+          verifiedType:    activeVerification(user),
           isVictim:     victimIds.has(user._id),
           isResponding: respondingIds.has(user._id),
           address:      profile?.address     ?? null,
@@ -549,6 +551,11 @@ export const deleteAllUserData = internalMutation({
     await del(await ctx.db.query("communities").withIndex("by_userId", (q) => q.eq("userId", userId)).collect());
     await del(await ctx.db.query("alertResponses").withIndex("by_responderId", (q) => q.eq("responderId", userId)).collect());
     await del(await ctx.db.query("alerts").withIndex("by_victimId", (q) => q.eq("victimId", userId)).collect());
+    // Certificates are private documents: remove the files too
+    for (const c of await ctx.db.query("certifications").withIndex("by_userId", (q) => q.eq("userId", userId)).collect()) {
+      await ctx.storage.delete(c.fileId);
+      await ctx.db.delete(c._id);
+    }
     await ctx.db.delete(userId);
   },
 });

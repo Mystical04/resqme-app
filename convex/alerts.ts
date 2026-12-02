@@ -7,6 +7,7 @@ import { normalizePhone } from "./phone";
 import { missingProfileFields } from "./profileCompletion";
 import { queuePush } from "./contactAlerts";
 import { MIN_RESPONDER_AGE, ageFromDob } from "./age";
+import { activeVerification } from "./certifications";
 
 // Manual SOS in SPAM_WINDOW_MS: the 3rd warns and goes to contacts only, the 5th locks the app
 // for SPAM_LOCK_MS, and a second lock within SPAM_REPEAT_MS blocks the account.
@@ -539,6 +540,8 @@ export const getAcceptedResponder = query({
       name,
       latitude:  loc?.latitude  ?? null,
       longitude: loc?.longitude ?? null,
+      // Badge so the victim knows the responder is trained
+      verifiedType: activeVerification(user),
     };
   },
 });

@@ -10,6 +10,8 @@
 
 import type * as age from "../age.js";
 import type * as alerts from "../alerts.js";
+import type * as certLabels from "../certLabels.js";
+import type * as certifications from "../certifications.js";
 import type * as communities from "../communities.js";
 import type * as contactAlertText from "../contactAlertText.js";
 import type * as contactAlerts from "../contactAlerts.js";
@@ -33,6 +35,8 @@ import type {
 declare const fullApi: ApiFromModules<{
   age: typeof age;
   alerts: typeof alerts;
+  certLabels: typeof certLabels;
+  certifications: typeof certifications;
   communities: typeof communities;
   contactAlertText: typeof contactAlertText;
   contactAlerts: typeof contactAlerts;

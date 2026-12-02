@@ -27,6 +27,7 @@ import {
 import { ScreenHeader } from "@/components/screen-header";
 import { TourButton, useTour } from "@/components/tour";
 import { SectionLabel, SettingsGroup, SettingsRow } from "@/components/settings-list";
+import { VerifiedBadge } from "@/components/verified-badge";
 import { Palette as P } from "@/constants/theme";
 import { api } from "@/convex/_generated/api";
 import { useProfileCompletion } from "@/hooks/use-profile-completion";
@@ -202,6 +203,7 @@ export default function AccountScreen() {
 
   const convexUser = useQuery(api.users.getCurrentUser);
   const userProfile = useQuery(api.users.getProfile);
+  const verification = useQuery(api.certifications.getMine);
   const isLoading = convexUser === undefined || userProfile === undefined;
   const completion = useProfileCompletion();
   const updateProfile = useMutation(api.users.updateProfile);
@@ -415,6 +417,11 @@ export default function AccountScreen() {
                 <Text style={styles.readyText}>SOS ready</Text>
               </View>
             )}
+            {verification?.verifiedType && (
+              <View style={{ marginTop: 6 }}>
+                <VerifiedBadge type={verification.verifiedType} />
+              </View>
+            )}
           </View>
           <TouchableOpacity style={styles.editBtn} onPress={openEditInfo} disabled={isLoading}>
             <Text style={styles.editBtnText}>Edit</Text>
@@ -453,6 +460,16 @@ export default function AccountScreen() {
             }}
           />
           <SettingsRow icon="medkit-outline" label="Medical ID" onPress={() => router.push("/medical-id")} />
+          <SettingsRow
+            icon="ribbon-outline"
+            label="Verified responder"
+            value={
+              verification?.verifiedType ? "Verified"
+              : verification?.latest?.status === "pending" ? "In review"
+              : "Get verified"
+            }
+            onPress={() => router.push("/verification" as never)}
+          />
         </SettingsGroup>
         </View>
 
