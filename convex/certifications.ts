@@ -1,4 +1,4 @@
-import { mutation, query, type QueryCtx } from "./_generated/server";
+import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { certType } from "./schema";
@@ -7,6 +7,8 @@ import { queuePush } from "./contactAlerts";
 import { CERT_LABELS } from "./certLabels";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const REMIND_DAYS = 30;
 
 /** The user's badge type while their approved certificate is still valid, else null. */
 export function activeVerification(user: Doc<"users"> | null) {
@@ -195,5 +197,24 @@ export const adminReview = mutation({
       title: "Verified badge removed",
       body: `Reason: ${reason}`,
     });
+  },
+});
+
+/** Daily: tell verified responders their certificate expires in 30 days (one day's window = one reminder each). */
+export const remindExpiring = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const from = Date.now() + (REMIND_DAYS - 1) * DAY_MS;
+    const users = await ctx.db
+      .query("users")
+      .withIndex("by_verifiedUntil", (q) => q.gte("verifiedUntil", from).lt("verifiedUntil", from + DAY_MS))
+      .take(500);
+    for (const u of users) {
+      if (!u.verifiedType) continue;
+      await queuePush(ctx, [u._id], {
+        title: "Your certificate expires soon",
+        body: `Your ${CERT_LABELS[u.verifiedType]} badge ends in ${REMIND_DAYS} days. Upload your renewed certificate in Account → Verified responder.`,
+      });
+    }
   },
 });

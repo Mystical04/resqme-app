@@ -17,4 +17,11 @@ crons.daily(
   {}
 );
 
+crons.daily(
+  "remind verified responders before their certificate expires",
+  { hourUTC: 1, minuteUTC: 0 }, // 9 AM Malaysia time
+  internal.certifications.remindExpiring,
+  {}
+);
+
 export default crons;

@@ -1,5 +1,5 @@
 import { internal } from "./_generated/api";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -252,6 +252,11 @@ export const create = mutation({
     });
     // Emergency contacts on ResQMe are told wherever they are (scheduled: never delays the SOS)
     await ctx.scheduler.runAfter(0, internal.contactAlerts.fanOut, { alertId });
+    // Trained responders get pushed straight away when first aid is likely needed
+    // (no category = the victim didn't pick one, same as unsure)
+    if (args.type === "fall_detected" || !args.category || FIRST_AID_CATEGORIES.includes(args.category)) {
+      await ctx.scheduler.runAfter(0, internal.alerts.notifyVerifiedResponders, { alertId });
+    }
     return alertId;
   },
 });
@@ -354,31 +359,40 @@ export const getVictimPhoto = query({
 
 // Victim's Medical ID plus age/gender, only for a responder who accepted this alert (to prepare first aid).
 // Always returns an object, so the responder sees "Not provided" instead of nothing.
+// Every accepted responder gets the critical part; the rest (medication, body, doctor, hospital)
+// only goes to verified (trained) responders, to keep private details to those who need them.
 export const getVictimMedical = query({
   args: { alertId: v.id("alerts") },
   handler: async (ctx, args) => {
     const alert = await getAlertForResponder(ctx, args.alertId);
     if (!alert) return null;
+    const identity = await ctx.auth.getUserIdentity();
+    const caller = identity
+      ? await ctx.db.query("users").withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier)).unique()
+      : null;
+    const full = activeVerification(caller) !== null;
     const [profile, medical] = await Promise.all([
       ctx.db.query("userProfiles").withIndex("by_userId", (q) => q.eq("userId", alert.victimId)).unique(),
       ctx.db.query("medicalProfiles").withIndex("by_userId", (q) => q.eq("userId", alert.victimId)).unique(),
     ]);
+    const extra = full ? medical : null;
     return {
       filled:                medical !== null,
+      full,
       age:                   ageFromDob(profile?.dateOfBirth),
       gender:                profile?.gender ?? null,
       bloodType:             medical?.bloodType ?? null,
       allergy:               medical?.allergy ?? null,
       medicalCondition:      medical?.medicalCondition ?? null,
-      currentMedications:    medical?.currentMedications ?? null,
       emergencyMedicalNotes: medical?.emergencyMedicalNotes ?? null,
-      height:                medical?.height ?? null,
-      weight:                medical?.weight ?? null,
-      organDonor:            medical?.organDonor ?? null,
       doNotResuscitate:      medical?.doNotResuscitate ?? null,
-      primaryDoctorName:     medical?.primaryDoctorName ?? null,
-      primaryDoctorPhone:    medical?.primaryDoctorPhone ?? null,
-      preferredHospital:     medical?.preferredHospital ?? null,
+      currentMedications:    extra?.currentMedications ?? null,
+      height:                extra?.height ?? null,
+      weight:                extra?.weight ?? null,
+      organDonor:            extra?.organDonor ?? null,
+      primaryDoctorName:     extra?.primaryDoctorName ?? null,
+      primaryDoctorPhone:    extra?.primaryDoctorPhone ?? null,
+      preferredHospital:     extra?.preferredHospital ?? null,
     };
   },
 });
@@ -514,7 +528,12 @@ async function getAcceptedResponseForVictim(ctx: QueryCtx, alertId: Id<"alerts">
     .query("alertResponses")
     .withIndex("by_alertId", (q) => q.eq("alertId", alertId))
     .take(50);
-  return responses.find((r) => r.status === "accepted" || r.status === "arrived") ?? null;
+  const accepted = responses.filter((r) => r.status === "accepted" || r.status === "arrived");
+  // A verified (trained) responder is shown first when several accepted
+  for (const r of accepted) {
+    if (activeVerification(await ctx.db.get(r.responderId))) return r;
+  }
+  return accepted[0] ?? null;
 }
 
 // Returns the first accepted/arrived responder's name + real-time location for the victim's accepted screen.
@@ -1440,6 +1459,46 @@ export const adminNotifyNearby = mutation({
       body:  `Someone within ${NOTIFY_RADIUS_KM} km needs help with ${kind}. Open ResQMe to respond.`,
     });
     return { notified: recipients.length };
+  },
+});
+
+// Wider than the usual 5 km: a trained responder is worth a slightly longer trip
+const VERIFIED_NOTIFY_RADIUS_KM = 10;
+// SOS types where first aid is likely needed (fall detection too); fire and security are left out
+const FIRST_AID_CATEGORIES: string[] = ["medical", "physical", "unsure"];
+const PUSH_TITLES: Record<string, string> = {
+  medical:  "Medical SOS nearby",
+  physical: "Physical assault SOS nearby",
+  unsure:   "SOS nearby",
+};
+
+// Pushes a new SOS that likely needs first aid to on-duty verified responders nearby. Other responders still
+// find it on their map as usual; this only gets trained help moving sooner.
+// Respects the alert's audience (contacts / communities / suspected spam).
+export const notifyVerifiedResponders = internalMutation({
+  args: { alertId: v.id("alerts") },
+  handler: async (ctx, { alertId }) => {
+    const alert = await ctx.db.get(alertId);
+    if (!alert || alert.status !== "active") return;
+    const now = Date.now();
+    const audience = await getAlertAudience(ctx, alert);
+
+    const recipients: Id<"users">[] = [];
+    const locations = await ctx.db.query("locations").take(500);
+    for (const loc of locations) {
+      if (loc.updatedAt < now - NOTIFY_FRESH_MS || loc.userId === alert.victimId) continue;
+      const km = haversineKm(alert.latitude, alert.longitude, loc.latitude, loc.longitude);
+      if (km > VERIFIED_NOTIFY_RADIUS_KM) continue;
+      const user = await ctx.db.get(loc.userId);
+      if (!user?.isAvailable || !user.isActive || !activeVerification(user)) continue;
+      if (audience && !inAudience(audience, user._id, await getUserPhone(ctx, user._id))) continue;
+      recipients.push(user._id);
+    }
+
+    await queuePush(ctx, recipients, {
+      title: alert.type === "fall_detected" ? "Fall detected nearby" : PUSH_TITLES[alert.category ?? "unsure"] ?? "SOS nearby",
+      body:  `You're a verified responder within ${VERIFIED_NOTIFY_RADIUS_KM} km. Open ResQMe to respond.`,
+    });
   },
 });
 

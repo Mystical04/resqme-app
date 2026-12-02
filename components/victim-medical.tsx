@@ -96,7 +96,7 @@ export function VictimMedicalRow({ alertId }: { alertId: Id<"alerts"> | undefine
               <Item label="Blood type" value={medical.bloodType} critical />
               <Item label="Allergies" value={medical.allergy} critical />
               <Item label="Medical conditions" value={medical.medicalCondition} critical />
-              <Item label="Current medications" value={medical.currentMedications} critical />
+              {medical.full && <Item label="Current medications" value={medical.currentMedications} critical />}
             </Section>
 
             <Section title="Notes for responders">
@@ -106,24 +106,34 @@ export function VictimMedicalRow({ alertId }: { alertId: Id<"alerts"> | undefine
             <Section title="About the victim">
               <Item label="Age" value={medical.age !== null ? String(medical.age) : null} />
               <Item label="Gender" value={medical.gender} />
-              <Item label="Height" value={medical.height && `${medical.height} cm`} />
-              <Item label="Weight" value={medical.weight && `${medical.weight} kg`} />
+              {medical.full && <Item label="Height" value={medical.height && `${medical.height} cm`} />}
+              {medical.full && <Item label="Weight" value={medical.weight && `${medical.weight} kg`} />}
             </Section>
 
             <Section title="Directives">
               <Item label="Do not resuscitate" value={yesNo(medical.doNotResuscitate)} />
-              <Item label="Organ donor" value={yesNo(medical.organDonor)} />
+              {medical.full && <Item label="Organ donor" value={yesNo(medical.organDonor)} />}
             </Section>
 
-            <Section title="Medical care">
-              <Item label="Doctor" value={medical.primaryDoctorName} />
-              <Item
-                label="Doctor's phone"
-                value={medical.primaryDoctorPhone}
-                onPress={medical.primaryDoctorPhone ? () => Linking.openURL(`tel:${medical.primaryDoctorPhone}`) : undefined}
-              />
-              <Item label="Preferred hospital" value={medical.preferredHospital} />
-            </Section>
+            {medical.full ? (
+              <Section title="Medical care">
+                <Item label="Doctor" value={medical.primaryDoctorName} />
+                <Item
+                  label="Doctor's phone"
+                  value={medical.primaryDoctorPhone}
+                  onPress={medical.primaryDoctorPhone ? () => Linking.openURL(`tel:${medical.primaryDoctorPhone}`) : undefined}
+                />
+                <Item label="Preferred hospital" value={medical.preferredHospital} />
+              </Section>
+            ) : (
+              <View style={styles.locked} accessible>
+                <Ionicons name="lock-closed" size={18} color={P.textSecondary} />
+                <Text style={styles.lockedText}>
+                  Medication, height and weight, organ donor, doctor and hospital are only shown to verified responders.
+                  Get verified in Account → Verified responder.
+                </Text>
+              </View>
+            )}
           </ScrollView>
         </View>
       </Modal>
@@ -217,6 +227,9 @@ const styles = StyleSheet.create({
   },
   dnrBanner: { backgroundColor: P.redTint, alignItems: "center" },
   bannerText: { flex: 1, fontSize: 14, lineHeight: 20, color: P.ink },
+
+  locked: { flexDirection: "row", gap: 10, backgroundColor: P.surface, borderRadius: 12, padding: 14 },
+  lockedText: { flex: 1, fontSize: 14, lineHeight: 20, color: P.textSecondary },
 
   section: { gap: 8 },
   sectionTitle: { fontSize: 13, fontWeight: "700", color: P.textSecondary, textTransform: "uppercase" },

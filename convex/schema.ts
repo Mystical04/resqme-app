@@ -36,7 +36,9 @@ export default defineSchema({
     // Verified responder badge, set when an admin approves a certificate. Shown only while verifiedUntil is in the future.
     verifiedType:    v.optional(certType),
     verifiedUntil:   v.optional(v.number()),
-  }).index("by_tokenIdentifier", ["tokenIdentifier"]),
+  })
+    .index("by_tokenIdentifier", ["tokenIdentifier"])
+    .index("by_verifiedUntil", ["verifiedUntil"]),
 
   /**
    * One row per (user, device). Allows multiple devices per account without
