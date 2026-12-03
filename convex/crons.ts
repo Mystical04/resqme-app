@@ -24,4 +24,11 @@ crons.daily(
   {}
 );
 
+crons.daily(
+  "delete SOS surroundings recordings after 30 days",
+  { hourUTC: 19, minuteUTC: 30 }, // 3:30 AM Malaysia time
+  internal.alertMedia.cleanup,
+  {}
+);
+
 export default crons;

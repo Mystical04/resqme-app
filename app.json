@@ -65,6 +65,13 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "ResQMe uses the camera to record your surroundings during an SOS, so responders can find you, and to take a profile picture.",
+          "microphonePermission": "ResQMe records sound with the surroundings video during an SOS, so responders can find you."
+        }
+      ],
+      [
         "expo-local-authentication",
         {
           "faceIDPermission": "ResQMe uses Face ID to make sure only you can open your account."

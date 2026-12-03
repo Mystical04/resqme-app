@@ -32,3 +32,9 @@ declare module "*.svg" {
   const value: number;
   export default value;
 }
+
+// Sounds bundled with the app (siren for "Ring victim's phone")
+declare module "*.wav" {
+  const value: number;
+  export default value;
+}

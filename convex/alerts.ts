@@ -313,7 +313,7 @@ export const setLocationNote = mutation({
 });
 
 // The alert, only if the signed-in user is a responder who accepted it (else null).
-async function getAlertForResponder(ctx: QueryCtx, alertId: Id<"alerts">) {
+export async function getAlertForResponder(ctx: QueryCtx, alertId: Id<"alerts">) {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) return null;
   const user = await ctx.db
@@ -640,6 +640,28 @@ export const markArrived = mutation({
     if (response && response.status === "accepted") {
       await ctx.db.patch(response._id, { status: "arrived", arrivedAt: Date.now() });
       await ctx.scheduler.runAfter(0, internal.contactAlerts.syncStatus, { alertId: args.alertId });
+    }
+  },
+});
+
+const ALARM_MS = 30_000;
+
+// Responder near the spot but can't see the victim (e.g. unconscious, nobody around): make the
+// victim's phone play a siren and flash for 30 s, so they can follow the sound. ring=false stops it.
+export const ringVictim = mutation({
+  args: { alertId: v.id("alerts"), ring: v.boolean() },
+  handler: async (ctx, args) => {
+    const alert = await getAlertForResponder(ctx, args.alertId);
+    if (!alert) throw new ConvexError("Only a responder who accepted this SOS can ring the victim's phone.");
+    if (alert.status !== "active") throw new ConvexError("This SOS has already ended.");
+
+    await ctx.db.patch(args.alertId, { alarmUntil: args.ring ? Date.now() + ALARM_MS : undefined });
+    // Phone locked or the app closed: the push is the only thing that still makes a sound
+    if (args.ring) {
+      await queuePush(ctx, [alert.victimId], {
+        title: "A responder is looking for you",
+        body: "Open ResQMe so your phone rings and they can find you.",
+      });
     }
   },
 });

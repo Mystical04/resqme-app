@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { useMutation, useQuery } from "convex/react";
 import React, { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Image,
   Linking,
@@ -19,8 +20,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { PingMarker } from "@/components/ping-marker";
+import { SurroundingsCamera } from "@/components/surroundings-camera";
 import { VerifiedBadge } from "@/components/verified-badge";
+import { VictimAlarm } from "@/components/victim-alarm";
 import { useShareSosLocation } from "@/hooks/use-share-sos-location";
+import { MAX_CLIPS, useSurroundingsRecording } from "@/hooks/use-surroundings-recording";
 import { Palette as P } from "@/constants/theme";
 import { approxAddress, mapsUrl } from "@/utils/sos";
 
@@ -65,12 +69,15 @@ function ResponderMarker({ coordinate }: { coordinate: Coords }) {
 export default function SosAcceptedScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ alertId: string }>();
+  const params = useLocalSearchParams<{ alertId: string; recording?: string }>();
   const alertId = params.alertId as Id<"alerts"> | undefined;
 
   const cancelAlert = useMutation(api.alerts.cancel);
   // Keep sending the live location so the responder can find the exact spot
   useShareSosLocation(alertId);
+  // Surroundings video keeps going after the accept: a clip cut short by the screen change resumes here,
+  // and the victim can add more, so responders see the latest view each time they open the details
+  const { attachCamera, ...recording } = useSurroundingsRecording(alertId, params.recording === "1", true);
   const alert = useQuery(api.alerts.getById, alertId ? { id: alertId } : "skip");
   const responder = useQuery(
     api.alerts.getAcceptedResponder,
@@ -147,7 +154,7 @@ export default function SosAcceptedScreen() {
     if (hasSeenResponderRef.current && responder === null && alert?.status === "active") {
       router.replace({
         pathname: "/sos-broadcast",
-        params: { alertId: alertId ?? "", category: alert.category ?? "" },
+        params: { alertId: alertId ?? "", category: alert.category ?? "", ...(recording.cameraOn ? { recording: "1" } : {}) },
       } as any);
     }
   }, [responder, alert?.status]);
@@ -244,6 +251,38 @@ export default function SosAcceptedScreen() {
         <Ionicons name="location" size={22} color={P.red} />
       </TouchableOpacity>
 
+      {/* Surroundings video: live card while recording, otherwise a button to add another clip */}
+      <View style={[styles.recArea, { bottom: DRAWER_HEIGHT + 20 }]} pointerEvents="box-none">
+        {recording.cameraOn ? (
+          <SurroundingsCamera
+            attachCamera={attachCamera}
+            muted={recording.muted}
+            lyingFlat={recording.lyingFlat}
+            onCameraReady={recording.onCameraReady}
+            onMountError={recording.onMountError}
+            onStop={recording.stop}
+          />
+        ) : (
+          <TouchableOpacity
+            style={[styles.recBtn, recording.count >= MAX_CLIPS && styles.recBtnDone]}
+            onPress={recording.record}
+            disabled={recording.uploading || recording.count >= MAX_CLIPS}
+            activeOpacity={0.8}
+            accessibilityLabel="Record a video of your surroundings for the responder"
+          >
+            {recording.uploading
+              ? <ActivityIndicator size="small" color={P.red} />
+              : <Ionicons name="videocam" size={16} color={P.red} />}
+            <Text style={styles.recBtnText}>
+              {recording.uploading ? "Sending video…"
+                : recording.count >= MAX_CLIPS ? `${MAX_CLIPS} videos sent`
+                : recording.count > 0 ? `Record again (${recording.count}/${MAX_CLIPS})`
+                : "Record surroundings"}
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
       {/* Zoom controls */}
       <View style={[styles.zoomCard, { bottom: DRAWER_HEIGHT + 20 }]}>
         <TouchableOpacity style={styles.zoomBtn} onPress={zoomIn} activeOpacity={0.7}>
@@ -310,6 +349,9 @@ export default function SosAcceptedScreen() {
           <Text style={styles.cancelText}>Cancel SOS</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Responder rang this phone to find the victim: siren + flashing screen */}
+      <VictimAlarm alarmUntil={alert?.alarmUntil} />
     </View>
   );
 }
@@ -393,6 +435,21 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   zoomBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+
+  recArea: { position: "absolute", left: 16, right: 88, zIndex: 10 },
+  recBtn: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: P.surface,
+    borderRadius: 32,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    elevation: 3,
+  },
+  recBtnDone: { opacity: 0.6 },
+  recBtnText: { fontSize: 13, color: DARK, fontWeight: "500" },
   zoomSep: { height: 1, backgroundColor: P.border, marginHorizontal: 6 },
 
   drawer: {

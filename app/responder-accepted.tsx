@@ -20,7 +20,8 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { PingMarker } from "@/components/ping-marker";
 import { AccuracyCircle, useVictimLocation, VictimLocationDetails } from "@/components/victim-location";
-import { VictimMedicalRow } from "@/components/victim-medical";
+import { VictimDetailsRow } from "@/components/victim-details";
+import { RingVictimButton } from "@/components/ring-victim-button";
 import { Palette as P } from "@/constants/theme";
 
 const RED   = P.red;
@@ -250,6 +251,9 @@ export default function ResponderAcceptedScreen() {
         <Ionicons name="location" size={22} color={RED} />
       </TouchableOpacity>
 
+      {/* Find a victim who cannot call out: their phone plays a siren and flashes */}
+      <RingVictimButton alertId={alertId} style={{ bottom: DRAWER_HEIGHT + 20 }} />
+
       {/* Zoom controls */}
       <View style={styles.zoomCard}>
         <TouchableOpacity style={styles.zoomBtn} onPress={zoomIn} activeOpacity={0.7}>
@@ -282,7 +286,7 @@ export default function ResponderAcceptedScreen() {
           </View>
         </View>
 
-        <VictimMedicalRow alertId={alertId} />
+        <VictimDetailsRow alertId={alertId} />
 
         <VictimLocationDetails alertId={alertId} location={victim} />
 

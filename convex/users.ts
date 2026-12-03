@@ -550,7 +550,15 @@ export const deleteAllUserData = internalMutation({
     await del(await ctx.db.query("emergencyContacts").withIndex("by_userId", (q) => q.eq("userId", userId)).collect());
     await del(await ctx.db.query("communities").withIndex("by_userId", (q) => q.eq("userId", userId)).collect());
     await del(await ctx.db.query("alertResponses").withIndex("by_responderId", (q) => q.eq("responderId", userId)).collect());
-    await del(await ctx.db.query("alerts").withIndex("by_victimId", (q) => q.eq("victimId", userId)).collect());
+    const ownAlerts = await ctx.db.query("alerts").withIndex("by_victimId", (q) => q.eq("victimId", userId)).collect();
+    // Surroundings recordings are private footage: remove the files too
+    for (const a of ownAlerts) {
+      for (const m of await ctx.db.query("alertMedia").withIndex("by_alertId", (q) => q.eq("alertId", a._id)).collect()) {
+        await ctx.storage.delete(m.fileId);
+        await ctx.db.delete(m._id);
+      }
+    }
+    await del(ownAlerts);
     // Certificates are private documents: remove the files too
     for (const c of await ctx.db.query("certifications").withIndex("by_userId", (q) => q.eq("userId", userId)).collect()) {
       await ctx.storage.delete(c.fileId);

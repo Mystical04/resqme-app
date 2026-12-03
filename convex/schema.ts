@@ -114,6 +114,8 @@ export default defineSchema({
     locationUpdatedAt: v.optional(v.number()),   // last update / heartbeat from the victim's phone
     locationPinned:    v.optional(v.boolean()),  // victim placed the pin manually; GPS no longer overrides it
     locationNote:      v.optional(v.string()),   // e.g. "House No. 90, blue gate"
+    // A responder rang the victim's phone (siren + flashing screen) to find them; rings until then
+    alarmUntil:        v.optional(v.number()),
     // Client-generated id so a retried SOS (offline outbox) never creates a duplicate
     clientRequestId:   v.optional(v.string()),
     // Audience. Neither set = public (everyone can see the alert).
@@ -199,6 +201,19 @@ export default defineSchema({
     phoneNumber:    v.string(),
     phoneContactId: v.optional(v.string()),
   }).index("by_userId", ["userId"]),
+
+  /**
+   * Short videos (with sound) of the victim's surroundings, recorded right after an SOS,
+   * so responders can spot the place. Private to the victim and accepted responders;
+   * deleted 30 days after upload.
+   */
+  alertMedia: defineTable({
+    alertId:    v.id("alerts"),
+    fileId:     v.id("_storage"),
+    uploadedAt: v.number(),
+  })
+    .index("by_alertId", ["alertId"])
+    .index("by_uploadedAt", ["uploadedAt"]),
 
   /**
    * "Your contact needs help" notices — one row per (SOS, ResQMe user who is one of the

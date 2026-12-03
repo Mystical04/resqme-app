@@ -22,6 +22,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useShareSosLocation } from "@/hooks/use-share-sos-location";
+import { SurroundingsCamera } from "@/components/surroundings-camera";
+import { MAX_CLIPS, useSurroundingsRecording } from "@/hooks/use-surroundings-recording";
 import { approxAddress, formatAccuracy } from "@/utils/sos";
 import { Palette as P } from "@/constants/theme";
 
@@ -37,7 +39,7 @@ function formatDistance(km: number): string {
 export default function SosBroadcastScreen() {
   const insets    = useSafeAreaInsets();
   const router    = useRouter();
-  const params    = useLocalSearchParams<{ alertId: string; category?: string; share?: string }>();
+  const params    = useLocalSearchParams<{ alertId: string; category?: string; share?: string; recording?: string }>();
   const alertId   = params.alertId as Id<"alerts"> | undefined;
 
   const { isAuthenticated: isConvexAuthenticated } = useConvexAuth();
@@ -80,6 +82,11 @@ export default function SosBroadcastScreen() {
         "Sending 5 in 10 minutes locks your account for 5 minutes, and doing it again blocks it.",
     );
   }, [alert?.suspectedSpam]);
+
+  // Surroundings video for responders: recording starts by itself after any SOS (manual or fall:
+  // an unconscious victim cannot tell responders where they are, the video and sound can).
+  // recording=1: a clip was running on the accepted screen when the responder cancelled, so carry on
+  const { attachCamera, ...recording } = useSurroundingsRecording(alertId, !!alert, params.recording === "1");
 
   // Live high-accuracy position, also sent to the alert so responders follow it
   const fix = useShareSosLocation(alertId);
@@ -160,7 +167,8 @@ export default function SosBroadcastScreen() {
     const accepted = (alertResponders ?? []).find((r) => r.status === "accepted");
     if (accepted) {
       hasNavigatedRef.current = true;
-      router.replace({ pathname: "/sos-accepted", params: { alertId } } as any);
+      // Recording carries on on the accepted screen (this screen closing cuts the clip short)
+      router.replace({ pathname: "/sos-accepted", params: { alertId, ...(recording.cameraOn ? { recording: "1" } : {}) } } as any);
     }
   }, [alertResponders]);
 
@@ -346,7 +354,37 @@ export default function SosBroadcastScreen() {
                 <Ionicons name="create-outline" size={16} color={DARK} />
                 <Text style={styles.fixText}>{alert?.locationNote ? "Edit details" : "Add details"}</Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.fixBtn, recording.count >= MAX_CLIPS && styles.fixBtnDone]}
+                onPress={recording.record}
+                disabled={recording.cameraOn || recording.uploading || recording.count >= MAX_CLIPS}
+                activeOpacity={0.8}
+                accessibilityLabel="Record a video of your surroundings for responders"
+              >
+                {recording.uploading
+                  ? <ActivityIndicator size="small" color={RED} />
+                  : <Ionicons name="videocam" size={16} color={RED} />}
+                <Text style={styles.fixText}>
+                  {recording.cameraOn ? "Recording…"
+                    : recording.uploading ? "Sending video…"
+                    : recording.count >= MAX_CLIPS ? `${MAX_CLIPS} videos sent`
+                    : recording.count > 0 ? `Record again (${recording.count}/${MAX_CLIPS})`
+                    : "Record surroundings"}
+                </Text>
+              </TouchableOpacity>
             </View>
+          )}
+
+          {/* Live surroundings recording: small back-camera preview, stops by itself at 30 s */}
+          {recording.cameraOn && (
+            <SurroundingsCamera
+              attachCamera={attachCamera}
+              muted={recording.muted}
+              lyingFlat={recording.lyingFlat}
+              onCameraReady={recording.onCameraReady}
+              onMountError={recording.onMountError}
+              onStop={recording.stop}
+            />
           )}
           </View>
 
@@ -535,8 +573,10 @@ const styles = StyleSheet.create({
 
   fixRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 8,
   },
+  fixBtnDone: { opacity: 0.6 },
   fixBtn: {
     flexDirection: "row",
     alignItems: "center",

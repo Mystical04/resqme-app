@@ -9,6 +9,7 @@
  */
 
 import type * as age from "../age.js";
+import type * as alertMedia from "../alertMedia.js";
 import type * as alerts from "../alerts.js";
 import type * as certLabels from "../certLabels.js";
 import type * as certifications from "../certifications.js";
@@ -34,6 +35,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   age: typeof age;
+  alertMedia: typeof alertMedia;
   alerts: typeof alerts;
   certLabels: typeof certLabels;
   certifications: typeof certifications;
