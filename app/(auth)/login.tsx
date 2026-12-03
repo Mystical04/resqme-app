@@ -3,7 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { router } from "expo-router";
 import * as SecureStore from "expo-secure-store";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -106,6 +106,14 @@ export default function LoginPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [rememberMe,          setRememberMe]          = useState(false);
   const [loading, setLoading] = useState(false);
+  // Header hides while typing so the keyboard leaves room to see the field
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboardOpen(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
 
   // --- Clerk hooks ---
   const { signIn, setActive: setSignInActive, isLoaded: signInLoaded } = useSignIn();
@@ -252,12 +260,11 @@ export default function LoginPage() {
       await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
       router.push("/verify-email");
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message.toLowerCase() : "";
-      if (msg.includes("already") || msg.includes("taken") || msg.includes("in use") || msg.includes("exists")) {
-        setEmailError("This email is already registered. Try logging in instead.");
-      } else {
-        setEmailError("Registration failed. Please try again.");
-      }
+      // Real Clerk reason in the Metro log only; the screen shows the friendly text
+      if (__DEV__) console.warn("Sign-up failed:", JSON.stringify((err as any)?.errors ?? String(err)));
+      const message = authMessage(err, "Registration failed. Please try again.");
+      if ((err as any)?.errors?.[0]?.code?.startsWith("form_password")) setPasswordError(message);
+      else setEmailError(message);
     } finally {
       setLoading(false);
     }
@@ -272,7 +279,7 @@ export default function LoginPage() {
       <View style={{ flex: 1 }}>
 
         {/* ── Header ── */}
-        <View style={{ flex: 0.32 }}>
+        <View style={{ flex: 0.32, display: keyboardOpen ? "none" : "flex" }}>
           <ImageBackground
             source={ambulance}
             resizeMode="stretch"
@@ -297,12 +304,13 @@ export default function LoginPage() {
         {/* ── Form card ── */}
         <KeyboardAvoidingView
           style={{
-            flex: 0.68,
+            flex: keyboardOpen ? 1 : 0.68,
             backgroundColor: "#FFFFFF",
             borderTopLeftRadius: 32,
             borderTopRightRadius: 32,
           }}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          // Android draws edge-to-edge, so the window no longer shrinks for the keyboard: pad on both
+          behavior="padding"
         >
         <View
           style={{

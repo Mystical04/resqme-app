@@ -23,7 +23,8 @@ const AUTH_MESSAGES: Record<string, string> = {
   form_identifier_exists:    "This email is already registered. Try logging in instead.",
   form_identifier_not_found: "No account found with this email.",
   form_password_incorrect:   "Wrong password. Please try again.",
-  form_password_pwned:       "This password has appeared in a data breach. Please choose another one.",
+  form_password_pwned:       "Password is weak: it is commonly used or was found in a data leak. Please choose a stronger one.",
+  form_password_not_strong_enough: "Password is weak. Please choose a stronger one.",
 };
 
 /** Text that is safe to show for a failed Clerk (sign-in / sign-up) call. */
