@@ -93,10 +93,33 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+// The alert if the caller is its victim or an admin, or (when allowResponders) a responder
+// who hasn't declined it; otherwise null. Stops anyone with an alert id reading a victim's location.
+async function getAlertIfAllowed(ctx: QueryCtx, alertId: Id<"alerts">, allowResponders: boolean) {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) return null;
+  const user = await ctx.db
+    .query("users")
+    .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+    .unique();
+  const alert = await ctx.db.get(alertId);
+  if (!user || !alert) return null;
+  if (alert.victimId === user._id || user.isAdmin) return alert;
+  if (!allowResponders) return null;
+
+  const response = await ctx.db
+    .query("alertResponses")
+    .withIndex("by_alertId_and_responderId", (q) =>
+      q.eq("alertId", alertId).eq("responderId", user._id),
+    )
+    .unique();
+  return response && response.status !== "declined" ? alert : null;
+}
+
 export const getById = query({
   args: { id: v.id("alerts") },
   handler: async (ctx, args) => {
-    return await ctx.db.get(args.id);
+    return await getAlertIfAllowed(ctx, args.id, true);
   },
 });
 
@@ -670,7 +693,8 @@ export const ringVictim = mutation({
 export const getCaseReport = query({
   args: { alertId: v.id("alerts") },
   handler: async (ctx, args) => {
-    const alert = await ctx.db.get(args.alertId);
+    // Victim's own report (responders use getResponderReport)
+    const alert = await getAlertIfAllowed(ctx, args.alertId, false);
     if (!alert) return null;
 
     const responses = await ctx.db
