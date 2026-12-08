@@ -190,7 +190,8 @@ export default function VerificationScreen() {
                     style={styles.input}
                     value={certNumber}
                     onChangeText={setCertNumber}
-                    placeholder="As printed on the certificate"
+                    // Admins look doctors up on the MMC register by full registration number (not the APC number)
+                    placeholder={type === "doctor" ? "MMC full registration no. (not APC no.)" : "As printed on the certificate"}
                     placeholderTextColor={P.textTertiary}
                     autoCapitalize="characters"
                     maxLength={60}
