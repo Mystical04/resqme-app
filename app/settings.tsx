@@ -121,6 +121,8 @@ export default function SettingsScreen() {
   const [totpCode, setTotpCode] = useState("");
   const [totpLoading, setTotpLoading] = useState(false);
   const [totpError, setTotpError] = useState("");
+  // Shown once after setup: each code logs in once if the phone with the authenticator app is lost
+  const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
 
   async function handle2FAToggle(value: boolean) {
     if (!value) {
@@ -149,6 +151,7 @@ export default function SettingsScreen() {
       setTotpSecret(totp?.secret ?? "");
       setTotpCode("");
       setTotpError("");
+      setBackupCodes(null);
       setTotpModalVisible(true);
     } catch (e) {
       console.error("createTOTP error:", e);
@@ -164,8 +167,10 @@ export default function SettingsScreen() {
     setTotpLoading(true);
     setTotpError("");
     try {
-      await user?.verifyTOTP({ code: totpCode });
-      setTotpModalVisible(false);
+      const totp = await user?.verifyTOTP({ code: totpCode });
+      // Clerk returns backup codes with the first verification (if enabled in the Clerk dashboard)
+      if (totp?.backupCodes?.length) setBackupCodes(totp.backupCodes);
+      else setTotpModalVisible(false);
     } catch {
       setTotpError("Invalid code. Please try again.");
     } finally {
@@ -294,6 +299,22 @@ export default function SettingsScreen() {
           <Pressable style={styles.sheetBackdrop} onPress={() => setTotpModalVisible(false)} />
           <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
             <View style={styles.sheetHandle} />
+            {backupCodes ? (
+              <>
+                <Text style={styles.sheetTitle}>Save your backup codes</Text>
+                <Text style={styles.step}>
+                  Two-factor authentication is on. If you lose this phone, each code below lets you log in once.
+                  Write them down or screenshot them now. They won't be shown again.
+                </Text>
+                <View style={styles.secretBox}>
+                  <Text style={styles.secret} selectable>{backupCodes.join("\n")}</Text>
+                </View>
+                <TouchableOpacity style={styles.primaryBtn} onPress={() => setTotpModalVisible(false)}>
+                  <Text style={styles.primaryText}>I've saved them</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+            <>
             <Text style={styles.sheetTitle}>Set up two-factor authentication</Text>
             <Text style={styles.step}>1. Open an authenticator app (Google Authenticator, Authy…)</Text>
             <Text style={styles.step}>2. Add an account and enter this key:</Text>
@@ -318,6 +339,8 @@ export default function SettingsScreen() {
             <TouchableOpacity style={styles.primaryBtn} onPress={handleVerifyTOTP} disabled={totpLoading}>
               <Text style={styles.primaryText}>{totpLoading ? "Verifying…" : "Verify"}</Text>
             </TouchableOpacity>
+            </>
+            )}
           </View>
         </KeyboardAvoidingView>
       </Modal>

@@ -11,6 +11,7 @@ import {
   ImageBackground,
   Keyboard,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   ScrollView,
   Text,
@@ -115,6 +116,11 @@ export default function LoginPage() {
     return () => { show.remove(); hide.remove(); };
   }, []);
 
+  // --- Two-factor step (shown after the password when the account has 2FA on) ---
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code,      setCode]      = useState("");
+  const [codeError, setCodeError] = useState("");
+
   // --- Clerk hooks ---
   const { signIn, setActive: setSignInActive, isLoaded: signInLoaded } = useSignIn();
   const { signUp, isLoaded: signUpLoaded } = useSignUp();
@@ -194,11 +200,11 @@ export default function LoginPage() {
       }
 
       if (result.status === "complete") {
-        await setSignInActive({ session: result.createdSessionId });
-        await SecureStore.setItemAsync("rememberMe", rememberMe ? "true" : "false");
-        router.replace("/(tabs)");
+        await finishLogin(result.createdSessionId);
       } else if (result.status === "needs_second_factor") {
-        setEmailError("This account has two-factor authentication enabled. Please disable it or use a different account.");
+        setCode("");
+        setCodeError("");
+        setNeedsCode(true);
       } else {
         setEmailError("Login could not be completed. Please try again.");
       }
@@ -224,6 +230,35 @@ export default function LoginPage() {
           setEmailError("Wrong email or password. Please try again.");
         }
       }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const finishLogin = async (sessionId: string | null) => {
+    await setSignInActive!({ session: sessionId });
+    await SecureStore.setItemAsync("rememberMe", rememberMe ? "true" : "false");
+    router.replace("/(tabs)");
+  };
+
+  // ─── Two-factor code handler ──────────────────────────────────────────────
+  const handleCode = async () => {
+    if (!signIn) return;
+    const value = code.trim();
+    if (!value) {
+      setCodeError("Enter the code from your authenticator app.");
+      return;
+    }
+    setLoading(true);
+    try {
+      // 6 digits = authenticator app code; anything else = one of the saved backup codes
+      const result = await signIn.attemptSecondFactor(
+        /^\d{6}$/.test(value) ? { strategy: "totp", code: value } : { strategy: "backup_code", code: value },
+      );
+      if (result.status === "complete") await finishLogin(result.createdSessionId);
+      else setCodeError("Login could not be completed. Please try again.");
+    } catch (err) {
+      setCodeError(authMessage(err, "Wrong code. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -619,6 +654,55 @@ export default function LoginPage() {
         </View>
         </KeyboardAvoidingView>
       </View>
+
+      {/* Two-factor code: pops up over the login page after the password when the account has 2FA on */}
+      <Modal visible={needsCode} transparent animationType="slide" onRequestClose={() => { if (!loading) setNeedsCode(false); }}>
+        <KeyboardAvoidingView
+          style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(27,31,36,0.4)" }}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
+          <View style={{ backgroundColor: "#FFFFFF", borderTopLeftRadius: 32, borderTopRightRadius: 32, padding: 20, paddingBottom: 36, gap: 12 }}>
+            <Text style={{ color: P.ink, fontSize: 18, fontWeight: "bold" }}>{"Two-factor authentication"}</Text>
+            <Text style={{ color: P.textSecondary, fontSize: 13 }}>
+              {"Enter the 6-digit code from your authenticator app, or one of your backup codes."}
+            </Text>
+            <View style={[fieldStyle, codeError ? { borderColor: P.red } : {}]}>
+              <Ionicons name="key-outline" size={20} color={P.ink} style={{ marginRight: 10 }} />
+              <TextInput
+                placeholder="000000"
+                placeholderTextColor={P.textTertiary}
+                value={code}
+                onChangeText={(text) => {
+                  setCode(text);
+                  if (codeError) setCodeError("");
+                }}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoFocus
+                maxLength={12}
+                style={{ flex: 1, color: P.ink, fontSize: 16, letterSpacing: 2 }}
+              />
+            </View>
+            {codeError !== "" && (
+              <Text style={{ color: P.red, fontSize: 12 }}>{codeError}</Text>
+            )}
+            <TouchableOpacity
+              style={{ alignItems: "center", backgroundColor: P.ink, opacity: loading ? 0.6 : 1, borderRadius: 48, paddingVertical: 12 }}
+              onPress={handleCode}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "bold" }}>{"Verify"}</Text>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity style={{ alignItems: "center" }} onPress={() => setNeedsCode(false)} disabled={loading}>
+              <Text style={{ color: P.ink, fontSize: 13, fontWeight: "600" }}>{"Cancel"}</Text>
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }
