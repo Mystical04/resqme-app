@@ -2,12 +2,13 @@ import { useAuth } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "convex/react";
 import React, { useEffect, useState } from "react";
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Linking, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/convex/_generated/api";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { EMERGENCY_NUMBER, callEmergency, getBestFix, sendSosSms } from "@/utils/sos";
+import { ADMIN_PHONE } from "@/constants/support";
 import { Palette as P } from "@/constants/theme";
 
 const RED = P.red;
@@ -53,9 +54,17 @@ export function SpamBlockScreen() {
         </View>
         <Text style={styles.title}>{blocked ? "Account blocked" : "Account locked"}</Text>
         {blocked ? (
-          <Text style={styles.sub}>
-            Repeated SOS misuse was detected. Contact the ResQMe admin to restore your account.
-          </Text>
+          <>
+            <Text style={styles.sub}>
+              {user?.blockedReason === "admin"
+                ? "An admin blocked your account."
+                : "Repeated SOS misuse was detected."}{" "}
+              To restore your account, call the ResQMe admin:
+            </Text>
+            <TouchableOpacity onPress={() => Linking.openURL(`tel:${ADMIN_PHONE}`).catch(() => {})} hitSlop={10}>
+              <Text style={styles.adminPhone}>{ADMIN_PHONE}</Text>
+            </TouchableOpacity>
+          </>
         ) : (
           <>
             <Text style={styles.sub}>Too many SOS in a short time. Try again in</Text>
@@ -104,6 +113,7 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 22, fontWeight: "700", color: DARK },
   sub: { fontSize: 14, color: P.textSecondary, textAlign: "center" },
+  adminPhone: { fontSize: 20, fontWeight: "700", color: RED, textDecorationLine: "underline" },
   countdown: { fontSize: 40, fontWeight: "700", color: DARK, fontVariant: ["tabular-nums"] },
   emergency: { gap: 12, alignItems: "center" },
   emergencyLabel: { fontSize: 12, color: P.textTertiary },

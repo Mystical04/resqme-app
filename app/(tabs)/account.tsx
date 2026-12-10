@@ -491,7 +491,7 @@ export default function AccountScreen() {
         <SectionLabel title="App" />
         <SettingsGroup>
           <SettingsRow icon="settings-outline" label="Settings" onPress={() => router.push("/settings" as never)} />
-          <SettingsRow icon="help-circle-outline" label="FAQ" onPress={() => router.push("/faq")} />
+          <SettingsRow icon="help-circle-outline" label="Help & Support" onPress={() => router.push("/faq")} />
           <SettingsRow icon="document-text-outline" label="Terms of Service" onPress={() => router.push("/terms")} />
         </SettingsGroup>
 

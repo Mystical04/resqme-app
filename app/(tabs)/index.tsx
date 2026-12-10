@@ -130,8 +130,8 @@ const QUICK_ITEMS = [
   },
   {
     key: "faq",
-    label: "FAQ",
-    subtitle: "Common questions",
+    label: "Help & Support",
+    subtitle: "FAQ and contact us",
     icon: faqIcon,
   },
   {
