@@ -210,13 +210,16 @@ export default function LoginPage() {
       }
     } catch (err: unknown) {
       // Clerk throws ClerkAPIResponseError with an errors[] array
-      const clerkErrors = (err as any)?.errors as Array<{ code: string; message: string }> | undefined;
+      const clerkErrors = (err as any)?.errors as Array<{ code: string; message: string; longMessage?: string }> | undefined;
       if (clerkErrors?.length) {
-        const { code } = clerkErrors[0];
-        if (code === "form_password_incorrect") {
-          setEmailError("Wrong password. Please try again.");
-        } else if (code === "form_identifier_not_found") {
-          setEmailError("No account found with this email.");
+        const { code, longMessage } = clerkErrors[0];
+        // Same text for both, so the screen never reveals which emails have an account
+        if (code === "form_password_incorrect" || code === "form_identifier_not_found") {
+          setEmailError("Wrong email or password. Please try again.");
+        } else if (code === "user_locked") {
+          // Clerk locks the account after too many wrong passwords; its message says for how long
+          const wait = longMessage?.match(/try again in ([^.]+)/i)?.[1];
+          setEmailError(`Too many failed attempts. Your account is locked, try again ${wait ? `in ${wait}` : "later"}.`);
         } else if (code.includes("verif")) {
           setEmailError("Please verify your email before logging in.");
         } else {

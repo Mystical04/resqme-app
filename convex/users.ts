@@ -603,6 +603,35 @@ export const adminDeleteUser = action({
   },
 });
 
+// Admin: lift the lock Clerk puts on an account after too many wrong passwords.
+// Returns false if the account wasn't locked.
+export const adminUnlockUser = action({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }): Promise<boolean> => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+    const caller = await ctx.runQuery(internal.users.getByToken, { token: identity.tokenIdentifier });
+    if (!caller?.isAdmin) throw new Error("Not authorised.");
+
+    const target = await ctx.runQuery(internal.users.getById, { userId });
+    const clerkUserId = target?.tokenIdentifier.split("|").pop();
+    if (!clerkUserId?.startsWith("user_")) throw new Error("User not found.");
+    const secret = process.env.CLERK_SECRET_KEY;
+    if (!secret) throw new Error("CLERK_SECRET_KEY not set in Convex environment.");
+
+    const url = `https://api.clerk.com/v1/users/${clerkUserId}`;
+    const headers = { Authorization: `Bearer ${secret}` };
+    const res = await fetch(url, { headers });
+    if (!res.ok) throw new Error(`Clerk lookup failed: ${await res.text()}`);
+    const { locked } = (await res.json()) as { locked: boolean };
+    if (!locked) return false;
+
+    const unlock = await fetch(`${url}/unlock`, { method: "POST", headers });
+    if (!unlock.ok) throw new Error(`Clerk unlock failed: ${await unlock.text()}`);
+    return true;
+  },
+});
+
 export const getByToken = internalQuery({
   args: { token: v.string() },
   handler: async (ctx, { token }) =>

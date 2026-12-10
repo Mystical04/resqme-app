@@ -20,6 +20,7 @@ const AUTH_MESSAGES: Record<string, string> = {
   verification_expired:      "This code has expired. Please request a new one.",
   verification_failed:       "Verification failed. Please request a new code.",
   too_many_requests:         "Too many attempts. Please wait a moment and try again.",
+  user_locked:               "Too many failed attempts. Your account is locked, please try again later.",
   form_identifier_exists:    "This email is already registered. Try logging in instead.",
   form_identifier_not_found: "No account found with this email.",
   form_password_incorrect:   "Wrong password. Please try again.",
