@@ -74,6 +74,14 @@
         {
           "faceIDPermission": "ResQMe uses Face ID to make sure only you can open your account."
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false
+          }
+        }
       ]
     ],
     "experiments": {
