@@ -9,6 +9,7 @@ import { ConvexError } from "convex/values";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useCachedQuery } from "@/hooks/use-cached-query";
+import { FallDetector } from "@/modules/fall-detector";
 import {
   EMERGENCY_NUMBER,
   callEmergency,
@@ -103,6 +104,9 @@ export default function SosConfirmScreen() {
   const communities = useQuery(api.communities.list);
   // Kept on the phone so the SMS fallback works without signal
   const contacts = useCachedQuery("emergencyContacts", api.emergencyContacts.list);
+
+  // A fall opened the app over the lock screen; hand the lock screen back once this screen closes
+  useEffect(() => () => FallDetector?.endAlert(), []);
 
   const [fallback, setFallback] = useState<Fallback | null>(null);
   const [fix, setFix] = useState<LocationObject | null>(null);
