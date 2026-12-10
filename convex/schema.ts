@@ -41,6 +41,17 @@ export default defineSchema({
     .index("by_verifiedUntil", ["verifiedUntil"]),
 
   /**
+   * Pending admin invitations sent from the admin site (Clerk emails the link).
+   * The invitee becomes an admin on first sign-in with this email; the row is then deleted.
+   */
+  adminInvites: defineTable({
+    email:             v.string(), // lowercased
+    invitedBy:         v.id("users"),
+    clerkInvitationId: v.string(),
+    expiresAt:         v.number(),
+  }).index("by_email", ["email"]),
+
+  /**
    * One row per (user, device). Allows multiple devices per account without
    * push token overwrite — the bug that occurred when a user logs in on a
    * second device and the first device stops receiving notifications.

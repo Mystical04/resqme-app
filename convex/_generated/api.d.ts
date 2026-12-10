@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as adminInvites from "../adminInvites.js";
 import type * as age from "../age.js";
 import type * as alertMedia from "../alertMedia.js";
 import type * as alerts from "../alerts.js";
@@ -34,6 +35,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  adminInvites: typeof adminInvites;
   age: typeof age;
   alertMedia: typeof alertMedia;
   alerts: typeof alerts;
