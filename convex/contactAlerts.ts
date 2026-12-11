@@ -56,9 +56,9 @@ async function deriveStatus(ctx: QueryCtx, alert: Doc<"alerts">): Promise<Contac
 export async function queuePush(
   ctx: MutationCtx,
   recipientIds: Id<"users">[],
-  text: { title: string; body: string },
+  text: { title: string; body: string; kind?: "sos" }, // kind "sos": tapping opens the Alerts tab
 ) {
-  const messages: { to: string; title: string; body: string }[] = [];
+  const messages: { to: string; title: string; body: string; kind?: "sos" }[] = [];
   for (const userId of recipientIds) {
     const settings = await ctx.db
       .query("userSettings")
@@ -145,7 +145,9 @@ export const syncStatus = internalMutation({
 
 export const sendPush = internalAction({
   args: {
-    messages: v.array(v.object({ to: v.string(), title: v.string(), body: v.string() })),
+    messages: v.array(v.object({
+      to: v.string(), title: v.string(), body: v.string(), kind: v.optional(v.literal("sos")),
+    })),
   },
   handler: async (ctx, args) => {
     const dead: string[] = [];
@@ -156,12 +158,12 @@ export const sendPush = internalAction({
           method: "POST",
           headers: { Accept: "application/json", "Content-Type": "application/json" },
           body: JSON.stringify(
-            batch.map((m) => ({
+            batch.map(({ kind, ...m }) => ({
               ...m,
               sound: "default",
               priority: "high",
               channelId: "contact_alerts",
-              data: { kind: "contact_alert" },
+              data: { kind: kind ?? "contact_alert" },
             })),
           ),
         });

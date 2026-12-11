@@ -1464,11 +1464,15 @@ const NOTIFY_RADIUS_KM = 5;               // same as the app's "nearby emergenci
 const NOTIFY_FRESH_MS = 30 * 60 * 1000;   // location shared recently, as in countRespondersNearby
 const NOTIFY_COOLDOWN_MS = 2 * 60 * 1000;
 
-// Admin re-pushes an active SOS to on-duty responders nearby who haven't responded yet.
-// Respects the alert's audience (contacts / communities / suspected spam).
+// Admin re-pushes an active SOS to on-duty responders who haven't responded yet: within 5 km
+// (default), 10 km, or "all" on-duty responders anywhere. Respects the alert's audience
+// (contacts / communities / suspected spam).
 export const adminNotifyNearby = mutation({
-  args: { alertId: v.id("alerts") },
-  handler: async (ctx, { alertId }) => {
+  args: {
+    alertId: v.id("alerts"),
+    reach: v.optional(v.union(v.literal(5), v.literal(10), v.literal("all"))),
+  },
+  handler: async (ctx, { alertId, reach = NOTIFY_RADIUS_KM }) => {
     await assertAdmin(ctx);
     const alert = await ctx.db.get(alertId);
     if (!alert || alert.status !== "active") throw new ConvexError("This emergency has already ended.");
@@ -1487,9 +1491,12 @@ export const adminNotifyNearby = mutation({
     const recipients: Id<"users">[] = [];
     const locations = await ctx.db.query("locations").take(500);
     for (const loc of locations) {
-      if (loc.updatedAt < now - NOTIFY_FRESH_MS) continue;
       if (loc.userId === alert.victimId || responded.has(loc.userId)) continue;
-      if (haversineKm(alert.latitude, alert.longitude, loc.latitude, loc.longitude) > NOTIFY_RADIUS_KM) continue;
+      // Distance only counts with a recent location; "all" reaches on-duty responders anywhere
+      if (reach !== "all") {
+        if (loc.updatedAt < now - NOTIFY_FRESH_MS) continue;
+        if (haversineKm(alert.latitude, alert.longitude, loc.latitude, loc.longitude) > reach) continue;
+      }
       const user = await ctx.db.get(loc.userId);
       if (!user?.isAvailable || !user.isActive || user.isAdmin) continue;
       if (audience && !inAudience(audience, user._id, await getUserPhone(ctx, user._id))) continue;
@@ -1501,8 +1508,11 @@ export const adminNotifyNearby = mutation({
       ? `a ${alert.category.replace("_hazard", "")} emergency`
       : "an emergency";
     await queuePush(ctx, recipients, {
-      title: "SOS nearby still needs help",
-      body:  `Someone within ${NOTIFY_RADIUS_KM} km needs help with ${kind}. Open ResQMe to respond.`,
+      title: reach === "all" ? "SOS still needs help" : "SOS nearby still needs help",
+      body:  reach === "all"
+        ? `Someone needs help with ${kind}. Open ResQMe to see if you can respond.`
+        : `Someone within ${reach} km needs help with ${kind}. Open ResQMe to respond.`,
+      kind:  "sos",
     });
     return { notified: recipients.length };
   },
@@ -1544,6 +1554,7 @@ export const notifyVerifiedResponders = internalMutation({
     await queuePush(ctx, recipients, {
       title: alert.type === "fall_detected" ? "Fall detected nearby" : PUSH_TITLES[alert.category ?? "unsure"] ?? "SOS nearby",
       body:  `You're a verified responder within ${VERIFIED_NOTIFY_RADIUS_KM} km. Open ResQMe to respond.`,
+      kind:  "sos",
     });
   },
 });

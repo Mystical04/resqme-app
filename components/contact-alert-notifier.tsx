@@ -45,11 +45,18 @@ export function ContactAlertNotifier() {
 
   useEffect(() => {
     if (!Notifications) return;
-    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-      if (response.notification.request.content.data?.kind === "contact_alert") {
-        router.navigate("/(tabs)");
-      }
-    });
+    const open = (response: import("expo-notifications").NotificationResponse) => {
+      const kind = response.notification.request.content.data?.kind;
+      if (kind === "contact_alert") router.navigate("/(tabs)");
+      else if (kind === "sos") router.navigate("/(tabs)/alerts"); // SOS pushes to responders
+    };
+    // A tap that launched the app arrives before this mounts (it waits for sign-in)
+    const last = Notifications.getLastNotificationResponse();
+    if (last) {
+      open(last);
+      Notifications.clearLastNotificationResponseAsync().catch(() => {});
+    }
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
     return () => sub.remove();
   }, [router]);
 
