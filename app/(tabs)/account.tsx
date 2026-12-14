@@ -28,6 +28,7 @@ import { ScreenHeader } from "@/components/screen-header";
 import { TourButton, useTour } from "@/components/tour";
 import { SectionLabel, SettingsGroup, SettingsRow } from "@/components/settings-list";
 import { VerifiedBadge } from "@/components/verified-badge";
+import { RESPONDER_TERMS_VERSION } from "@/convex/responderTerms";
 import { Palette as P } from "@/constants/theme";
 import { api } from "@/convex/_generated/api";
 import { useProfileCompletion } from "@/hooks/use-profile-completion";
@@ -417,9 +418,9 @@ export default function AccountScreen() {
                 <Text style={styles.readyText}>SOS ready</Text>
               </View>
             )}
-            {verification?.verifiedType && (
+            {!!verification?.credentials.length && (
               <View style={{ marginTop: 6 }}>
-                <VerifiedBadge type={verification.verifiedType} />
+                <VerifiedBadge types={verification.credentials.map((c) => c.type)} />
               </View>
             )}
           </View>
@@ -453,6 +454,11 @@ export default function AccountScreen() {
             toggle={{
               value: convexUser?.isAvailable ?? false,
               onChange: (v) => {
+                // First time (or after the wording changed): accept the responder terms first
+                if (v && (convexUser?.responderAckVersion ?? 0) < RESPONDER_TERMS_VERSION) {
+                  router.push("/responder-terms" as never);
+                  return;
+                }
                 setAvailability({ isAvailable: v }).catch((err) =>
                   Alert.alert("Could not update duty", userMessage(err, "Please check your connection and try again.")),
                 );
@@ -464,8 +470,8 @@ export default function AccountScreen() {
             icon="ribbon-outline"
             label="Verified responder"
             value={
-              verification?.verifiedType ? "Verified"
-              : verification?.latest?.status === "pending" ? "In review"
+              verification?.credentials.length ? "Verified"
+              : verification?.requests.some((r) => r.status === "pending") ? "In review"
               : "Get verified"
             }
             onPress={() => router.push("/verification" as never)}

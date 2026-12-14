@@ -26,6 +26,7 @@ import type * as medicalProfile from "../medicalProfile.js";
 import type * as news from "../news.js";
 import type * as phone from "../phone.js";
 import type * as profileCompletion from "../profileCompletion.js";
+import type * as responderTerms from "../responderTerms.js";
 import type * as users from "../users.js";
 
 import type {
@@ -53,6 +54,7 @@ declare const fullApi: ApiFromModules<{
   news: typeof news;
   phone: typeof phone;
   profileCompletion: typeof profileCompletion;
+  responderTerms: typeof responderTerms;
   users: typeof users;
 }>;
 

@@ -4,7 +4,8 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { normalizePhone } from "./phone";
 import { MIN_ACCOUNT_AGE, MIN_RESPONDER_AGE, ageFromDob } from "./age";
-import { activeVerification } from "./certifications";
+import { credentialDetails, isVerified } from "./certifications";
+import { RESPONDER_TERMS_VERSION } from "./responderTerms";
 
 export const upsertUser = mutation({
   // phoneNumber / dateOfBirth: entered at sign-up (Clerk unsafeMetadata). Only fill empty profile fields.
@@ -169,9 +170,29 @@ export const setAvailability = mutation({
       if (age < MIN_RESPONDER_AGE) {
         throw new ConvexError(`Responder Duty is only for users aged ${MIN_RESPONDER_AGE} and above.`);
       }
+      if ((user.responderAckVersion ?? 0) < RESPONDER_TERMS_VERSION) {
+        throw new ConvexError("Read and accept the responder terms before going on Responder Duty.");
+      }
     }
 
     await ctx.db.patch(user._id, { isAvailable: args.isAvailable });
+  },
+});
+
+/** Records that the user accepted the current responder terms (needed before Responder Duty). */
+export const acceptResponderTerms = mutation({
+  args: { version: v.number() },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated.");
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
+      .unique();
+    if (!user) throw new Error("User record not found.");
+    // Only the wording the app showed counts; an outdated app must show the new wording first
+    if (args.version !== RESPONDER_TERMS_VERSION) throw new ConvexError("These terms have been updated. Update the app and try again.");
+    await ctx.db.patch(user._id, { responderAckVersion: args.version, responderAckAt: Date.now() });
   },
 });
 
@@ -401,7 +422,8 @@ export const listAll = query({
           blockedReason:   user.blockedReason ?? null,
           blockedAt:       user.blockedAt ?? null,
           spamLockCount:   user.spamLockCount ?? 0,
-          verifiedType:    activeVerification(user),
+          // Every valid credential with its expiry, professions first
+          credentials:     isVerified(user) ? await credentialDetails(ctx, user._id) : [],
           isVictim:     victimIds.has(user._id),
           isResponding: respondingIds.has(user._id),
           address:      profile?.address     ?? null,

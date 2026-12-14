@@ -19,6 +19,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Palette as P } from "@/constants/theme";
 import { api } from "@/convex/_generated/api";
+import { RESPONDER_TERMS_VERSION } from "@/convex/responderTerms";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { useFallDetection } from "@/context/fall-detection-context";
 import { ContactAlertCards } from "@/components/contact-alert-cards";
@@ -368,6 +369,11 @@ export default function HomeScreen() {
                 <Switch
                   value={isOnDuty}
                   onValueChange={(v) => {
+                    // First time (or after the wording changed): accept the responder terms first
+                    if (v && (convexUser?.responderAckVersion ?? 0) < RESPONDER_TERMS_VERSION) {
+                      router.push("/responder-terms" as never);
+                      return;
+                    }
                     setAvailability({ isAvailable: v }).catch((err) =>
                       Alert.alert("Could not update duty", userMessage(err, "Please check your connection and try again.")),
                     );

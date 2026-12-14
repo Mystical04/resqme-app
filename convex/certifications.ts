@@ -1,18 +1,49 @@
-import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { certType } from "./schema";
 import { MIN_RESPONDER_AGE, ageFromDob } from "./age";
 import { queuePush } from "./contactAlerts";
-import { CERT_LABELS } from "./certLabels";
+import { CERT_LABELS, REGISTRATION_BODY, sortCredentials, type CertType } from "./certLabels";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REMIND_DAYS = 30;
+const MAX_CREDENTIALS = 20;
 
-/** The user's badge type while their approved certificate is still valid, else null. */
-export function activeVerification(user: Doc<"users"> | null) {
-  return user?.verifiedType && (user.verifiedUntil ?? 0) > Date.now() ? user.verifiedType : null;
+/** True while the user holds at least one approved, unexpired credential (cheap: no extra reads). */
+export function isVerified(user: Doc<"users"> | null) {
+  return (user?.verifiedUntil ?? 0) > Date.now();
+}
+
+/** The user's approved, unexpired credentials with their expiry, professions first. */
+export async function credentialDetails(ctx: QueryCtx, userId: Id<"users">) {
+  const now = Date.now();
+  const rows = await ctx.db
+    .query("certifications")
+    .withIndex("by_userId_and_status", (q) => q.eq("userId", userId).eq("status", "approved"))
+    .take(MAX_CREDENTIALS);
+  const latest = new Map<CertType, number>();
+  for (const r of rows) {
+    if (r.expiresAt > now && r.expiresAt > (latest.get(r.type) ?? 0)) latest.set(r.type, r.expiresAt);
+  }
+  return sortCredentials([...latest.keys()]).map((type) => ({ type, expiresAt: latest.get(type)! }));
+}
+
+/** Just the credential types, for badges. Empty when the user isn't verified. */
+export async function activeCredentials(ctx: QueryCtx, user: Doc<"users"> | null): Promise<CertType[]> {
+  if (!user || !isVerified(user)) return [];
+  return (await credentialDetails(ctx, user._id)).map((c) => c.type);
+}
+
+/** Re-cache users.verifiedUntil as the latest expiry among the user's approved credentials. */
+async function refreshVerifiedUntil(ctx: MutationCtx, userId: Id<"users">) {
+  const rows = await ctx.db
+    .query("certifications")
+    .withIndex("by_userId_and_status", (q) => q.eq("userId", userId).eq("status", "approved"))
+    .take(MAX_CREDENTIALS);
+  const until = Math.max(0, ...rows.map((r) => r.expiresAt));
+  await ctx.db.patch(userId, { verifiedUntil: until > Date.now() ? until : undefined });
 }
 
 async function getUser(ctx: QueryCtx) {
@@ -50,7 +81,8 @@ export const submit = mutation({
   },
   handler: async (ctx, args) => {
     const user = await getUser(ctx);
-    const issuer = args.issuer.trim().slice(0, 100);
+    // Professions are always registered with their own body; training certificates name their issuer
+    const issuer = REGISTRATION_BODY[args.type] ?? args.issuer.trim().slice(0, 100);
     const certNumber = args.certNumber.trim().slice(0, 60);
     if (!issuer || !certNumber) throw new ConvexError("Enter the issuer and the certificate number.");
     if (args.expiresAt <= Date.now()) throw new ConvexError("This certificate has already expired.");
@@ -66,12 +98,13 @@ export const submit = mutation({
       throw new ConvexError("Upload a photo of the certificate under 10 MB.");
     }
 
-    // One request at a time: a new upload replaces the one still waiting for review
+    // One request per type at a time: a new upload replaces the same type still waiting for review
     const pending = await ctx.db
       .query("certifications")
       .withIndex("by_userId_and_status", (q) => q.eq("userId", user._id).eq("status", "pending"))
-      .take(5);
+      .take(MAX_CREDENTIALS);
     for (const p of pending) {
+      if (p.type !== args.type) continue;
       await ctx.storage.delete(p.fileId);
       await ctx.db.delete(p._id);
     }
@@ -89,32 +122,42 @@ export const submit = mutation({
   },
 });
 
-/** The signed-in user's badge and latest request, for the Verified responder page. */
+/**
+ * The signed-in user's valid credentials, plus the latest request of each type that still
+ * needs their attention (waiting for review, rejected, revoked or expired).
+ */
 export const getMine = query({
   args: {},
   handler: async (ctx) => {
     // Signed out (e.g. mid sign-out while the tab is still mounted): nothing to show, don't throw
     if (!(await ctx.auth.getUserIdentity())) return null;
     const user = await getUser(ctx);
-    const latest = await ctx.db
+    const credentials = await credentialDetails(ctx, user._id);
+    const valid = new Set(credentials.map((c) => c.type));
+
+    const rows = await ctx.db
       .query("certifications")
       .withIndex("by_userId", (q) => q.eq("userId", user._id))
       .order("desc")
-      .first();
-    return {
-      verifiedType:  activeVerification(user),
-      verifiedUntil: user.verifiedUntil ?? null,
-      latest: latest && {
-        type:         latest.type,
-        issuer:       latest.issuer,
-        certNumber:   latest.certNumber,
-        expiresAt:    latest.expiresAt,
-        status:       latest.status,
-        rejectReason: latest.rejectReason ?? null,
-        submittedAt:  latest.submittedAt,
-        fileUrl:      await ctx.storage.getUrl(latest.fileId),
-      },
-    };
+      .take(50);
+    const seen = new Set<CertType>();
+    const requests = [];
+    for (const r of rows) {
+      if (seen.has(r.type)) continue; // only the latest of each type
+      seen.add(r.type);
+      if (r.status === "approved" && valid.has(r.type)) continue; // shown as a credential
+      requests.push({
+        _id:          r._id,
+        type:         r.type,
+        issuer:       r.issuer,
+        certNumber:   r.certNumber,
+        expiresAt:    r.expiresAt,
+        status:       r.status === "approved" ? ("expired" as const) : r.status,
+        rejectReason: r.rejectReason ?? null,
+        submittedAt:  r.submittedAt,
+      });
+    }
+    return { credentials, requests };
   },
 });
 
@@ -144,6 +187,7 @@ export const adminList = query({
           rejectReason: c.rejectReason ?? null,
           submittedAt:  c.submittedAt,
           reviewedAt:   c.reviewedAt ?? null,
+          needsRecheck: c.needsRecheck ?? false,
           fileUrl:      await ctx.storage.getUrl(c.fileId),
         };
       }),
@@ -151,11 +195,14 @@ export const adminList = query({
   },
 });
 
-/** Approve (gives the badge until the certificate expires), reject a pending request, or revoke an approved one. */
+/**
+ * Approve (the credential counts until it expires), reject a pending request, revoke an approved
+ * one, or mark a migrated approved one as re-checked.
+ */
 export const adminReview = mutation({
   args: {
     certificationId: v.id("certifications"),
-    decision:        v.union(v.literal("approve"), v.literal("reject"), v.literal("revoke")),
+    decision:        v.union(v.literal("approve"), v.literal("reject"), v.literal("revoke"), v.literal("recheck")),
     reason:          v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -169,11 +216,17 @@ export const adminReview = mutation({
     if (args.decision === "approve") {
       if (cert.status !== "pending") throw new Error("Only pending requests can be approved.");
       await ctx.db.patch(cert._id, { status: "approved", ...reviewed });
-      await ctx.db.patch(cert.userId, { verifiedType: cert.type, verifiedUntil: cert.expiresAt });
+      await refreshVerifiedUntil(ctx, cert.userId);
       await queuePush(ctx, [cert.userId], {
         title: "You're a verified responder",
-        body: `Your ${label} certificate was approved. Victims will now see your badge.`,
+        body: `Your ${label} was approved. Victims will now see it on your badge.`,
       });
+      return;
+    }
+
+    if (args.decision === "recheck") {
+      if (cert.status !== "approved") throw new Error("Only approved credentials can be marked as re-checked.");
+      await ctx.db.patch(cert._id, { needsRecheck: false, ...reviewed });
       return;
     }
 
@@ -182,40 +235,36 @@ export const adminReview = mutation({
       if (cert.status !== "pending") throw new Error("Only pending requests can be rejected.");
       await ctx.db.patch(cert._id, { status: "rejected", rejectReason: reason, ...reviewed });
       await queuePush(ctx, [cert.userId], {
-        title: "Certificate not approved",
+        title: `${label} not approved`,
         body: `Reason: ${reason}. Open Verified responder in Account to upload it again.`,
       });
       return;
     }
 
-    if (cert.status !== "approved") throw new Error("Only approved certificates can be revoked.");
+    if (cert.status !== "approved") throw new Error("Only approved credentials can be revoked.");
     await ctx.db.patch(cert._id, { status: "revoked", rejectReason: reason, ...reviewed });
-    const user = await ctx.db.get(cert.userId);
-    // Only remove the badge this certificate gave (a newer approved one keeps its own)
-    if (user && user.verifiedType === cert.type && user.verifiedUntil === cert.expiresAt) {
-      await ctx.db.patch(user._id, { verifiedType: undefined, verifiedUntil: undefined });
-    }
+    await refreshVerifiedUntil(ctx, cert.userId);
     await queuePush(ctx, [cert.userId], {
-      title: "Verified badge removed",
+      title: `${label} removed from your badge`,
       body: `Reason: ${reason}`,
     });
   },
 });
 
-/** Daily: tell verified responders their certificate expires in 30 days (one day's window = one reminder each). */
+/** Daily: tell responders a credential expires in 30 days (one day's window = one reminder each). */
 export const remindExpiring = internalMutation({
   args: {},
   handler: async (ctx) => {
     const from = Date.now() + (REMIND_DAYS - 1) * DAY_MS;
-    const users = await ctx.db
-      .query("users")
-      .withIndex("by_verifiedUntil", (q) => q.gte("verifiedUntil", from).lt("verifiedUntil", from + DAY_MS))
+    const certs = await ctx.db
+      .query("certifications")
+      .withIndex("by_status_and_expiresAt", (q) =>
+        q.eq("status", "approved").gte("expiresAt", from).lt("expiresAt", from + DAY_MS))
       .take(500);
-    for (const u of users) {
-      if (!u.verifiedType) continue;
-      await queuePush(ctx, [u._id], {
+    for (const c of certs) {
+      await queuePush(ctx, [c.userId], {
         title: "Your certificate expires soon",
-        body: `Your ${CERT_LABELS[u.verifiedType]} badge ends in ${REMIND_DAYS} days. Upload your renewed certificate in Account → Verified responder.`,
+        body: `Your ${CERT_LABELS[c.type]} ends in ${REMIND_DAYS} days. Upload the renewed one in Account → Verified responder.`,
       });
     }
   },

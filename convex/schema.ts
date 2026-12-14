@@ -2,9 +2,17 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export const certType = v.union(
-  v.literal("first_aid"),
-  v.literal("nurse_paramedic"),
+  // Registered professionals (checked against their registration body)
   v.literal("doctor"),
+  v.literal("medical_assistant"),
+  v.literal("nurse"),
+  // Life support / training certificates
+  v.literal("als"),
+  v.literal("atls"),
+  v.literal("pals"),
+  v.literal("bls"),
+  v.literal("btls"),
+  v.literal("first_aid"),
   v.literal("other"),
 );
 
@@ -33,12 +41,14 @@ export default defineSchema({
     blockedReason:   v.optional(v.union(v.literal("spam"), v.literal("admin"))),
     blockedAt:       v.optional(v.number()),
     spamLockCount:   v.optional(v.number()),
-    // Verified responder badge, set when an admin approves a certificate. Shown only while verifiedUntil is in the future.
-    verifiedType:    v.optional(certType),
+    // Latest expiry among the user's approved credentials (certifications table): verified while in the future.
+    // Cached here for fast "is verified" checks; recomputed on every approve / revoke.
     verifiedUntil:   v.optional(v.number()),
+    // Responder duty acknowledgement (helping is voluntary, no legal cover): version of the wording accepted
+    responderAckVersion: v.optional(v.number()),
+    responderAckAt:      v.optional(v.number()),
   })
-    .index("by_tokenIdentifier", ["tokenIdentifier"])
-    .index("by_verifiedUntil", ["verifiedUntil"]),
+    .index("by_tokenIdentifier", ["tokenIdentifier"]),
 
   /**
    * Pending admin invitations sent from the admin site (Clerk emails the link).
@@ -267,10 +277,13 @@ export default defineSchema({
     submittedAt:  v.number(),
     reviewedAt:   v.optional(v.number()),
     reviewedBy:   v.optional(v.id("users")),
+    // Migrated from the old "Nurse / Paramedic" type: an admin should check it again
+    needsRecheck: v.optional(v.boolean()),
   })
     .index("by_userId", ["userId"])
     .index("by_userId_and_status", ["userId", "status"])
-    .index("by_status", ["status"]),
+    .index("by_status", ["status"])
+    .index("by_status_and_expiresAt", ["status", "expiresAt"]),
 
   /**
    * Private contact groups created by a user.

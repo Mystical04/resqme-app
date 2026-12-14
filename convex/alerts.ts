@@ -7,7 +7,8 @@ import { normalizePhone } from "./phone";
 import { missingProfileFields } from "./profileCompletion";
 import { queuePush } from "./contactAlerts";
 import { MIN_RESPONDER_AGE, ageFromDob } from "./age";
-import { activeVerification } from "./certifications";
+import { activeCredentials, isVerified } from "./certifications";
+import { responderTier } from "./certLabels";
 
 // Manual SOS in SPAM_WINDOW_MS: the 3rd warns and goes to contacts only, the 5th locks the app
 // for SPAM_LOCK_MS, and a second lock within SPAM_REPEAT_MS blocks the account.
@@ -278,7 +279,7 @@ export const create = mutation({
     // Trained responders get pushed straight away when first aid is likely needed
     // (no category = the victim didn't pick one, same as unsure)
     if (args.type === "fall_detected" || !args.category || FIRST_AID_CATEGORIES.includes(args.category)) {
-      await ctx.scheduler.runAfter(0, internal.alerts.notifyVerifiedResponders, { alertId });
+      await ctx.scheduler.runAfter(0, internal.alerts.notifyVerifiedResponders, { alertId, tier: 1 });
     }
     return alertId;
   },
@@ -393,7 +394,7 @@ export const getVictimMedical = query({
     const caller = identity
       ? await ctx.db.query("users").withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier)).unique()
       : null;
-    const full = activeVerification(caller) !== null;
+    const full = isVerified(caller);
     const [profile, medical] = await Promise.all([
       ctx.db.query("userProfiles").withIndex("by_userId", (q) => q.eq("userId", alert.victimId)).unique(),
       ctx.db.query("medicalProfiles").withIndex("by_userId", (q) => q.eq("userId", alert.victimId)).unique(),
@@ -554,7 +555,7 @@ async function getAcceptedResponseForVictim(ctx: QueryCtx, alertId: Id<"alerts">
   const accepted = responses.filter((r) => r.status === "accepted" || r.status === "arrived");
   // A verified (trained) responder is shown first when several accepted
   for (const r of accepted) {
-    if (activeVerification(await ctx.db.get(r.responderId))) return r;
+    if (isVerified(await ctx.db.get(r.responderId))) return r;
   }
   return accepted[0] ?? null;
 }
@@ -582,8 +583,8 @@ export const getAcceptedResponder = query({
       name,
       latitude:  loc?.latitude  ?? null,
       longitude: loc?.longitude ?? null,
-      // Badge so the victim knows the responder is trained
-      verifiedType: activeVerification(user),
+      // Badge so the victim knows the responder is trained, e.g. ["nurse", "bls", "pals"]
+      credentials: await activeCredentials(ctx, user),
     };
   },
 });
@@ -1532,14 +1533,25 @@ const PUSH_TITLES: Record<string, string> = {
   unsure:   "SOS nearby",
 };
 
-// Pushes a new SOS that likely needs first aid to on-duty verified responders nearby. Other responders still
-// find it on their map as usual; this only gets trained help moving sooner.
-// Respects the alert's audience (contacts / communities / suspected spam).
+// Tier 2 waits this long after tier 1, and is skipped if someone has accepted by then
+const TIER_2_DELAY_MS = 30 * 1000;
+
+// Pushes a new SOS that likely needs first aid to on-duty verified responders nearby, in two waves
+// (see responderTier): tier 1 (professionals, ALS / ATLS / PALS) straight away, tier 2 (BLS, BTLS,
+// first aid) 30 s later only if nobody has accepted. Other responders still find it on their map as
+// usual; this only gets trained help moving sooner. Respects the alert's audience.
 export const notifyVerifiedResponders = internalMutation({
-  args: { alertId: v.id("alerts") },
-  handler: async (ctx, { alertId }) => {
+  args: { alertId: v.id("alerts"), tier: v.union(v.literal(1), v.literal(2)) },
+  handler: async (ctx, { alertId, tier }) => {
     const alert = await ctx.db.get(alertId);
     if (!alert || alert.status !== "active") return;
+    if (tier === 2) {
+      const responses = await ctx.db
+        .query("alertResponses")
+        .withIndex("by_alertId", (q) => q.eq("alertId", alertId))
+        .take(50);
+      if (responses.some((r) => r.status === "accepted" || r.status === "arrived")) return;
+    }
     const now = Date.now();
     const audience = await getAlertAudience(ctx, alert);
 
@@ -1550,11 +1562,17 @@ export const notifyVerifiedResponders = internalMutation({
       const km = haversineKm(alert.latitude, alert.longitude, loc.latitude, loc.longitude);
       if (km > VERIFIED_NOTIFY_RADIUS_KM) continue;
       const user = await ctx.db.get(loc.userId);
-      if (!user?.isAvailable || !user.isActive || !activeVerification(user)) continue;
+      if (!user?.isAvailable || !user.isActive || !isVerified(user)) continue;
+      const credentials = await activeCredentials(ctx, user);
+      if (credentials.length === 0 || responderTier(credentials) !== tier) continue;
       if (audience && !inAudience(audience, user._id, await getUserPhone(ctx, user._id))) continue;
       recipients.push(user._id);
     }
 
+    // No tier 1 responder nearby: don't make tier 2 wait for nothing
+    if (tier === 1) {
+      await ctx.scheduler.runAfter(recipients.length ? TIER_2_DELAY_MS : 0, internal.alerts.notifyVerifiedResponders, { alertId, tier: 2 });
+    }
     await queuePush(ctx, recipients, {
       title: alert.type === "fall_detected" ? "Fall detected nearby" : PUSH_TITLES[alert.category ?? "unsure"] ?? "SOS nearby",
       body:  `You're a verified responder within ${VERIFIED_NOTIFY_RADIUS_KM} km. Open ResQMe to respond.`,

@@ -148,7 +148,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
 
     const inTabsGroup = segments[0] === '(tabs)';
     const inAuthGroup = segments[0] === '(auth)';
-    const inRootModal = ['sos-confirm', 'sos-broadcast', 'medical-id', 'responder-accepted', 'responder-arrived', 'sos-accepted', 'case-report', 'responder-report', 'emergency-history', 'faq', 'terms', 'cpr-guides', 'cpr-adult', 'cpr-child', 'cpr-baby', 'bleeding-guides', 'citations', 'seizures-guides', 'choking-guides', 'choking-partial', 'choking-complete', 'burns-guides', 'health-facilities', 'settings', 'verification'].includes(segments[0] ?? '');
+    const inRootModal = ['sos-confirm', 'sos-broadcast', 'medical-id', 'responder-accepted', 'responder-arrived', 'sos-accepted', 'case-report', 'responder-report', 'emergency-history', 'faq', 'terms', 'cpr-guides', 'cpr-adult', 'cpr-child', 'cpr-baby', 'bleeding-guides', 'citations', 'seizures-guides', 'choking-guides', 'choking-partial', 'choking-complete', 'burns-guides', 'health-facilities', 'settings', 'verification', 'responder-terms'].includes(segments[0] ?? '');
 
     if (isSignedIn && !inTabsGroup && !inRootModal) {
       router.replace('/(tabs)');
@@ -194,6 +194,7 @@ function InitialLayout({ hasSeenOnboarding, rememberMe, setHasSeenOnboarding }: 
         <Stack.Screen name="sos-broadcast"             options={{ presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="medical-id"                options={{ headerShown: false }} />
         <Stack.Screen name="verification"              options={{ headerShown: false }} />
+        <Stack.Screen name="responder-terms"           options={{ headerShown: false }} />
         <Stack.Screen name="responder-accepted"        options={{ presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="responder-arrived"         options={{ presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="sos-accepted"             options={{ presentation: 'fullScreenModal', headerShown: false }} />

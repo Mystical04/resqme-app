@@ -11,8 +11,9 @@ import {
 
 import { ScreenHeader } from "@/components/screen-header";
 import { Palette as P } from "@/constants/theme";
+import { RESPONDER_TERMS } from "@/convex/responderTerms";
 
-const LAST_UPDATED = "30 April 2026";
+const LAST_UPDATED = "15 December 2026";
 const APP_NAME     = "ResQMe";
 const ORG_NAME     = "ResQMe Project Team, UTHM";
 
@@ -54,7 +55,9 @@ const SECTIONS: Section[] = [
     num: "5",
     title: "Volunteer Responder Obligations",
     icon: "people-outline",
-    body: `Accepting a responder role is entirely voluntary. You are never obligated to accept any SOS request. By accepting:\n• You confirm you are in a safe condition to assist.\n• You agree to act in good faith and to the best of your ability.\n• You will not be held liable for outcomes beyond your control provided you acted in good faith.`,
+    // Same points the app asks responders to accept before Responder Duty.
+    // TODO: wording to be reviewed by supervisor / legal.
+    body: `Before going on Responder Duty you are asked to accept these points:\n${RESPONDER_TERMS.map((t) => `• ${t.title}. ${t.body}`).join("\n")}`,
   },
   {
     num: "6",

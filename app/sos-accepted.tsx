@@ -309,9 +309,9 @@ export default function SosAcceptedScreen() {
                 ? `Accepted, ${formatDistance(distanceKm)}`
                 : "Accepted, on route…"}
             </Text>
-            {responder?.verifiedType && (
+            {!!responder?.credentials.length && (
               <View style={styles.badgeGap}>
-                <VerifiedBadge type={responder.verifiedType} />
+                <VerifiedBadge types={responder.credentials} />
               </View>
             )}
           </View>
