@@ -536,7 +536,7 @@ export default function LoginPage() {
               )}
             </View>
 
-            {/* Confirm Password (sign-up only) OR Remember me (login only) */}
+            {/* Confirm Password (sign-up only) OR Remember me / Forgot password (login only) */}
             {!isLogin ? (
               <View>
                 <Text style={{ color: P.ink, fontSize: 14, marginBottom: 6 }}>{"Confirm Password"}</Text>
@@ -590,6 +590,9 @@ export default function LoginPage() {
                     {rememberMe && <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>{"✓"}</Text>}
                   </View>
                   <Text style={{ color: P.ink, fontSize: 13 }}>{"Remember me"}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => router.push("/forgot-password")}>
+                  <Text style={{ color: P.ink, fontSize: 13, fontWeight: "600" }}>{"Forgot password?"}</Text>
                 </TouchableOpacity>
               </View>
             )}
