@@ -93,6 +93,8 @@ export const submit = mutation({
 export const getMine = query({
   args: {},
   handler: async (ctx) => {
+    // Signed out (e.g. mid sign-out while the tab is still mounted): nothing to show, don't throw
+    if (!(await ctx.auth.getUserIdentity())) return null;
     const user = await getUser(ctx);
     const latest = await ctx.db
       .query("certifications")

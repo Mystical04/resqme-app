@@ -828,6 +828,10 @@ export const respond = mutation({
     const alert = await ctx.db.get(args.alertId);
     if (!alert || alert.status !== "active") throw new ConvexError("This emergency has already ended.");
     if (alert.victimId === user._id) throw new ConvexError("You can't respond to your own SOS.");
+    const audience = await getAlertAudience(ctx, alert);
+    if (audience && !inAudience(audience, user._id, await getUserPhone(ctx, user._id))) {
+      throw new ConvexError("This SOS is only shared with selected people.");
+    }
     const profile = await ctx.db
       .query("userProfiles")
       .withIndex("by_userId", (q) => q.eq("userId", user._id))

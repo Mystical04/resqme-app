@@ -50,7 +50,7 @@ export default function VerificationScreen() {
 
   const latest = mine?.latest ?? null;
   // Show the form straight away when there's nothing waiting for review and no badge yet
-  const showForm = formOpen || (mine !== undefined && !mine.verifiedType && latest?.status !== "pending");
+  const showForm = formOpen || (mine != null && !mine.verifiedType && latest?.status !== "pending");
   const canSubmit = type && issuer.trim() && certNumber.trim() && expiresAt && photo && !saving;
 
   async function pickPhoto(source: "camera" | "library") {
@@ -97,7 +97,7 @@ export default function VerificationScreen() {
       <StatusBar style="dark" />
       <ScreenHeader title="Verified responder" subtitle="Show victims you're trained" onBack={() => router.back()} />
 
-      {mine === undefined ? (
+      {mine == null ? (
         <ActivityIndicator style={{ marginTop: 40 }} color={P.ink} />
       ) : (
         <ScrollView
